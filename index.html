@@ -21,141 +21,162 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0c0a0b;
-      --bg-soft: #121011;
-      --surface: #151213;
-      --surface-2: #1c1819;
-      --panel: rgba(255, 255, 255, 0.035);
-      --border: rgba(255, 255, 255, 0.085);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --text: #f1eded;
-      --muted: #9b9294;
-      --accent: #d27a7d;
-      --accent-2: #a95860;
-      --accent-rgb: 210, 122, 125;
-      --accent-soft: #e8b4b6;
-      --accent-contrast: #260d10;
-      --success: #63c98f;
-      --success-rgb: 99, 201, 143;
-      --danger: #e08585;
-      --danger-rgb: 224, 133, 133;
-      --danger-text: #f2b4b4;
-      --header-bg: rgba(12, 10, 11, 0.78);
-      --glow: rgba(210, 122, 125, 0.10);
-      --hover: rgba(255, 255, 255, 0.05);
-      --hover-soft: rgba(255, 255, 255, 0.03);
-      --input-bg: #100d0e;
-      --preview-bg: #110e0f;
-      --preview-grad: linear-gradient(180deg, #181314, #110e0f);
-      --code-bg: #0e0b0c;
-      --code-text: #d8cfd0;
-      --code-line: #c7bbbd;
-      --code-line-ln: #5a4a4c;
-      --code-line-dim: #776769;
-      --code-add-text: var(--code-add-text);
-      --code-del-text: var(--code-del-text);
+      --bg: #04100a;
+      --bg-soft: #07170e;
+      --surface: #081b11;
+      --surface-2: #0b2316;
+      --surface-3: #0f2d1c;
+      --panel: rgba(60, 255, 143, 0.055);
+      --border: rgba(170, 255, 210, 0.12);
+      --border-strong: rgba(170, 255, 210, 0.24);
+      --text: #f0fdf4;
+      --muted: #96b7a3;
+      --faint: #668572;
+      --accent: #3cff8f;
+      --accent-2: #00cf6a;
+      --accent-rgb: 60, 255, 143;
+      --accent-soft: #95ffc4;
+      --accent-contrast: #02180b;
+      --accent-strong: #3cff8f;
+      --success: #3cff8f;
+      --success-rgb: 60, 255, 143;
+      --danger: #ff7b7b;
+      --danger-rgb: 255, 123, 123;
+      --danger-text: #ffb3b3;
+      --header-bg: rgba(4, 16, 10, 0.74);
+      --glow: rgba(60, 255, 143, 0.14);
+      --hover: rgba(170, 255, 210, 0.07);
+      --hover-soft: rgba(170, 255, 210, 0.035);
+      --input-bg: #06150d;
+      --preview-bg: #06120b;
+      --preview-grad: linear-gradient(180deg, #0a2014, #06130c);
+      --code-bg: #041008;
+      --code-text: #ccf6dc;
+      --code-line: #b9eaca;
+      --code-line-ln: #4d735d;
+      --code-line-dim: #7ca38d;
+      --code-add-bg: rgba(60, 255, 143, 0.09);
+      --code-add-text: #82ffb7;
+      --code-del-bg: rgba(255, 123, 123, 0.08);
+      --code-del-text: #ff9f9f;
       --cta-bg:
-        radial-gradient(600px 260px at 12% 0%, rgba(var(--accent-rgb), 0.13), transparent 70%),
-        linear-gradient(180deg, #191415, #110e0f);
-      --chat-bg: rgba(18, 14, 15, 0.94);
-      --chat-shadow: -24px 0 70px rgba(0, 0, 0, 0.45);
-      --toggle-bg: rgba(18, 14, 15, 0.92);
-      --toggle-hover: rgba(36, 26, 28, 0.96);
-      --toggle-shadow: var(--toggle-shadow);
-      --overlay-bg: rgba(6, 3, 4, 0.6);
-      --shadow-preview: 0 30px 70px rgba(0, 0, 0, 0.5);
-      --shadow-panel: var(--shadow-panel);
-      --placeholder: #6f6466;
-      --file-name: #e9e1e2;
-      --markdown-heading: #f6f1f1;
-      --markdown-text: #c9c0c1;
-      --markdown-code-text: #e6d8d9;
-      --markdown-code-bg: var(--markdown-code-bg);
-      --markdown-link: #e0a0a3;
-      --brand-grad: linear-gradient(135deg, #e3a0a1, #b05f68);
-      --brand-text: #2a0d10;
-      --btn-grad: linear-gradient(180deg, #dd9294, #c06b72);
-      --btn-text: #2a0d10;
-      --btn-shadow: rgba(192, 107, 114, 0.22);
-      --btn-shadow-hover: rgba(192, 107, 114, 0.32);
-      --grad-text: linear-gradient(100deg, #f6e6e6, #d9999c 58%, #b97880);
-      --panel-w: min(400px, 92vw);
-      --radius: 16px;
+        radial-gradient(700px 300px at 10% 0%, rgba(var(--accent-rgb), 0.18), transparent 70%),
+        linear-gradient(180deg, #0b2316, #06130c);
+      --chat-bg: rgba(7, 22, 14, 0.96);
+      --chat-shadow: -28px 0 80px rgba(0, 0, 0, 0.52);
+      --toggle-bg: rgba(8, 27, 17, 0.94);
+      --toggle-hover: rgba(15, 45, 28, 0.98);
+      --toggle-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --overlay-bg: rgba(0, 8, 3, 0.66);
+      --shadow-preview: 0 32px 80px rgba(0, 0, 0, 0.5);
+      --shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.35);
+      --placeholder: #63806e;
+      --file-name: #e8fdef;
+      --markdown-heading: #f4fff8;
+      --markdown-text: #c7e7d3;
+      --markdown-code-text: #dcffe9;
+      --markdown-code-bg: rgba(60, 255, 143, 0.10);
+      --markdown-link: #7dffb4;
+      --brand-grad: linear-gradient(135deg, #7dffb4, #00cf6a);
+      --brand-text: #02180b;
+      --btn-grad: linear-gradient(135deg, #59ff9f, #00d26a);
+      --btn-text: #02180b;
+      --btn-shadow: rgba(60, 255, 143, 0.24);
+      --btn-shadow-hover: rgba(60, 255, 143, 0.4);
+      --grad-text: linear-gradient(100deg, #ffffff 0%, #bcffd7 32%, #3cff8f 72%, #00d26a 100%);
+      --grid-line: rgba(170, 255, 210, 0.028);
+      --panel-w: min(460px, 100vw);
+      --radius: 20px;
       --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     }
 
     html[data-theme="light"] {
       color-scheme: light;
-      --bg: #faf7f6;
-      --bg-soft: #f3edec;
+      --bg: #f3fbf6;
+      --bg-soft: #eaf7ef;
       --surface: #ffffff;
-      --surface-2: #fcf6f5;
-      --panel: rgba(60, 30, 32, 0.03);
-      --border: rgba(74, 40, 42, 0.12);
-      --border-strong: rgba(74, 40, 42, 0.24);
-      --text: #241b1c;
-      --muted: #746769;
-      --accent: #b25a62;
-      --accent-2: #8f4049;
-      --accent-rgb: 178, 90, 98;
-      --accent-soft: #8f4049;
-      --accent-contrast: #fff9f8;
-      --success: #2f9a61;
-      --success-rgb: 47, 154, 97;
-      --danger: #b3565c;
-      --danger-rgb: 179, 86, 92;
-      --danger-text: #9a3f47;
-      --header-bg: rgba(250, 247, 246, 0.82);
-      --glow: rgba(178, 90, 98, 0.08);
-      --hover: rgba(74, 40, 42, 0.06);
-      --hover-soft: rgba(74, 40, 42, 0.03);
+      --surface-2: #f5fcf8;
+      --surface-3: #eaf8f0;
+      --panel: rgba(0, 150, 76, 0.045);
+      --border: rgba(6, 78, 42, 0.12);
+      --border-strong: rgba(6, 78, 42, 0.24);
+      --text: #062014;
+      --muted: #4f715d;
+      --faint: #7b9a88;
+      --accent: #009c50;
+      --accent-2: #007a3d;
+      --accent-rgb: 0, 190, 94;
+      --accent-soft: #077d43;
+      --accent-contrast: #02180b;
+      --accent-strong: #007a3d;
+      --success: #0b9f56;
+      --success-rgb: 11, 159, 86;
+      --danger: #c84b4b;
+      --danger-rgb: 200, 75, 75;
+      --danger-text: #a13333;
+      --header-bg: rgba(243, 251, 246, 0.82);
+      --glow: rgba(0, 190, 94, 0.12);
+      --hover: rgba(6, 78, 42, 0.06);
+      --hover-soft: rgba(6, 78, 42, 0.03);
       --input-bg: #ffffff;
-      --preview-bg: #fffdfc;
-      --preview-grad: linear-gradient(180deg, #fffdfc, #faf4f3);
-      --code-bg: #f7f1f0;
-      --code-text: #4b3d3f;
-      --code-line: #4a3c3e;
-      --code-line-ln: #a69799;
-      --code-line-dim: #8b7b7d;
-      --code-add-text: #1f7a4f;
-      --code-del-text: #b04b4b;
+      --preview-bg: #fbfefc;
+      --preview-grad: linear-gradient(180deg, #ffffff, #f1fbf5);
+      --code-bg: #f0faf4;
+      --code-text: #234a34;
+      --code-line: #2c543d;
+      --code-line-ln: #8eab9a;
+      --code-line-dim: #779384;
+      --code-add-bg: rgba(0, 170, 84, 0.09);
+      --code-add-text: #067a41;
+      --code-del-bg: rgba(200, 75, 75, 0.07);
+      --code-del-text: #b04040;
       --cta-bg:
-        radial-gradient(600px 260px at 12% 0%, rgba(var(--accent-rgb), 0.10), transparent 70%),
-        linear-gradient(180deg, #ffffff, #faf3f2);
-      --chat-bg: rgba(255, 252, 251, 0.96);
-      --chat-shadow: -24px 0 60px rgba(80, 40, 44, 0.16);
-      --toggle-bg: rgba(255, 252, 251, 0.94);
-      --toggle-hover: rgba(248, 238, 237, 0.98);
-      --toggle-shadow: -8px 0 22px rgba(80, 40, 44, 0.12);
-      --overlay-bg: rgba(40, 22, 24, 0.35);
-      --shadow-preview: 0 24px 55px rgba(80, 40, 44, 0.12);
-      --shadow-panel: 0 20px 50px rgba(80, 40, 44, 0.10);
-      --placeholder: #9a8b8d;
-      --file-name: #2b2022;
-      --markdown-heading: #241b1c;
-      --markdown-text: #3d3234;
-      --markdown-code-text: #3d2c2e;
-      --markdown-code-bg: rgba(74, 40, 42, 0.07);
-      --markdown-link: #9c4650;
-      --brand-grad: linear-gradient(135deg, #d78f92, #b25a62);
-      --brand-text: #fff8f7;
-      --btn-grad: linear-gradient(180deg, #cf7c81, #b25a62);
-      --btn-text: #fff9f8;
-      --btn-shadow: rgba(178, 90, 98, 0.20);
-      --btn-shadow-hover: rgba(178, 90, 98, 0.28);
-      --grad-text: linear-gradient(100deg, #8f4049, #b25a62 58%, #7d3841);
+        radial-gradient(700px 300px at 10% 0%, rgba(var(--accent-rgb), 0.16), transparent 70%),
+        linear-gradient(180deg, #ffffff, #eefaf3);
+      --chat-bg: rgba(251, 255, 253, 0.98);
+      --chat-shadow: -24px 0 70px rgba(6, 78, 42, 0.16);
+      --toggle-bg: rgba(251, 255, 253, 0.95);
+      --toggle-hover: rgba(234, 248, 240, 0.98);
+      --toggle-shadow: 0 10px 28px rgba(6, 78, 42, 0.14);
+      --overlay-bg: rgba(2, 30, 16, 0.38);
+      --shadow-preview: 0 28px 65px rgba(6, 78, 42, 0.14);
+      --shadow-panel: 0 22px 55px rgba(6, 78, 42, 0.10);
+      --placeholder: #8ba697;
+      --file-name: #0c2b1a;
+      --markdown-heading: #062014;
+      --markdown-text: #294b39;
+      --markdown-code-text: #184a2c;
+      --markdown-code-bg: rgba(0, 170, 84, 0.09);
+      --markdown-link: #007a3d;
+      --brand-grad: linear-gradient(135deg, #4ff29a, #00b85c);
+      --brand-text: #02180b;
+      --btn-grad: linear-gradient(135deg, #34ea86, #00b85c);
+      --btn-text: #02180b;
+      --btn-shadow: rgba(0, 180, 90, 0.24);
+      --btn-shadow-hover: rgba(0, 180, 90, 0.34);
+      --grad-text: linear-gradient(100deg, #06351f 0%, #007a3d 42%, #00a856 78%, #008a48 100%);
+      --grid-line: rgba(6, 78, 42, 0.045);
     }
 
-    * { box-sizing: border-box; }
+    *,
+    *::before,
+    *::after { box-sizing: border-box; }
 
-    html { scroll-behavior: smooth; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 92px;
+    }
 
     body {
       margin: 0;
       min-height: 100vh;
       background:
-        radial-gradient(1100px 560px at 50% -18%, rgba(var(--accent-rgb), 0.10), transparent 65%),
+        radial-gradient(1000px 560px at 86% -12%, rgba(var(--accent-rgb), 0.16), transparent 62%),
+        radial-gradient(760px 500px at -8% 16%, rgba(0, 195, 255, 0.055), transparent 62%),
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
         var(--bg);
+      background-size: auto, auto, 48px 48px, 48px 48px, auto;
       color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
       line-height: 1.6;
@@ -164,14 +185,52 @@
       transition: background-color 0.25s, color 0.25s;
     }
 
-    body.chat-open { overflow: hidden; }
+    body.agent-open { overflow: hidden; }
 
     a { color: inherit; text-decoration: none; }
-
     button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    ::selection {
+      background: rgba(var(--accent-rgb), 0.28);
+      color: var(--text);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 2000;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-contrast);
+      font-weight: 700;
+      transform: translateY(-160%);
+      transition: transform 0.2s;
+    }
+
+    .skip-link:focus { transform: translateY(0); }
 
     .container {
-      width: min(1140px, calc(100% - 48px));
+      width: min(1160px, calc(100% - 48px));
       margin: 0 auto;
     }
 
@@ -180,10 +239,10 @@
       position: sticky;
       top: 0;
       z-index: 100;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
       background: var(--header-bg);
       border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
     }
 
     .header-inner {
@@ -191,40 +250,54 @@
       align-items: center;
       justify-content: space-between;
       gap: 24px;
-      height: 68px;
+      height: 72px;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      font-weight: 650;
-      font-size: 16.5px;
-      letter-spacing: -0.025em;
+      gap: 11px;
+      font-size: 17px;
+      font-weight: 760;
+      letter-spacing: -0.03em;
+      flex: none;
     }
 
     .brand-mark {
       display: grid;
       place-items: center;
-      width: 30px;
-      height: 30px;
-      border-radius: 9px;
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
       background: var(--brand-grad);
       color: var(--brand-text);
-      font-size: 13px;
-      font-weight: 800;
-      box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.28);
+      box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
     }
+
+    .brand-mark svg { width: 19px; height: 19px; }
 
     .nav {
       display: flex;
-      gap: 30px;
-      font-size: 14px;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--panel);
+      font-size: 13.5px;
       color: var(--muted);
     }
 
-    .nav a { transition: color 0.2s; }
-    .nav a:hover { color: var(--text); }
+    .nav a {
+      padding: 8px 14px;
+      border-radius: 999px;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .nav a:hover {
+      color: var(--text);
+      background: var(--hover);
+    }
 
     .header-actions {
       display: flex;
@@ -233,33 +306,52 @@
       flex: none;
     }
 
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 550;
+      white-space: nowrap;
+    }
+
+    .status-chip::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.9);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.82); }
+    }
+
     .theme-toggle {
       display: grid;
       place-items: center;
       width: 38px;
       height: 38px;
       padding: 0;
-      border-radius: 10px;
+      border-radius: 11px;
       border: 1px solid var(--border);
-      background: var(--hover-soft);
+      background: var(--panel);
       color: var(--text);
       cursor: pointer;
-      transition: background 0.2s, border-color 0.2s, color 0.2s;
+      transition: background 0.2s, border-color 0.2s;
     }
 
     .theme-toggle:hover {
       background: var(--hover);
       border-color: var(--border-strong);
-    }
-
-    .theme-toggle:focus-visible,
-    .chat-toggle:focus-visible,
-    .history-toggle:focus-visible,
-    .history-close:focus-visible,
-    #history-clear:focus-visible,
-    #history-send:focus-visible {
-      outline: 2px solid rgba(var(--accent-rgb), 0.55);
-      outline-offset: 2px;
     }
 
     .theme-toggle svg { width: 18px; height: 18px; }
@@ -272,11 +364,11 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 10px 18px;
-      border-radius: 10px;
+      padding: 11px 19px;
+      border-radius: 12px;
       border: 1px solid transparent;
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 680;
       line-height: 1.3;
       cursor: pointer;
       transition: transform 0.2s, box-shadow 0.2s, background 0.2s, border-color 0.2s, color 0.2s;
@@ -287,16 +379,16 @@
     .btn-primary {
       background: var(--btn-grad);
       color: var(--btn-text);
-      box-shadow: 0 6px 20px rgba(var(--accent-rgb), 0.22);
+      box-shadow: 0 8px 24px var(--btn-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
 
     .btn-primary:hover {
-      box-shadow: 0 10px 28px rgba(var(--accent-rgb), 0.32);
+      box-shadow: 0 12px 32px var(--btn-shadow-hover);
       transform: translateY(-1px);
     }
 
     .btn-ghost {
-      background: var(--hover-soft);
+      background: var(--panel);
       border-color: var(--border);
       color: var(--text);
     }
@@ -309,29 +401,29 @@
     /* ---------- Hero ---------- */
     .hero {
       position: relative;
-      padding: 88px 0 84px;
+      padding: 92px 0 64px;
     }
 
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.04fr 0.96fr;
-      gap: 56px;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 64px;
       align-items: center;
     }
 
     .eyebrow {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
+      gap: 9px;
+      padding: 7px 13px;
+      margin-bottom: 22px;
       border-radius: 999px;
-      border: 1px solid rgba(var(--accent-rgb), 0.24);
-      background: rgba(var(--accent-rgb), 0.08);
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      background: rgba(var(--accent-rgb), 0.09);
       color: var(--accent-soft);
       font-size: 12.5px;
-      font-weight: 500;
-      letter-spacing: 0.015em;
-      margin-bottom: 22px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
     }
 
     .eyebrow::before {
@@ -340,15 +432,15 @@
       height: 6px;
       border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.85);
+      box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.95);
     }
 
     .hero h1 {
       margin: 0 0 20px;
-      font-size: clamp(40px, 5.2vw, 62px);
-      line-height: 1.05;
-      letter-spacing: -0.045em;
-      font-weight: 720;
+      font-size: clamp(42px, 5.6vw, 68px);
+      line-height: 1.02;
+      letter-spacing: -0.05em;
+      font-weight: 770;
     }
 
     .gradient-text {
@@ -359,21 +451,31 @@
     }
 
     .hero-lead {
-      max-width: 530px;
+      max-width: 545px;
       margin: 0 0 30px;
       color: var(--muted);
-      font-size: clamp(16px, 1.6vw, 18px);
-      line-height: 1.65;
+      font-size: clamp(16px, 1.5vw, 18px);
+      line-height: 1.68;
+    }
+
+    .hero-lead code {
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--accent-soft);
+      font-family: var(--mono);
+      font-size: 0.88em;
     }
 
     .hero-actions {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      margin-bottom: 30px;
+      margin-bottom: 28px;
     }
 
-    .hero-actions .btn { padding: 12px 22px; font-size: 14.5px; }
+    .hero-actions .btn { padding: 13px 23px; font-size: 14.5px; }
 
     .hero-meta {
       display: flex;
@@ -386,115 +488,213 @@
     .hero-meta span {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
     }
 
     .hero-meta span::before {
       content: "✓";
-      color: var(--success);
-      font-size: 12px;
-      font-weight: 700;
+      display: grid;
+      place-items: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: rgba(var(--accent-rgb), 0.14);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 800;
     }
 
-    /* ---------- Editor preview ---------- */
-    .hero-visual { position: relative; }
+    .agent-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 24px;
+      padding: 10px 14px;
+      border: 1px dashed rgba(var(--accent-rgb), 0.36);
+      border-radius: 12px;
+      background: rgba(var(--accent-rgb), 0.04);
+      color: var(--muted);
+      font-size: 12.5px;
+    }
 
-    .preview {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+    .agent-hint kbd {
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: var(--accent-contrast);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    /* ---------- Code window ---------- */
+    .hero-visual {
+      position: relative;
+      isolation: isolate;
+    }
+
+    .hero-visual::before {
+      content: "";
+      position: absolute;
+      inset: -34px -18px;
+      z-index: -1;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.22), transparent 72%);
+      filter: blur(24px);
+    }
+
+    .code-window {
+      position: relative;
+      border: 1px solid var(--border-strong);
+      border-radius: 20px;
       background: var(--preview-grad);
-      box-shadow: var(--shadow-preview), inset 0 1px 0 var(--hover-soft);
+      box-shadow: var(--shadow-preview), 0 0 70px rgba(var(--accent-rgb), 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.06);
       overflow: hidden;
+      transition: transform 0.35s ease, border-color 0.35s ease;
     }
 
-    .preview-bar {
+    .code-window:hover {
+      transform: translateY(-3px);
+      border-color: rgba(var(--accent-rgb), 0.42);
+    }
+
+    .code-bar {
       display: flex;
       align-items: center;
       gap: 7px;
-      padding: 12px 16px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
       background: var(--hover-soft);
     }
 
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--border-strong); }
-    .dot:nth-child(1) { background: #f87171; }
-    .dot:nth-child(2) { background: #fbbf24; }
-    .dot:nth-child(3) { background: var(--success); }
-
-    .preview-title {
-      margin-left: 8px;
-      font-size: 11.5px;
-      color: var(--muted);
-      font-family: var(--mono);
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--border-strong);
     }
 
-    .preview-badge {
+    .dot:nth-child(1) { background: #ff6b6b; }
+    .dot:nth-child(2) { background: #ffc857; }
+    .dot:nth-child(3) { background: var(--accent); }
+
+    .code-title {
+      margin-left: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .code-live {
       margin-left: auto;
-      padding: 3px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
       border-radius: 999px;
-      border: 1px solid rgba(var(--accent-rgb), 0.2);
-      background: rgba(var(--accent-rgb), 0.1);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      background: rgba(var(--accent-rgb), 0.10);
       color: var(--accent-soft);
-      font-size: 10.5px;
-      letter-spacing: 0.06em;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
     }
 
-    .preview-body {
-      padding: 16px 0;
+    .code-live::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .code-body {
+      padding: 18px 0;
       font-family: var(--mono);
       font-size: 12.5px;
-      line-height: 1.75;
+      line-height: 1.8;
       overflow-x: auto;
     }
 
     .code-line {
       display: flex;
       gap: 14px;
+      min-width: max-content;
       padding: 1px 18px;
       white-space: pre;
       color: var(--code-line);
-      min-width: max-content;
     }
 
     .code-line .ln {
-      width: 18px;
       flex: none;
+      width: 18px;
       text-align: right;
       color: var(--code-line-ln);
       user-select: none;
     }
 
-    .code-line.add { background: rgba(var(--success-rgb), 0.06); color: var(--code-add-text); }
-    .code-line.del { background: rgba(var(--danger-rgb), 0.06); color: var(--code-del-text); }
+    .code-line.add { background: var(--code-add-bg); color: var(--code-add-text); }
+    .code-line.del { background: var(--code-del-bg); color: var(--code-del-text); }
     .code-line.dim { color: var(--code-line-dim); }
 
-    .preview-foot {
+    .code-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 11px 16px;
+      padding: 12px 16px;
       border-top: 1px solid var(--border);
       background: var(--hover-soft);
       font-size: 12px;
       color: var(--muted);
     }
 
-    .preview-foot .ok {
+    .code-foot .ok {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      color: var(--success);
+      gap: 7px;
+      color: var(--accent);
+      font-weight: 600;
     }
 
-    .preview-foot .ok::before {
+    .code-foot .ok::before {
       content: "";
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 8px rgba(var(--success-rgb), 0.7);
+      background: var(--accent);
+      box-shadow: 0 0 9px rgba(var(--accent-rgb), 0.8);
+    }
+
+    /* ---------- Stats strip ---------- */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-top: 54px;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 17px 20px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: linear-gradient(180deg, var(--panel), transparent);
+    }
+
+    .stat strong {
+      font-size: 14px;
+      font-weight: 720;
+      letter-spacing: -0.01em;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 12.5px;
     }
 
     /* ---------- Sections ---------- */
@@ -503,10 +703,10 @@
     .section-label {
       display: block;
       margin-bottom: 10px;
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
+      color: var(--accent-strong);
+      font-size: 11.5px;
+      font-weight: 760;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
     }
 
@@ -515,22 +715,31 @@
       align-items: flex-end;
       justify-content: space-between;
       gap: 32px;
-      margin-bottom: 40px;
+      margin-bottom: 42px;
     }
 
     .section-head h2 {
       margin: 0 0 10px;
-      font-size: clamp(28px, 3.4vw, 38px);
-      line-height: 1.15;
-      letter-spacing: -0.035em;
-      font-weight: 700;
+      font-size: clamp(28px, 3.4vw, 40px);
+      line-height: 1.12;
+      letter-spacing: -0.04em;
+      font-weight: 750;
     }
 
     .section-head p {
       margin: 0;
-      max-width: 440px;
+      max-width: 460px;
       color: var(--muted);
-      font-size: 15.5px;
+      font-size: 15px;
+    }
+
+    .section-head code {
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--panel);
+      color: var(--accent-soft);
+      font-family: var(--mono);
+      font-size: 0.9em;
     }
 
     .grid-3 {
@@ -542,16 +751,19 @@
     .card {
       position: relative;
       padding: 26px;
-      border-radius: 14px;
+      border-radius: 18px;
       border: 1px solid var(--border);
-      background: var(--surface);
-      transition: border-color 0.25s, transform 0.25s, background 0.25s;
+      background:
+        radial-gradient(360px 180px at 100% 0%, rgba(var(--accent-rgb), 0.06), transparent 70%),
+        var(--surface);
+      transition: border-color 0.25s, transform 0.25s, background 0.25s, box-shadow 0.25s;
+      overflow: hidden;
     }
 
     .card:hover {
-      border-color: rgba(var(--accent-rgb), 0.28);
-      background: var(--surface-2);
-      transform: translateY(-2px);
+      border-color: rgba(var(--accent-rgb), 0.36);
+      transform: translateY(-3px);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.22);
     }
 
     .card-top {
@@ -564,18 +776,18 @@
     .card-icon {
       display: grid;
       place-items: center;
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: rgba(var(--accent-rgb), 0.1);
-      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid rgba(var(--accent-rgb), 0.24);
+      background: rgba(var(--accent-rgb), 0.11);
       color: var(--accent-soft);
     }
 
-    .card-icon svg { width: 18px; height: 18px; }
+    .card-icon svg { width: 19px; height: 19px; }
 
     .card-index {
-      color: var(--placeholder);
+      color: var(--faint);
       font-family: var(--mono);
       font-size: 11px;
     }
@@ -583,26 +795,31 @@
     .card h3 {
       margin: 0 0 8px;
       font-size: 16.5px;
-      font-weight: 650;
-      letter-spacing: -0.01em;
+      font-weight: 680;
+      letter-spacing: -0.015em;
     }
 
-    .card p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.62;
+    }
 
     .step-num {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       margin-bottom: 18px;
-      border-radius: 10px;
-      border: 1px solid rgba(var(--accent-rgb), 0.22);
-      background: rgba(var(--accent-rgb), 0.1);
+      border-radius: 11px;
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      background: rgba(var(--accent-rgb), 0.12);
       color: var(--accent-soft);
       font-family: var(--mono);
-      font-weight: 700;
       font-size: 13px;
+      font-weight: 760;
     }
 
     /* ---------- File explorer ---------- */
@@ -619,9 +836,9 @@
       align-items: center;
       gap: 14px;
       flex-wrap: wrap;
-      padding: 12px 16px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
-      background: var(--hover-soft);
+      background: var(--surface-2);
     }
 
     .crumbs {
@@ -639,7 +856,7 @@
       padding: 2px 8px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: var(--hover);
+      background: var(--panel);
       color: var(--muted);
       font-size: 11.5px;
     }
@@ -651,9 +868,7 @@
       gap: 8px;
     }
 
-    .search {
-      position: relative;
-    }
+    .search { position: relative; }
 
     .search svg {
       position: absolute;
@@ -669,7 +884,7 @@
     .search input {
       width: 220px;
       padding: 8px 12px 8px 32px;
-      border-radius: 9px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--input-bg);
       color: var(--text);
@@ -681,8 +896,8 @@
     .search input::placeholder { color: var(--placeholder); }
 
     .search input:focus {
-      border-color: rgba(var(--accent-rgb), 0.5);
-      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+      border-color: rgba(var(--accent-rgb), 0.55);
+      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.13);
     }
 
     .icon-btn {
@@ -691,7 +906,7 @@
       justify-content: center;
       width: 34px;
       height: 34px;
-      border-radius: 9px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: transparent;
       color: var(--muted);
@@ -710,14 +925,14 @@
 
     .explorer-body {
       display: grid;
-      grid-template-columns: 280px minmax(0, 1fr);
-      min-height: 480px;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 520px;
     }
 
     .file-list {
-      max-height: 560px;
+      max-height: 600px;
       overflow-y: auto;
-      padding: 8px;
+      padding: 10px;
       border-right: 1px solid var(--border);
       scrollbar-width: thin;
       scrollbar-color: var(--border-strong) transparent;
@@ -730,7 +945,7 @@
       gap: 10px;
       padding: 9px 10px;
       border: 0;
-      border-radius: 9px;
+      border-radius: 10px;
       background: transparent;
       color: var(--text);
       text-align: left;
@@ -742,30 +957,30 @@
 
     .file-item.active {
       background: rgba(var(--accent-rgb), 0.12);
-      box-shadow: inset 2px 0 0 var(--accent);
+      box-shadow: inset 3px 0 0 var(--accent);
     }
 
     .file-ext {
       flex: none;
       display: grid;
       place-items: center;
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      border: 1px solid rgba(var(--accent-rgb), 0.16);
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid rgba(var(--accent-rgb), 0.2);
       background: rgba(var(--accent-rgb), 0.1);
       color: var(--accent-soft);
       font-family: var(--mono);
       font-size: 9.5px;
-      font-weight: 700;
+      font-weight: 760;
       letter-spacing: 0.03em;
     }
 
-    .file-ext.kind-image { color: var(--success); background: rgba(var(--success-rgb), 0.1); border-color: rgba(var(--success-rgb), 0.18); }
-    .file-ext.kind-pdf { color: var(--danger-text); background: rgba(var(--danger-rgb), 0.1); border-color: rgba(var(--danger-rgb), 0.18); }
-    .file-ext.kind-docx, .file-ext.kind-document { color: #c79a78; background: rgba(199, 154, 120, 0.12); border-color: rgba(199, 154, 120, 0.22); }
-    .file-ext.kind-markdown, .file-ext.kind-text, .file-ext.kind-code { color: #b27f95; background: rgba(178, 127, 149, 0.10); border-color: rgba(178, 127, 149, 0.20); }
-    .file-ext.kind-audio, .file-ext.kind-video { color: #c9a24a; background: rgba(201, 162, 74, 0.10); border-color: rgba(201, 162, 74, 0.20); }
+    .file-ext.kind-image { color: var(--success); background: rgba(var(--success-rgb), 0.1); border-color: rgba(var(--success-rgb), 0.2); }
+    .file-ext.kind-pdf { color: var(--danger-text); background: rgba(var(--danger-rgb), 0.1); border-color: rgba(var(--danger-rgb), 0.2); }
+    .file-ext.kind-docx, .file-ext.kind-document { color: #e0a572; background: rgba(224, 165, 114, 0.12); border-color: rgba(224, 165, 114, 0.22); }
+    .file-ext.kind-markdown, .file-ext.kind-text, .file-ext.kind-code { color: #72d8ff; background: rgba(114, 216, 255, 0.10); border-color: rgba(114, 216, 255, 0.2); }
+    .file-ext.kind-audio, .file-ext.kind-video { color: #c5a1ff; background: rgba(197, 161, 255, 0.10); border-color: rgba(197, 161, 255, 0.22); }
 
     .file-meta {
       min-width: 0;
@@ -775,7 +990,7 @@
     }
 
     .file-name {
-      max-width: 178px;
+      max-width: 185px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -807,7 +1022,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      min-height: 46px;
+      min-height: 48px;
       padding: 10px 16px;
       border-bottom: 1px solid var(--border);
     }
@@ -833,7 +1048,7 @@
       align-items: center;
       gap: 6px;
       padding: 6px 10px;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       background: transparent;
       color: var(--muted);
@@ -853,15 +1068,15 @@
 
     .preview-content {
       flex: 1;
-      min-height: 400px;
-      max-height: 560px;
+      min-height: 420px;
+      max-height: 600px;
       overflow: auto;
       padding: 24px;
       color: var(--markdown-text);
     }
 
     .preview-placeholder {
-      min-height: 350px;
+      min-height: 360px;
       height: 100%;
       display: flex;
       flex-direction: column;
@@ -877,22 +1092,22 @@
     .ph-icon {
       display: grid;
       place-items: center;
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      border: 1px solid rgba(var(--accent-rgb), 0.16);
-      background: rgba(var(--accent-rgb), 0.08);
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+      background: rgba(var(--accent-rgb), 0.09);
       color: var(--accent);
     }
 
-    .ph-icon svg { width: 24px; height: 24px; }
+    .ph-icon svg { width: 25px; height: 25px; }
 
     .preview-image {
       display: block;
       max-width: 100%;
       height: auto;
       margin: 0 auto;
-      border-radius: 10px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--code-bg);
     }
@@ -900,16 +1115,16 @@
     .preview-pdf {
       display: block;
       width: 100%;
-      height: 520px;
+      height: 540px;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       background: #fff;
     }
 
     .preview-pre {
       margin: 0;
-      padding: 16px;
-      border-radius: 10px;
+      padding: 17px;
+      border-radius: 12px;
       border: 1px solid var(--border);
       background: var(--code-bg);
       color: var(--code-text);
@@ -924,16 +1139,16 @@
       display: block;
       width: 100%;
       max-height: 480px;
-      border-radius: 10px;
+      border-radius: 12px;
       background: var(--code-bg);
     }
 
     audio.media-player { background: transparent; }
 
-    .markdown-body { color: var(--markdown-text); font-size: 14.5px; line-height: 1.7; overflow-wrap: anywhere; }
+    .markdown-body { color: var(--markdown-text); font-size: 14.5px; line-height: 1.72; overflow-wrap: anywhere; }
     .markdown-body > :first-child { margin-top: 0; }
     .markdown-body > :last-child { margin-bottom: 0; }
-    .markdown-body h1 { margin: 0 0 16px; color: var(--markdown-heading); font-size: 26px; line-height: 1.25; letter-spacing: -0.025em; }
+    .markdown-body h1 { margin: 0 0 16px; color: var(--markdown-heading); font-size: 26px; line-height: 1.25; letter-spacing: -0.03em; }
     .markdown-body h2 { margin: 28px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: var(--markdown-heading); font-size: 20px; line-height: 1.3; letter-spacing: -0.02em; }
     .markdown-body h3 { margin: 22px 0 8px; color: var(--markdown-heading); font-size: 16.5px; }
     .markdown-body h4 { margin: 18px 0 6px; color: var(--markdown-heading); font-size: 15px; }
@@ -958,7 +1173,7 @@
       align-items: center;
       gap: 12px;
       padding: 32px;
-      border-radius: 14px;
+      border-radius: 16px;
       border: 1px dashed var(--border-strong);
       background: var(--hover-soft);
       text-align: center;
@@ -967,15 +1182,15 @@
     .download-card .big-ext {
       display: grid;
       place-items: center;
-      width: 54px;
-      height: 54px;
-      border-radius: 13px;
-      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
       background: rgba(var(--accent-rgb), 0.1);
       color: var(--accent-soft);
       font-family: var(--mono);
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 760;
     }
 
     .download-card p { margin: 0; max-width: 340px; color: var(--muted); font-size: 13.5px; }
@@ -983,7 +1198,7 @@
     .preview-msg {
       padding: 12px 14px;
       border-radius: 10px;
-      border: 1px solid rgba(var(--danger-rgb), 0.25);
+      border: 1px solid rgba(var(--danger-rgb), 0.28);
       background: rgba(var(--danger-rgb), 0.08);
       color: var(--danger-text);
       font-size: 13px;
@@ -996,9 +1211,9 @@
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
-      padding: 10px 16px;
+      padding: 11px 16px;
       border-top: 1px solid var(--border);
-      background: var(--hover-soft);
+      background: var(--surface-2);
       color: var(--muted);
       font-size: 12px;
     }
@@ -1006,7 +1221,7 @@
     .explorer-foot code {
       padding: 1px 5px;
       border-radius: 4px;
-      background: var(--hover);
+      background: var(--panel);
       color: var(--muted);
       font-family: var(--mono);
     }
@@ -1018,28 +1233,29 @@
       justify-content: space-between;
       gap: 32px;
       flex-wrap: wrap;
-      padding: 48px;
-      border-radius: 20px;
-      border: 1px solid var(--border);
+      padding: 46px;
+      border-radius: 24px;
+      border: 1px solid rgba(var(--accent-rgb), 0.26);
       background: var(--cta-bg);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
     }
 
     .cta h2 {
       margin: 0 0 10px;
-      font-size: clamp(26px, 3.2vw, 36px);
-      line-height: 1.15;
-      letter-spacing: -0.035em;
+      font-size: clamp(26px, 3.2vw, 38px);
+      line-height: 1.12;
+      letter-spacing: -0.04em;
     }
 
-    .cta p { margin: 0; max-width: 500px; color: var(--muted); font-size: 15.5px; }
+    .cta p { margin: 0; max-width: 520px; color: var(--muted); font-size: 15px; }
     .cta-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 
     /* ---------- Footer ---------- */
     .site-footer {
-      padding: 30px 0 38px;
+      padding: 30px 0 40px;
       border-top: 1px solid var(--border);
       color: var(--muted);
-      font-size: 13.5px;
+      font-size: 13px;
     }
 
     .footer-inner {
@@ -1050,227 +1266,228 @@
       gap: 12px;
     }
 
-    /* ---------- Chat sidebar (styles for existing #ai-chat block) ---------- */
-    #ai-chat {
-      position: fixed !important;
-      top: 0 !important;
-      right: 0 !important;
-      bottom: 0 !important;
-      left: auto !important;
-      width: var(--panel-w) !important;
-      height: 100vh !important;
-      height: 100dvh !important;
-      margin: 0 !important;
-      padding: 32px 24px 24px !important;
-      display: flex !important;
-      flex-direction: column !important;
-      gap: 12px;
-      box-sizing: border-box !important;
-      background: var(--chat-bg) !important;
-      border: 0 !important;
-      border-left: 1px solid var(--border) !important;
-      border-radius: 0 !important;
-      box-shadow: var(--chat-shadow) !important;
-      backdrop-filter: blur(20px);
-      font-family: inherit !important;
-      z-index: 1001;
-      transform: translateX(100%);
+    /* ---------- Hidden legacy widget (protected markup) ---------- */
+    #ai-chat { display: none !important; }
+
+    /* ---------- Single Agent launcher ---------- */
+    .agent-launcher {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 1002;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 23px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-contrast);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow: 0 14px 38px rgba(var(--accent-rgb), 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s, visibility 0.2s;
+    }
+
+    .agent-launcher:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 18px 46px rgba(var(--accent-rgb), 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .agent-launcher:active { transform: translateY(0); }
+
+    .agent-launcher-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-contrast);
+      box-shadow: 0 0 0 4px rgba(2, 24, 11, 0.16);
+    }
+
+    body.agent-open .agent-launcher {
+      opacity: 0;
       visibility: hidden;
-      transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.35s;
-      overflow-y: auto;
+      transform: translateY(8px);
+      pointer-events: none;
     }
 
-    #ai-chat.open {
-      transform: translateX(0);
-      visibility: visible;
-    }
-
-    #ai-chat::before {
-      content: "AI-ассистент";
-      display: block;
-      margin-bottom: 4px;
-      font-size: 21px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
+    /* ---------- Password gate ---------- */
+    .agent-gate {
+      width: min(440px, calc(100vw - 32px));
+      max-width: none;
+      margin: auto;
+      padding: 0;
+      border: 0;
+      border-radius: 24px;
+      background: transparent;
       color: var(--text);
     }
 
-    #ai-chat::after {
-      content: "Опишите, что изменить на странице, и агент внесёт правки.";
-      display: block;
-      margin-bottom: 8px;
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--muted);
+    .agent-gate::backdrop {
+      background: var(--overlay-bg);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
 
-    #ai-chat input,
-    #ai-chat textarea {
-      width: 100% !important;
-      margin: 0 !important;
-      padding: 12px 14px !important;
-      box-sizing: border-box !important;
-      background: var(--hover) !important;
-      border: 1px solid var(--border) !important;
-      border-radius: 10px !important;
-      color: var(--text) !important;
-      font: inherit !important;
-      font-size: 14px !important;
+    .agent-gate[open] { animation: gateIn 0.26s ease; }
+
+    @keyframes gateIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .gate-card {
+      position: relative;
+      padding: 30px;
+      border-radius: 24px;
+      border: 1px solid var(--border-strong);
+      background:
+        radial-gradient(420px 220px at 100% 0%, rgba(var(--accent-rgb), 0.13), transparent 68%),
+        var(--surface);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+      color: var(--text);
+    }
+
+    .gate-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .gate-icon {
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      background: rgba(var(--accent-rgb), 0.12);
+      color: var(--accent);
+    }
+
+    .gate-icon svg { width: 22px; height: 22px; }
+
+    .gate-close {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+
+    .gate-close:hover {
+      color: var(--text);
+      background: var(--hover);
+      border-color: var(--border-strong);
+    }
+
+    .gate-card h2 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+    }
+
+    .gate-sub {
+      margin: 0 0 22px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.55;
+    }
+
+    .gate-label {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .gate-field { position: relative; }
+
+    .gate-field input {
+      width: 100%;
+      padding: 12px 46px 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 14.5px;
       outline: none;
       transition: border-color 0.2s, box-shadow 0.2s;
     }
 
-    #ai-chat input::placeholder,
-    #ai-chat textarea::placeholder { color: var(--placeholder) !important; }
+    .gate-field input::placeholder { color: var(--placeholder); }
 
-    #ai-chat input:focus,
-    #ai-chat textarea:focus {
-      border-color: rgba(var(--accent-rgb), 0.65) !important;
-      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14) !important;
+    .gate-field input:focus {
+      border-color: rgba(var(--accent-rgb), 0.65);
+      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14);
     }
 
-    #ai-chat textarea {
-      min-height: 140px;
-      resize: vertical;
-      line-height: 1.5;
-    }
-
-    #ai-chat button {
-      width: 100% !important;
-      margin-top: 4px;
-      padding: 13px 16px !important;
-      border: none !important;
-      border-radius: 10px !important;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2)) !important;
-      color: var(--accent-contrast) !important;
-      font: inherit !important;
-      font-size: 15px !important;
-      font-weight: 700 !important;
-      cursor: pointer;
-      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
-    }
-
-    #ai-chat button:hover {
-      filter: brightness(1.08);
-      box-shadow: 0 10px 28px rgba(var(--accent-rgb), 0.32);
-      transform: translateY(-1px);
-    }
-
-    #ai-chat button:active { transform: translateY(0); }
-
-    #ai-chat #ai-status {
-      margin-top: 6px !important;
-      font-size: 13px !important;
-      line-height: 1.5;
-      color: var(--muted) !important;
-      word-break: break-word;
-    }
-
-    /* Toggle tabs */
-    .chat-tabs {
-      position: fixed;
+    .gate-reveal {
+      position: absolute;
       top: 50%;
-      right: 0;
-      z-index: 1002;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 12px;
+      right: 7px;
       transform: translateY(-50%);
-      transition: right 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.2s, opacity 0.2s;
-    }
-
-    .chat-toggle,
-    .history-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 14px 10px;
-      border: 1px solid var(--border);
-      border-right: 0;
-      border-radius: 12px 0 0 12px;
-      background: var(--toggle-bg);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--text);
-      font: inherit;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      writing-mode: vertical-rl;
-      transform: rotate(180deg);
-      cursor: pointer;
-      box-shadow: var(--toggle-shadow);
-      transition: background 0.2s, border-color 0.2s, color 0.2s;
-    }
-
-    .chat-toggle:hover,
-    .history-toggle:hover {
-      background: var(--toggle-hover);
-      border-color: rgba(var(--accent-rgb), 0.45);
-    }
-
-    .chat-toggle::before,
-    .history-toggle::before {
-      content: "";
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.8);
-    }
-
-    .history-toggle::before {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      border-radius: 9px;
       background: transparent;
-      border: 2px solid var(--accent);
-      box-shadow: none;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
     }
 
-    body.chat-open .chat-tabs { right: var(--panel-w); }
+    .gate-reveal:hover { background: var(--hover); color: var(--text); }
+    .gate-reveal svg { width: 17px; height: 17px; }
 
-    body.history-open .chat-tabs {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
+    .gate-error {
+      min-height: 20px;
+      margin: 10px 0 6px;
+      color: var(--danger-text);
+      font-size: 12.5px;
+      line-height: 1.45;
     }
 
-    .chat-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-      background: var(--overlay-bg);
-      backdrop-filter: blur(3px);
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity 0.35s, visibility 0.35s;
+    .gate-submit {
+      width: 100%;
+      padding: 13px 16px;
+      font-size: 14.5px;
     }
 
-    body.chat-open .chat-overlay {
-      opacity: 1;
-      visibility: visible;
-    }
+    .gate-submit:disabled { opacity: 0.65; cursor: wait; transform: none; }
 
-    /* ---------- Chat history panel (overlays #ai-chat) ---------- */
-    body.history-open { overflow: hidden; }
-
-    .history-backdrop {
+    /* ---------- Agent panel ---------- */
+    .agent-backdrop {
       position: fixed;
       inset: 0;
       z-index: 1005;
       background: var(--overlay-bg);
-      backdrop-filter: blur(3px);
-      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       opacity: 0;
       visibility: hidden;
       transition: opacity 0.3s, visibility 0.3s;
     }
 
-    .history-backdrop.open {
-      opacity: 1;
-      visibility: visible;
-    }
+    .agent-backdrop.open { opacity: 1; visibility: visible; }
 
-    .history-panel {
+    .agent-panel {
       position: fixed;
       top: 0;
       right: 0;
@@ -1282,53 +1499,71 @@
       height: 100vh;
       height: 100dvh;
       background: var(--chat-bg);
-      border-left: 1px solid var(--border);
+      border-left: 1px solid var(--border-strong);
       box-shadow: var(--chat-shadow);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
       color: var(--text);
       transform: translateX(100%);
       visibility: hidden;
-      transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.35s;
+      transition: transform 0.38s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.38s;
       overflow: hidden;
     }
 
-    .history-panel.open {
-      transform: translateX(0);
-      visibility: visible;
-    }
+    .agent-panel.open { transform: translateX(0); visibility: visible; }
 
-    .history-head {
+    .agent-head {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
-      padding: 28px 24px 18px;
+      padding: 24px 24px 18px;
       border-bottom: 1px solid var(--border);
-      background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.09), transparent);
+      background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.13), transparent);
     }
 
-    .history-head h2 {
+    .agent-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 7px;
+      color: var(--accent-strong);
+      font-size: 11px;
+      font-weight: 760;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .agent-kicker::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.9);
+    }
+
+    .agent-head h2 {
       margin: 0;
-      font-size: 21px;
-      line-height: 1.25;
-      letter-spacing: -0.02em;
+      font-size: 23px;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
     }
 
-    .history-sub {
-      margin: 4px 0 0;
+    .agent-sub {
+      margin: 5px 0 0;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12.8px;
       line-height: 1.45;
     }
 
-    .history-close {
+    .agent-close {
       flex: none;
       display: grid;
       place-items: center;
       width: 34px;
       height: 34px;
-      border-radius: 9px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: transparent;
       color: var(--muted);
@@ -1338,7 +1573,7 @@
       transition: background 0.2s, color 0.2s, border-color 0.2s;
     }
 
-    .history-close:hover {
+    .agent-close:hover {
       color: var(--text);
       background: var(--hover);
       border-color: var(--border-strong);
@@ -1347,42 +1582,42 @@
     .history-list {
       flex: 1;
       min-height: 0;
-      overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      padding: 18px 24px;
+      gap: 14px;
+      padding: 20px 24px;
+      overflow-y: auto;
       scrollbar-width: thin;
       scrollbar-color: var(--border-strong) transparent;
     }
 
     .history-empty {
       margin: auto;
-      padding: 36px 20px;
+      padding: 30px 18px;
       text-align: center;
       color: var(--muted);
-      font-size: 14px;
-      line-height: 1.55;
+      font-size: 13.5px;
+      line-height: 1.6;
     }
 
     .history-item {
       align-self: flex-start;
-      max-width: 88%;
-      padding: 10px 14px;
-      border-radius: 14px 14px 14px 5px;
+      max-width: 90%;
+      padding: 12px 14px;
+      border-radius: 16px 16px 16px 4px;
       border: 1px solid var(--border);
       background: var(--surface-2);
     }
 
     .history-item.user {
       align-self: flex-end;
-      border-radius: 14px 14px 5px 14px;
-      border-color: rgba(var(--accent-rgb), 0.28);
+      border-radius: 16px 16px 4px 16px;
+      border-color: rgba(var(--accent-rgb), 0.36);
       background: rgba(var(--accent-rgb), 0.11);
     }
 
     .history-item.error {
-      border-color: rgba(var(--danger-rgb), 0.32);
+      border-color: rgba(var(--danger-rgb), 0.34);
       background: rgba(var(--danger-rgb), 0.08);
     }
 
@@ -1390,11 +1625,11 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-bottom: 4px;
+      margin-bottom: 5px;
       color: var(--muted);
       font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
+      font-weight: 700;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
     }
 
@@ -1408,16 +1643,90 @@
       overflow-wrap: anywhere;
     }
 
-    .history-foot {
+    .agent-foot {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding: 16px 24px 24px;
+      padding: 16px 24px 22px;
       border-top: 1px solid var(--border);
-      background: var(--hover-soft);
+      background: var(--surface-2);
     }
 
-    .history-foot-row {
+    .agent-context {
+      padding: 12px 14px;
+      border: 1px solid rgba(var(--accent-rgb), 0.24);
+      border-radius: 14px;
+      background: rgba(var(--accent-rgb), 0.055);
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .context-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .context-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(var(--accent-rgb), 0.16);
+      color: var(--accent-soft);
+      font-size: 10px;
+      font-weight: 760;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .context-summary {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .context-last {
+      margin: 8px 0 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .context-details { margin-top: 7px; }
+
+    .context-details summary {
+      cursor: pointer;
+      color: var(--accent-soft);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .context-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 150px;
+      margin-top: 8px;
+      padding-right: 4px;
+      overflow-y: auto;
+    }
+
+    .context-row {
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--hover);
+      font-size: 11.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .context-row strong { color: var(--text); }
+
+    .agent-foot-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1426,71 +1735,9 @@
       font-size: 12px;
     }
 
-    .history-panel input,
-    .history-panel textarea {
-      width: 100%;
-      margin: 0;
-      padding: 11px 14px;
-      box-sizing: border-box;
-      background: var(--hover);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      color: var(--text);
-      font: inherit;
-      font-size: 14px;
-      outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-    .history-panel input::placeholder,
-    .history-panel textarea::placeholder { color: var(--placeholder); }
-
-    .history-panel input:focus,
-    .history-panel textarea:focus {
-      border-color: rgba(var(--accent-rgb), 0.65);
-      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14);
-    }
-
-    .history-panel textarea {
-      min-height: 88px;
-      resize: vertical;
-      line-height: 1.5;
-    }
-
-    #history-send {
-      width: 100%;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 10px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: var(--accent-contrast);
-      font: inherit;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
-    }
-
-    #history-send:hover {
-      filter: brightness(1.08);
-      box-shadow: 0 10px 28px rgba(var(--accent-rgb), 0.32);
-      transform: translateY(-1px);
-    }
-
-    #history-send:active { transform: translateY(0); }
-
-    #history-status {
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--muted);
-      word-break: break-word;
-    }
-
-    #history-status:empty { display: none; }
-
     #history-clear {
       padding: 6px 10px;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       background: transparent;
       color: var(--muted);
@@ -1505,42 +1752,110 @@
       border-color: var(--border-strong);
     }
 
+    .agent-panel textarea {
+      width: 100%;
+      min-height: 92px;
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .agent-panel textarea::placeholder { color: var(--placeholder); }
+
+    .agent-panel textarea:focus {
+      border-color: rgba(var(--accent-rgb), 0.65);
+      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14);
+    }
+
+    .agent-send-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .agent-send-hint {
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+
+    #history-send {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--btn-grad);
+      color: var(--btn-text);
+      font-size: 14px;
+      font-weight: 760;
+      cursor: pointer;
+      box-shadow: 0 8px 22px var(--btn-shadow);
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+    }
+
+    #history-send:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 12px 30px var(--btn-shadow-hover);
+    }
+
+    #history-send:active { transform: translateY(0); }
+    #history-send:disabled { opacity: 0.65; cursor: wait; transform: none; }
+
+    #history-status {
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    #history-status:empty { display: none; }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 980px) {
-      .hero { padding: 64px 0 64px; }
-      .hero-grid { grid-template-columns: 1fr; gap: 44px; }
-      .hero-lead { max-width: 600px; }
+      .hero { padding: 68px 0 56px; }
+      .hero-grid { grid-template-columns: 1fr; gap: 46px; }
+      .hero-lead { max-width: 640px; }
       .section-head { display: block; }
-      .section-head p { max-width: 560px; }
+      .section-head p { max-width: 580px; }
       .grid-3 { grid-template-columns: 1fr; }
       .explorer-body { grid-template-columns: 1fr; }
       .file-list {
-        max-height: 230px;
+        max-height: 240px;
         border-right: 0;
         border-bottom: 1px solid var(--border);
       }
-      .preview-content { max-height: 520px; min-height: 320px; }
+      .preview-content { max-height: 540px; min-height: 320px; }
     }
 
-    @media (max-width: 840px) {
+    @media (max-width: 860px) {
       .nav { display: none; }
+    }
+
+    @media (max-width: 700px) {
+      .status-chip { display: none; }
+      .stats { grid-template-columns: 1fr; margin-top: 40px; }
+      .cta { padding: 32px 24px; }
     }
 
     @media (max-width: 600px) {
       .container { width: calc(100% - 32px); }
-      .header-inner { height: 62px; gap: 12px; }
-      .header-actions { gap: 6px; }
-      .header-actions .btn { padding: 9px 12px; }
-      .theme-toggle { width: 34px; height: 34px; }
-      .history-head { padding: 22px 16px 14px; }
-      .history-list { padding: 14px; }
-      .history-item { max-width: 94%; }
-      .history-foot { padding: 12px 16px 18px; }
-      .hero { padding: 48px 0 52px; }
-      .hero h1 { font-size: clamp(34px, 10vw, 46px); }
+      .header-inner { height: 64px; gap: 12px; }
+      .hero { padding: 48px 0 50px; }
+      .hero h1 { font-size: clamp(36px, 11vw, 48px); }
       .hero-actions .btn { flex: 1 1 auto; }
       section { padding: 58px 0; }
       .card { padding: 22px; }
+      .code-body { font-size: 11.5px; }
       .toolbar-right { width: 100%; margin-left: 0; }
       .search { flex: 1; }
       .search input { width: 100%; }
@@ -1549,78 +1864,118 @@
       .preview-actions { margin-left: 0; }
       .preview-content { padding: 16px; max-height: 60vh; }
       .preview-pdf { height: 60vh; }
-      .cta { padding: 30px 22px; }
       .cta-actions { width: 100%; }
       .cta-actions .btn { flex: 1 1 auto; }
+      .agent-launcher { right: 16px; bottom: 16px; padding: 13px 20px; }
+      .agent-head { padding: 20px 16px 15px; }
+      .history-list { padding: 16px; }
+      .history-item { max-width: 94%; }
+      .agent-foot { padding: 14px 16px 18px; }
+      .gate-card { padding: 24px; }
+      .agent-send-row { align-items: stretch; flex-direction: column; }
+      .agent-send-hint { order: 2; text-align: center; }
+      #history-send { width: 100%; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+      }
     }
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#top">Перейти к содержимому</a>
+
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="#top">
-        <span class="brand-mark">◆</span>
+      <a class="brand" href="#top" aria-label="OpenAgent — на главную">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/></svg>
+        </span>
         OpenAgent
       </a>
+
       <nav class="nav" aria-label="Основная навигация">
         <a href="#features">Возможности</a>
         <a href="#how">Как это работает</a>
         <a href="#files">Файлы</a>
         <a href="#start">Начать</a>
       </nav>
+
       <div class="header-actions">
+        <span class="status-chip">Агент онлайн</span>
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Переключить тему" title="Переключить тему">
           <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
         </button>
-        <button class="btn btn-primary" type="button" data-open-chat>Открыть чат</button>
       </div>
     </div>
   </header>
 
   <main id="top">
     <section class="hero">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <span class="eyebrow">AI-редактор сайта</span>
-          <h1>Меняйте сайт <span class="gradient-text">обычными словами</span></h1>
-          <p class="hero-lead">Опишите задачу в чате — агент разберётся в коде, внесёт правки и обновит страницу. А ваши документы и фото из папки <code>files/</code> всегда под рукой.</p>
-          <div class="hero-actions">
-            <button class="btn btn-primary" type="button" data-open-chat>Открыть ассистента</button>
-            <a class="btn btn-ghost" href="#files">Смотреть файлы</a>
+      <div class="container">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span class="eyebrow">AI-редактор сайта</span>
+            <h1>Меняйте сайт <span class="gradient-text">обычными словами</span></h1>
+            <p class="hero-lead">Опишите задачу агенту — он разберётся в коде, внесёт правки и обновит страницу. История переписки открывается сразу, а документы и фото из папки <code>files/</code> всегда под рукой.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#files">Открыть проводник</a>
+              <a class="btn btn-ghost" href="#how">Как это работает</a>
+            </div>
+            <div class="hero-meta">
+              <span>Одна кнопка «Агент»</span>
+              <span>Пароль перед входом</span>
+              <span>Контекст прошлых запросов виден</span>
+            </div>
+            <div class="agent-hint">
+              <kbd>Агент</kbd>
+              <span>Кнопка входа — в правом нижнем углу. Чат откроется только после ввода пароля.</span>
+            </div>
           </div>
-          <div class="hero-meta">
-            <span>Без ручной правки кода</span>
-            <span>Публикация за пару минут</span>
-            <span>Адаптивно и аккуратно</span>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="code-window">
+              <div class="code-bar">
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="code-title">openagent / index.html</span>
+                <span class="code-live">AI edit</span>
+              </div>
+              <div class="code-body">
+                <div class="code-line dim"><span class="ln">56</span><span>&lt;section class="hero"&gt;</span></div>
+                <div class="code-line del"><span class="ln">57</span><span>-  &lt;h1&gt;Старый заголовок&lt;/h1&gt;</span></div>
+                <div class="code-line add"><span class="ln">57</span><span>+  &lt;h1&gt;Меняйте сайт словами&lt;/h1&gt;</span></div>
+                <div class="code-line add"><span class="ln">58</span><span>+  &lt;p&gt;AI-агент обновит страницу сам&lt;/p&gt;</span></div>
+                <div class="code-line add"><span class="ln">59</span><span>+  &lt;a href="#files"&gt;Ваши файлы&lt;/a&gt;</span></div>
+                <div class="code-line dim"><span class="ln">60</span><span>&lt;/section&gt;</span></div>
+              </div>
+              <div class="code-foot">
+                <span>index.html</span>
+                <span class="ok">Изменения опубликованы</span>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="hero-visual" aria-hidden="true">
-          <div class="preview">
-            <div class="preview-bar">
-              <span class="dot"></span>
-              <span class="dot"></span>
-              <span class="dot"></span>
-              <span class="preview-title">openagent / index.html</span>
-              <span class="preview-badge">AI edit</span>
-            </div>
-            <div class="preview-body">
-              <div class="code-line dim"><span class="ln">56</span><span>&lt;section class="hero"&gt;</span></div>
-              <div class="code-line del"><span class="ln">57</span><span>-  &lt;h1&gt;Старый заголовок&lt;/h1&gt;</span></div>
-              <div class="code-line add"><span class="ln">57</span><span>+  &lt;h1&gt;Меняйте сайт словами&lt;/h1&gt;</span></div>
-              <div class="code-line add"><span class="ln">58</span><span>+  &lt;p&gt;AI-агент обновит страницу сам&lt;/p&gt;</span></div>
-              <div class="code-line add"><span class="ln">59</span><span>+  &lt;a href="#files"&gt;Ваши файлы&lt;/a&gt;</span></div>
-              <div class="code-line dim"><span class="ln">60</span><span>&lt;/section&gt;</span></div>
-            </div>
-            <div class="preview-foot">
-              <span>index.html</span>
-              <span class="ok">Изменения опубликованы</span>
-            </div>
+        <div class="stats">
+          <div class="stat">
+            <strong>Один вход — «Агент»</strong>
+            <span>Без лишних вкладок и переключателей режимов</span>
+          </div>
+          <div class="stat">
+            <strong>История сразу на экране</strong>
+            <span>Переписка и контекст прошлых запросов перед отправкой</span>
+          </div>
+          <div class="stat">
+            <strong>Проводник files/</strong>
+            <span>Тексты, изображения, PDF, Word, аудио и видео</span>
           </div>
         </div>
       </div>
@@ -1682,13 +2037,13 @@
         <div class="grid-3">
           <article class="card">
             <span class="step-num">01</span>
-            <h3>Откройте чат</h3>
-            <p>Нажмите на вкладку «Ассистент» справа или кнопку «Открыть чат». Панель плавно выедет с правой стороны.</p>
+            <h3>Введите пароль</h3>
+            <p>Нажмите единственную кнопку «Агент» справа внизу. Чат откроется только после ввода пароля администратора.</p>
           </article>
           <article class="card">
             <span class="step-num">02</span>
             <h3>Опишите задачу</h3>
-            <p>Введите пароль и напишите, что нужно изменить: стиль, блок, текст или целую секцию.</p>
+            <p>История переписки уже перед глазами, а над полем ввода видно, какой контекст прошлых запросов получит агент.</p>
           </article>
           <article class="card">
             <span class="step-num">03</span>
@@ -1760,11 +2115,11 @@
         <div class="cta">
           <div>
             <h2>Готовы изменить сайт?</h2>
-            <p>Откройте боковую панель ассистента и опишите первую задачу — это займёт меньше минуты.</p>
+            <p>Нажмите кнопку «Агент» в правом нижнем углу, введите пароль и опишите первую задачу — история переписки откроется сразу.</p>
           </div>
           <div class="cta-actions">
-            <button class="btn btn-primary" type="button" data-open-chat>Открыть ассистента</button>
-            <a class="btn btn-ghost" href="#files">Перейти к файлам</a>
+            <a class="btn btn-primary" href="#files">Перейти к файлам</a>
+            <a class="btn btn-ghost" href="#top">Наверх</a>
           </div>
         </div>
       </div>
@@ -1786,78 +2141,94 @@
     <div id="ai-status" style="margin-top:8px;font-size:12px;color:#555;"></div>
   </div>
 
-  <!-- Отдельное окно истории переписки (перекрывает #ai-chat) -->
-  <div id="history-backdrop" class="history-backdrop" data-close-history></div>
-  <aside id="chat-history" class="history-panel" role="dialog" aria-modal="true" aria-labelledby="history-title" aria-hidden="true">
-    <div class="history-head">
-      <div>
-        <h2 id="history-title">История переписки</h2>
-        <p class="history-sub">Дополнительный чат: можно продолжить задачу или задать новый вопрос агенту</p>
+  <!-- Окно ввода пароля: чат открывается только после него -->
+  <dialog id="agent-gate" class="agent-gate" aria-labelledby="agent-gate-title">
+    <form class="gate-card" id="agent-gate-form" novalidate>
+      <div class="gate-top">
+        <div class="gate-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        </div>
+        <button class="gate-close" id="agent-gate-close" type="button" aria-label="Закрыть окно входа">×</button>
       </div>
-      <button class="history-close" type="button" data-close-history aria-label="Закрыть историю переписки">×</button>
-    </div>
-    <div class="history-list" id="history-list" role="log" aria-live="polite"></div>
-    <div class="history-foot">
-      <div class="history-foot-row">
+      <h2 id="agent-gate-title">Вход в агент</h2>
+      <p class="gate-sub">Чат откроется только после ввода пароля администратора. История переписки появится сразу.</p>
+      <label class="gate-label" for="agent-gate-secret">Пароль</label>
+      <div class="gate-field">
+        <input id="agent-gate-secret" type="password" placeholder="ADMIN_SECRET" autocomplete="current-password" required>
+        <button class="gate-reveal" id="agent-gate-reveal" type="button" aria-label="Показать пароль" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="gate-error" id="agent-gate-error" role="alert" aria-live="assertive"></div>
+      <button class="btn btn-primary gate-submit" id="agent-gate-submit" type="submit">Войти в агент</button>
+    </form>
+  </dialog>
+
+  <!-- Единая панель агента: история открывается сразу -->
+  <div id="agent-backdrop" class="agent-backdrop" data-close-agent></div>
+  <aside id="chat-history" class="agent-panel" role="dialog" aria-modal="true" aria-labelledby="agent-title" aria-hidden="true">
+    <header class="agent-head">
+      <div>
+        <span class="agent-kicker">AI-агент</span>
+        <h2 id="agent-title">Агент</h2>
+        <p class="agent-sub">История переписки открыта сразу. Новые задачи продолжают контекст прошлых запросов.</p>
+      </div>
+      <button class="agent-close" type="button" data-close-agent aria-label="Закрыть панель агента">×</button>
+    </header>
+
+    <div class="history-list" id="history-list" role="log" aria-live="polite" aria-label="История переписки"></div>
+
+    <footer class="agent-foot">
+      <div class="agent-context" id="agent-context" aria-live="polite"></div>
+      <div class="agent-foot-row">
         <span id="history-count">0 сообщений</span>
         <button id="history-clear" type="button">Очистить историю</button>
       </div>
-      <input id="history-secret" type="password" placeholder="Пароль (ADMIN_SECRET)" autocomplete="off">
-      <textarea id="history-prompt" rows="3" placeholder="Напишите задачу агенту…"></textarea>
-      <button id="history-send" type="button">Отправить агенту</button>
+      <label class="sr-only" for="history-prompt">Сообщение агенту</label>
+      <textarea id="history-prompt" rows="3" placeholder="Опишите, что нужно изменить…"></textarea>
+      <div class="agent-send-row">
+        <span class="agent-send-hint">Ctrl + Enter — отправить</span>
+        <button id="history-send" type="button">Отправить агенту</button>
+      </div>
       <div id="history-status" role="status" aria-live="polite"></div>
-    </div>
+    </footer>
   </aside>
 
-  <div class="chat-tabs">
-    <button id="ai-chat-toggle" class="chat-toggle" type="button" aria-controls="ai-chat" aria-expanded="false">Ассистент</button>
-    <button id="ai-history-toggle" class="history-toggle" type="button" aria-controls="chat-history" aria-expanded="false">История</button>
-  </div>
+  <!-- Единственная кнопка входа в агента -->
+  <button id="agent-launcher" class="agent-launcher" type="button" aria-controls="chat-history" aria-expanded="false">
+    <span class="agent-launcher-dot" aria-hidden="true"></span>
+    <span>Агент</span>
+  </button>
 
   <script>
     (() => {
-      const secretInput = document.getElementById('ai-secret');
-      const promptInput = document.getElementById('ai-prompt');
-      const sendButton = document.getElementById('ai-send');
-      const status = document.getElementById('ai-status');
-
       const HISTORY_KEY = 'ai_chat_history_v1';
       const MAX_HISTORY = 100;
       const MAX_CONTEXT_MESSAGES = 20;
       const MAX_CONTEXT_CHARS = 12000;
 
-      const historyPanel = document.getElementById('chat-history');
-      const historyBackdrop = document.getElementById('history-backdrop');
+      const panel = document.getElementById('chat-history');
+      const backdrop = document.getElementById('agent-backdrop');
+      const launcher = document.getElementById('agent-launcher');
       const historyList = document.getElementById('history-list');
       const historyCount = document.getElementById('history-count');
       const historyClear = document.getElementById('history-clear');
-      const historyToggle = document.getElementById('ai-history-toggle');
-      const historySecret = document.getElementById('history-secret');
       const historyPrompt = document.getElementById('history-prompt');
       const historySend = document.getElementById('history-send');
       const historyStatus = document.getElementById('history-status');
+      const contextEl = document.getElementById('agent-context');
 
-      let savedSecret = '';
-      try {
-        savedSecret = localStorage.getItem('ai_secret') || '';
-      } catch (e) {}
-      secretInput.value = savedSecret;
-      historySecret.value = savedSecret;
+      const gate = document.getElementById('agent-gate');
+      const gateForm = document.getElementById('agent-gate-form');
+      const gateSecret = document.getElementById('agent-gate-secret');
+      const gateError = document.getElementById('agent-gate-error');
+      const gateSubmit = document.getElementById('agent-gate-submit');
+      const gateClose = document.getElementById('agent-gate-close');
+      const gateReveal = document.getElementById('agent-gate-reveal');
 
-      function persistSecret(value) {
-        try {
-          localStorage.setItem('ai_secret', value.trim());
-        } catch (e) {}
-      }
-
-      function syncSecret(value, source) {
-        if (source !== secretInput) secretInput.value = value;
-        if (source !== historySecret) historySecret.value = value;
-        persistSecret(value);
-      }
-
-      secretInput.addEventListener('input', () => syncSecret(secretInput.value, secretInput));
-      historySecret.addEventListener('input', () => syncSecret(historySecret.value, historySecret));
+      let secret = '';
+      let unlocked = false;
+      let sending = false;
 
       let history = [];
       try {
@@ -1894,6 +2265,12 @@
         }
       }
 
+      function scrollHistoryToBottom() {
+        requestAnimationFrame(() => {
+          historyList.scrollTop = historyList.scrollHeight;
+        });
+      }
+
       function renderHistory() {
         historyList.innerHTML = '';
         historyCount.textContent = `${history.length} ${plural(history.length, ['сообщение', 'сообщения', 'сообщений'])}`;
@@ -1901,7 +2278,7 @@
         if (!history.length) {
           const empty = document.createElement('div');
           empty.className = 'history-empty';
-          empty.textContent = 'Пока нет сохранённых сообщений. Отправьте первую задачу из чата или прямо здесь — переписка появится в этом окне.';
+          empty.textContent = 'История переписки пуста. Отправьте первую задачу — она появится здесь, а агент будет учитывать её в следующих запросах.';
           historyList.append(empty);
           return;
         }
@@ -1913,7 +2290,7 @@
           const meta = document.createElement('div');
           meta.className = 'history-meta';
           const author = document.createElement('span');
-          author.textContent = m.role === 'user' ? 'Вы' : m.role === 'error' ? 'Ошибка' : 'Ассистент';
+          author.textContent = m.role === 'user' ? 'Вы' : m.role === 'error' ? 'Ошибка' : 'Агент';
           const time = document.createElement('span');
           time.textContent = formatTime(m.ts);
           meta.append(author, time);
@@ -1926,75 +2303,85 @@
           historyList.append(item);
         });
 
-        requestAnimationFrame(() => {
-          historyList.scrollTop = historyList.scrollHeight;
-        });
+        scrollHistoryToBottom();
       }
 
-      function isHistoryOpen() {
-        return historyPanel.classList.contains('open');
-      }
-
-      function openHistory() {
-        renderHistory();
-        historyPanel.classList.add('open');
-        historyBackdrop.classList.add('open');
-        historyPanel.setAttribute('aria-hidden', 'false');
-        document.body.classList.add('history-open');
-        historyToggle.setAttribute('aria-expanded', 'true');
-        setTimeout(() => {
-          if (!isHistoryOpen()) return;
-          if (!historySecret.value.trim()) historySecret.focus();
-          else historyPrompt.focus();
-        }, 350);
-      }
-
-      function closeHistory() {
-        historyPanel.classList.remove('open');
-        historyBackdrop.classList.remove('open');
-        historyPanel.setAttribute('aria-hidden', 'true');
-        document.body.classList.remove('history-open');
-        historyToggle.setAttribute('aria-expanded', 'false');
-      }
-
-      historyToggle.addEventListener('click', () => {
-        if (isHistoryOpen()) closeHistory();
-        else openHistory();
-      });
-
-      document.querySelectorAll('[data-open-history]').forEach((node) => {
-        node.addEventListener('click', openHistory);
-      });
-
-      document.querySelectorAll('[data-close-history]').forEach((node) => {
-        node.addEventListener('click', closeHistory);
-      });
-
-      historyClear.addEventListener('click', () => {
-        history = [];
-        saveHistory();
-        renderHistory();
-      });
-
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && isHistoryOpen()) {
-          event.stopImmediatePropagation();
-          closeHistory();
+      function getContextMessages(previous) {
+        const filtered = previous
+          .filter((m) => m && m.text && m.text.trim())
+          .slice(-MAX_CONTEXT_MESSAGES);
+        const result = [];
+        let total = 0;
+        for (let i = filtered.length - 1; i >= 0; i -= 1) {
+          const item = filtered[i];
+          const size = item.text.length + 24;
+          if (result.length && total + size > MAX_CONTEXT_CHARS) break;
+          result.unshift(item);
+          total += size;
         }
-      });
+        return result;
+      }
+
+      function renderContext() {
+        const included = getContextMessages(history);
+        contextEl.innerHTML = '';
+
+        const head = document.createElement('div');
+        head.className = 'context-head';
+        const badge = document.createElement('span');
+        badge.className = 'context-badge';
+        badge.textContent = 'Контекст';
+        const summary = document.createElement('span');
+        summary.className = 'context-summary';
+        if (!included.length) {
+          summary.textContent = 'Прошлых запросов пока нет — агент получит только новое сообщение.';
+        } else {
+          summary.textContent = `В запрос войдут ${included.length} ${plural(included.length, ['сообщение', 'сообщения', 'сообщений'])} из истории.`;
+        }
+        head.append(badge, summary);
+        contextEl.append(head);
+
+        if (!included.length) return;
+
+        const last = included[included.length - 1];
+        const lastLine = document.createElement('p');
+        lastLine.className = 'context-last';
+        const lastAuthor = last.role === 'user' ? 'вы' : last.role === 'error' ? 'ошибка' : 'агент';
+        lastLine.textContent = `Последнее в контексте: ${lastAuthor} — ${last.text}`;
+        contextEl.append(lastLine);
+
+        const details = document.createElement('details');
+        details.className = 'context-details';
+        const detailsSummary = document.createElement('summary');
+        detailsSummary.textContent = 'Показать весь контекст';
+        details.append(detailsSummary);
+
+        const list = document.createElement('div');
+        list.className = 'context-list';
+        included.forEach((m) => {
+          const row = document.createElement('div');
+          row.className = 'context-row';
+          const who = document.createElement('strong');
+          who.textContent = `${m.role === 'user' ? 'Вы' : m.role === 'error' ? 'Ошибка' : 'Агент'}: `;
+          row.append(who, document.createTextNode(m.text));
+          list.append(row);
+        });
+        details.append(list);
+        contextEl.append(details);
+      }
 
       function buildPromptWithContext(previous, prompt) {
-        let context = previous
-          .filter((m) => m.text && m.text.trim())
-          .slice(-MAX_CONTEXT_MESSAGES)
+        const included = getContextMessages(previous);
+        if (!included.length) return prompt;
+
+        let context = included
           .map((m) => {
-            const author = m.role === 'user' ? 'Пользователь' : m.role === 'error' ? 'Система (ошибка)' : 'Ассистент';
+            const author = m.role === 'user' ? 'Пользователь' : m.role === 'error' ? 'Система (ошибка)' : 'Агент';
             return `${author}: ${m.text}`;
           })
           .join('\n');
 
         if (context.length > MAX_CONTEXT_CHARS) context = context.slice(-MAX_CONTEXT_CHARS);
-        if (!context) return prompt;
 
         return `Контекст предыдущей переписки:\n${context}\n\nНовое сообщение пользователя:\n${prompt}`;
       }
@@ -2003,32 +2390,169 @@
         history.push({ role, text, ts: Date.now() });
         saveHistory();
         renderHistory();
+        renderContext();
       }
 
-      async function sendPrompt(input, inputSecret, statusEl, promptEl) {
-        const secret = inputSecret.trim();
-        const prompt = input.trim();
+      function isPanelOpen() {
+        return panel.classList.contains('open');
+      }
 
-        if (!secret) {
-          statusEl.textContent = 'Введите пароль администратора.';
-          if (statusEl === historyStatus) historySecret.focus();
-          else secretInput.focus();
+      function openPanel() {
+        renderContext();
+        renderHistory();
+        panel.classList.add('open');
+        panel.setAttribute('aria-hidden', 'false');
+        backdrop.classList.add('open');
+        document.body.classList.add('agent-open');
+        launcher.setAttribute('aria-expanded', 'true');
+        setTimeout(() => {
+          if (isPanelOpen()) historyPrompt.focus();
+        }, 380);
+      }
+
+      function closePanel() {
+        panel.classList.remove('open');
+        panel.setAttribute('aria-hidden', 'true');
+        backdrop.classList.remove('open');
+        document.body.classList.remove('agent-open');
+        launcher.setAttribute('aria-expanded', 'false');
+        try {
+          launcher.focus({ preventScroll: true });
+        } catch (e) {}
+      }
+
+      function openGate(errorMessage) {
+        gateError.textContent = errorMessage || '';
+        gateSecret.value = '';
+        gateSecret.type = 'password';
+        gateReveal.setAttribute('aria-pressed', 'false');
+        if (typeof gate.showModal === 'function') {
+          if (!gate.open) gate.showModal();
+        } else {
+          gate.setAttribute('open', '');
+        }
+        setTimeout(() => gateSecret.focus(), 60);
+      }
+
+      function closeGate() {
+        if (typeof gate.close === 'function' && gate.open) gate.close();
+        else gate.removeAttribute('open');
+      }
+
+      async function verifySecret(value) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          const res = await fetch('/api/agent', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${value}`
+            },
+            body: JSON.stringify({ prompt: '' }),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.status === 401 || res.status === 403) return false;
+          return true;
+        } catch (e) {
+          clearTimeout(timer);
+          return true;
+        }
+      }
+
+      launcher.addEventListener('click', () => {
+        if (!unlocked) {
+          openGate();
+          return;
+        }
+        if (isPanelOpen()) closePanel();
+        else openPanel();
+      });
+
+      document.querySelectorAll('[data-close-agent]').forEach((node) => {
+        node.addEventListener('click', closePanel);
+      });
+
+      gateClose.addEventListener('click', closeGate);
+
+      gateReveal.addEventListener('click', () => {
+        const show = gateSecret.type === 'password';
+        gateSecret.type = show ? 'text' : 'password';
+        gateReveal.setAttribute('aria-pressed', String(show));
+        gateReveal.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
+        gateSecret.focus();
+      });
+
+      gate.addEventListener('close', () => {
+        gateError.textContent = '';
+      });
+
+      gateForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const value = gateSecret.value.trim();
+        if (!value) {
+          gateError.textContent = 'Введите пароль администратора.';
+          gateSecret.focus();
+          return;
+        }
+
+        gateError.textContent = '';
+        const originalLabel = gateSubmit.textContent;
+        gateSubmit.disabled = true;
+        gateSubmit.textContent = 'Проверяю пароль…';
+
+        const ok = await verifySecret(value);
+
+        gateSubmit.disabled = false;
+        gateSubmit.textContent = originalLabel;
+
+        if (!ok) {
+          gateError.textContent = 'Неверный пароль. Попробуйте снова.';
+          gateSecret.select();
+          return;
+        }
+
+        secret = value;
+        unlocked = true;
+        closeGate();
+        openPanel();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isPanelOpen()) closePanel();
+      });
+
+      historyClear.addEventListener('click', () => {
+        history = [];
+        saveHistory();
+        renderHistory();
+        renderContext();
+        historyStatus.textContent = 'История очищена.';
+        historyPrompt.focus();
+      });
+
+      async function sendPrompt() {
+        if (sending) return;
+
+        const prompt = historyPrompt.value.trim();
+        if (!unlocked || !secret) {
+          openGate('Введите пароль, чтобы отправить задачу.');
           return;
         }
         if (!prompt) {
-          statusEl.textContent = 'Опишите, что нужно изменить.';
-          promptEl.focus();
+          historyStatus.textContent = 'Опишите, что нужно изменить.';
+          historyPrompt.focus();
           return;
         }
 
-        persistSecret(secret);
-        secretInput.value = secret;
-        historySecret.value = secret;
-
         const enrichedPrompt = buildPromptWithContext(history.slice(), prompt);
         addMessage('user', prompt);
-        promptEl.value = '';
-        statusEl.textContent = 'Отправка задачи...';
+        historyPrompt.value = '';
+        historyStatus.textContent = 'Отправка задачи…';
+        sending = true;
+        historySend.disabled = true;
+        let authFailed = false;
 
         try {
           const res = await fetch('/api/agent', {
@@ -2047,27 +2571,44 @@
 
           if (res.ok) {
             const reply = 'Задача запущена. Агент обновит сайт в течение 1–2 минут.';
-            statusEl.textContent = reply;
+            historyStatus.textContent = reply;
             addMessage('assistant', reply);
           } else {
-            const errorText = data && data.error ? data.error : `HTTP ${res.status}`;
-            statusEl.textContent = `Ошибка: ${errorText}`;
+            let errorText = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
+            if (res.status === 401) {
+              errorText = 'Неверный пароль или нет доступа.';
+              authFailed = true;
+            }
+            historyStatus.textContent = `Ошибка: ${errorText}`;
             addMessage('error', `Не удалось отправить задачу: ${errorText}`);
           }
         } catch (e) {
-          statusEl.textContent = 'Ошибка сети.';
+          historyStatus.textContent = 'Ошибка сети.';
           addMessage('error', 'Не удалось отправить задачу: ошибка сети.');
+        } finally {
+          sending = false;
+          historySend.disabled = false;
+          if (!authFailed) historyPrompt.focus();
+        }
+
+        if (authFailed) {
+          unlocked = false;
+          secret = '';
+          closePanel();
+          openGate('Неверный пароль. Введите пароль заново.');
         }
       }
 
-      sendButton.onclick = () => sendPrompt(promptInput.value, secretInput.value, status, promptInput);
-      historySend.onclick = () => sendPrompt(historyPrompt.value, historySecret.value, historyStatus, historyPrompt);
+      historySend.addEventListener('click', sendPrompt);
       historyPrompt.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
           event.preventDefault();
-          sendPrompt(historyPrompt.value, historySecret.value, historyStatus, historyPrompt);
+          sendPrompt();
         }
       });
+
+      renderHistory();
+      renderContext();
     })();
   </script>
 
@@ -2094,38 +2635,6 @@
       });
 
       syncThemeButton();
-    })();
-  </script>
-
-  <div id="ai-overlay" class="chat-overlay"></div>
-
-  <script>
-    (() => {
-      const chat = document.getElementById('ai-chat');
-      const toggle = document.getElementById('ai-chat-toggle');
-      const overlay = document.getElementById('ai-overlay');
-
-      function setChatOpen(open) {
-        chat.classList.toggle('open', open);
-        document.body.classList.toggle('chat-open', open);
-        toggle.setAttribute('aria-expanded', String(open));
-        toggle.textContent = open ? 'Свернуть' : 'Ассистент';
-        if (open) {
-          setTimeout(() => {
-            const prompt = document.getElementById('ai-prompt');
-            if (prompt) prompt.focus();
-          }, 350);
-        }
-      }
-
-      toggle.addEventListener('click', () => setChatOpen(!chat.classList.contains('open')));
-      overlay.addEventListener('click', () => setChatOpen(false));
-      document.querySelectorAll('[data-open-chat]').forEach((btn) => {
-        btn.addEventListener('click', () => setChatOpen(true));
-      });
-      document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && chat.classList.contains('open')) setChatOpen(false);
-      });
     })();
   </script>
 
