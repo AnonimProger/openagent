@@ -253,8 +253,11 @@
     }
 
     .theme-toggle:focus-visible,
+    .chat-toggle:focus-visible,
+    .history-toggle:focus-visible,
     .history-close:focus-visible,
-    #history-clear:focus-visible {
+    #history-clear:focus-visible,
+    #history-send:focus-visible {
       outline: 2px solid rgba(var(--accent-rgb), 0.55);
       outline-offset: 2px;
     }
@@ -1163,12 +1166,22 @@
       word-break: break-word;
     }
 
-    /* Toggle tab */
-    .chat-toggle {
+    /* Toggle tabs */
+    .chat-tabs {
       position: fixed;
       top: 50%;
       right: 0;
       z-index: 1002;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 12px;
+      transform: translateY(-50%);
+      transition: right 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.2s, opacity 0.2s;
+    }
+
+    .chat-toggle,
+    .history-toggle {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -1178,24 +1191,27 @@
       border-radius: 12px 0 0 12px;
       background: var(--toggle-bg);
       backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       color: var(--text);
       font: inherit;
       font-size: 13px;
       font-weight: 600;
       letter-spacing: 0.06em;
       writing-mode: vertical-rl;
-      transform: translateY(-50%) rotate(180deg);
+      transform: rotate(180deg);
       cursor: pointer;
       box-shadow: var(--toggle-shadow);
-      transition: right 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), background 0.2s, border-color 0.2s;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
     }
 
-    .chat-toggle:hover {
+    .chat-toggle:hover,
+    .history-toggle:hover {
       background: var(--toggle-hover);
       border-color: rgba(var(--accent-rgb), 0.45);
     }
 
-    .chat-toggle::before {
+    .chat-toggle::before,
+    .history-toggle::before {
       content: "";
       width: 8px;
       height: 8px;
@@ -1204,7 +1220,19 @@
       box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.8);
     }
 
-    body.chat-open .chat-toggle { right: var(--panel-w); }
+    .history-toggle::before {
+      background: transparent;
+      border: 2px solid var(--accent);
+      box-shadow: none;
+    }
+
+    body.chat-open .chat-tabs { right: var(--panel-w); }
+
+    body.history-open .chat-tabs {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
 
     .chat-overlay {
       position: fixed;
@@ -1222,53 +1250,52 @@
       visibility: visible;
     }
 
-    /* ---------- Chat history window ---------- */
+    /* ---------- Chat history panel (overlays #ai-chat) ---------- */
     body.history-open { overflow: hidden; }
 
-    .history-modal {
+    .history-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 1100;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
+      z-index: 1005;
+      background: var(--overlay-bg);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
       opacity: 0;
       visibility: hidden;
-      transition: opacity 0.25s, visibility 0.25s;
+      transition: opacity 0.3s, visibility 0.3s;
     }
 
-    .history-modal.open {
+    .history-backdrop.open {
       opacity: 1;
       visibility: visible;
     }
 
-    .history-backdrop {
-      position: absolute;
-      inset: 0;
-      background: var(--overlay-bg);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-    }
-
-    .history-dialog {
-      position: relative;
+    .history-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1010;
       display: flex;
       flex-direction: column;
-      width: min(620px, 100%);
-      max-height: min(78vh, 720px);
-      border-radius: 18px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+      width: var(--panel-w);
+      height: 100vh;
+      height: 100dvh;
+      background: var(--chat-bg);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--chat-shadow);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       color: var(--text);
-      box-shadow: var(--shadow-preview);
+      transform: translateX(100%);
+      visibility: hidden;
+      transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), visibility 0.35s;
       overflow: hidden;
-      transform: translateY(12px) scale(0.985);
-      transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
     }
 
-    .history-modal.open .history-dialog {
-      transform: translateY(0) scale(1);
+    .history-panel.open {
+      transform: translateX(0);
+      visibility: visible;
     }
 
     .history-head {
@@ -1276,14 +1303,14 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
-      padding: 20px 22px 16px;
+      padding: 28px 24px 18px;
       border-bottom: 1px solid var(--border);
       background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.09), transparent);
     }
 
     .history-head h2 {
       margin: 0;
-      font-size: 19px;
+      font-size: 21px;
       line-height: 1.25;
       letter-spacing: -0.02em;
     }
@@ -1319,12 +1346,12 @@
 
     .history-list {
       flex: 1;
-      min-height: 220px;
+      min-height: 0;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding: 18px 22px;
+      padding: 18px 24px;
       scrollbar-width: thin;
       scrollbar-color: var(--border-strong) transparent;
     }
@@ -1383,15 +1410,83 @@
 
     .history-foot {
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 24px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--hover-soft);
+    }
+
+    .history-foot-row {
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 22px;
-      border-top: 1px solid var(--border);
-      background: var(--hover-soft);
       color: var(--muted);
       font-size: 12px;
     }
+
+    .history-panel input,
+    .history-panel textarea {
+      width: 100%;
+      margin: 0;
+      padding: 11px 14px;
+      box-sizing: border-box;
+      background: var(--hover);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .history-panel input::placeholder,
+    .history-panel textarea::placeholder { color: var(--placeholder); }
+
+    .history-panel input:focus,
+    .history-panel textarea:focus {
+      border-color: rgba(var(--accent-rgb), 0.65);
+      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14);
+    }
+
+    .history-panel textarea {
+      min-height: 88px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    #history-send {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-contrast);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+    }
+
+    #history-send:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 10px 28px rgba(var(--accent-rgb), 0.32);
+      transform: translateY(-1px);
+    }
+
+    #history-send:active { transform: translateY(0); }
+
+    #history-status {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--muted);
+      word-break: break-word;
+    }
+
+    #history-status:empty { display: none; }
 
     #history-clear {
       padding: 6px 10px;
@@ -1437,12 +1532,10 @@
       .header-actions { gap: 6px; }
       .header-actions .btn { padding: 9px 12px; }
       .theme-toggle { width: 34px; height: 34px; }
-      .history-modal { padding: 12px; }
-      .history-dialog { max-height: 86vh; }
-      .history-head { padding: 16px 16px 12px; }
+      .history-head { padding: 22px 16px 14px; }
       .history-list { padding: 14px; }
       .history-item { max-width: 94%; }
-      .history-foot { padding: 10px 16px; }
+      .history-foot { padding: 12px 16px 18px; }
       .hero { padding: 48px 0 52px; }
       .hero h1 { font-size: clamp(34px, 10vw, 46px); }
       .hero-actions .btn { flex: 1 1 auto; }
@@ -1693,23 +1786,32 @@
     <div id="ai-status" style="margin-top:8px;font-size:12px;color:#555;"></div>
   </div>
 
-  <!-- Окно с перепиской (открывается при введении пароля администратора) -->
-  <div id="chat-history" class="history-modal" aria-hidden="true">
-    <div class="history-backdrop" data-close-history></div>
-    <div class="history-dialog" role="dialog" aria-modal="true" aria-labelledby="history-title">
-      <div class="history-head">
-        <div>
-          <h2 id="history-title">Переписка</h2>
-          <p class="history-sub">История ваших задач и ответов ассистента</p>
-        </div>
-        <button class="history-close" type="button" data-close-history aria-label="Закрыть окно переписки">×</button>
+  <!-- Отдельное окно истории переписки (перекрывает #ai-chat) -->
+  <div id="history-backdrop" class="history-backdrop" data-close-history></div>
+  <aside id="chat-history" class="history-panel" role="dialog" aria-modal="true" aria-labelledby="history-title" aria-hidden="true">
+    <div class="history-head">
+      <div>
+        <h2 id="history-title">История переписки</h2>
+        <p class="history-sub">Дополнительный чат: можно продолжить задачу или задать новый вопрос агенту</p>
       </div>
-      <div class="history-list" id="history-list"></div>
-      <div class="history-foot">
+      <button class="history-close" type="button" data-close-history aria-label="Закрыть историю переписки">×</button>
+    </div>
+    <div class="history-list" id="history-list" role="log" aria-live="polite"></div>
+    <div class="history-foot">
+      <div class="history-foot-row">
         <span id="history-count">0 сообщений</span>
         <button id="history-clear" type="button">Очистить историю</button>
       </div>
+      <input id="history-secret" type="password" placeholder="Пароль (ADMIN_SECRET)" autocomplete="off">
+      <textarea id="history-prompt" rows="3" placeholder="Напишите задачу агенту…"></textarea>
+      <button id="history-send" type="button">Отправить агенту</button>
+      <div id="history-status" role="status" aria-live="polite"></div>
     </div>
+  </aside>
+
+  <div class="chat-tabs">
+    <button id="ai-chat-toggle" class="chat-toggle" type="button" aria-controls="ai-chat" aria-expanded="false">Ассистент</button>
+    <button id="ai-history-toggle" class="history-toggle" type="button" aria-controls="chat-history" aria-expanded="false">История</button>
   </div>
 
   <script>
@@ -1724,12 +1826,38 @@
       const MAX_CONTEXT_MESSAGES = 20;
       const MAX_CONTEXT_CHARS = 12000;
 
-      const historyModal = document.getElementById('chat-history');
+      const historyPanel = document.getElementById('chat-history');
+      const historyBackdrop = document.getElementById('history-backdrop');
       const historyList = document.getElementById('history-list');
       const historyCount = document.getElementById('history-count');
       const historyClear = document.getElementById('history-clear');
+      const historyToggle = document.getElementById('ai-history-toggle');
+      const historySecret = document.getElementById('history-secret');
+      const historyPrompt = document.getElementById('history-prompt');
+      const historySend = document.getElementById('history-send');
+      const historyStatus = document.getElementById('history-status');
 
-      secretInput.value = localStorage.getItem('ai_secret') || '';
+      let savedSecret = '';
+      try {
+        savedSecret = localStorage.getItem('ai_secret') || '';
+      } catch (e) {}
+      secretInput.value = savedSecret;
+      historySecret.value = savedSecret;
+
+      function persistSecret(value) {
+        try {
+          localStorage.setItem('ai_secret', value.trim());
+        } catch (e) {}
+      }
+
+      function syncSecret(value, source) {
+        if (source !== secretInput) secretInput.value = value;
+        if (source !== historySecret) historySecret.value = value;
+        persistSecret(value);
+      }
+
+      secretInput.addEventListener('input', () => syncSecret(secretInput.value, secretInput));
+      historySecret.addEventListener('input', () => syncSecret(historySecret.value, historySecret));
 
       let history = [];
       try {
@@ -1773,7 +1901,7 @@
         if (!history.length) {
           const empty = document.createElement('div');
           empty.className = 'history-empty';
-          empty.textContent = 'Пока нет сохранённых сообщений. Введите пароль и отправьте первую задачу — переписка появится здесь.';
+          empty.textContent = 'Пока нет сохранённых сообщений. Отправьте первую задачу из чата или прямо здесь — переписка появится в этом окне.';
           historyList.append(empty);
           return;
         }
@@ -1803,20 +1931,42 @@
         });
       }
 
+      function isHistoryOpen() {
+        return historyPanel.classList.contains('open');
+      }
+
       function openHistory() {
         renderHistory();
-        historyModal.classList.add('open');
-        historyModal.setAttribute('aria-hidden', 'false');
+        historyPanel.classList.add('open');
+        historyBackdrop.classList.add('open');
+        historyPanel.setAttribute('aria-hidden', 'false');
         document.body.classList.add('history-open');
+        historyToggle.setAttribute('aria-expanded', 'true');
+        setTimeout(() => {
+          if (!isHistoryOpen()) return;
+          if (!historySecret.value.trim()) historySecret.focus();
+          else historyPrompt.focus();
+        }, 350);
       }
 
       function closeHistory() {
-        historyModal.classList.remove('open');
-        historyModal.setAttribute('aria-hidden', 'true');
+        historyPanel.classList.remove('open');
+        historyBackdrop.classList.remove('open');
+        historyPanel.setAttribute('aria-hidden', 'true');
         document.body.classList.remove('history-open');
+        historyToggle.setAttribute('aria-expanded', 'false');
       }
 
-      historyModal.querySelectorAll('[data-close-history]').forEach((node) => {
+      historyToggle.addEventListener('click', () => {
+        if (isHistoryOpen()) closeHistory();
+        else openHistory();
+      });
+
+      document.querySelectorAll('[data-open-history]').forEach((node) => {
+        node.addEventListener('click', openHistory);
+      });
+
+      document.querySelectorAll('[data-close-history]').forEach((node) => {
         node.addEventListener('click', closeHistory);
       });
 
@@ -1827,50 +1977,9 @@
       });
 
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && historyModal.classList.contains('open')) {
+        if (event.key === 'Escape' && isHistoryOpen()) {
           event.stopImmediatePropagation();
           closeHistory();
-        }
-      });
-
-      let passwordTimer = null;
-      function openHistoryForPassword(delay) {
-        clearTimeout(passwordTimer);
-        if (!secretInput.value.trim() || historyModal.classList.contains('open')) return;
-        passwordTimer = setTimeout(() => {
-          if (secretInput.value.trim() && !historyModal.classList.contains('open')) {
-            localStorage.setItem('ai_secret', secretInput.value.trim());
-            openHistory();
-          }
-        }, delay);
-      }
-
-      secretInput.addEventListener('input', () => {
-        const value = secretInput.value.trim();
-        if (!value) {
-          clearTimeout(passwordTimer);
-          return;
-        }
-        localStorage.setItem('ai_secret', value);
-        openHistoryForPassword(900);
-      });
-
-      secretInput.addEventListener('change', () => {
-        const value = secretInput.value.trim();
-        if (!value) return;
-        localStorage.setItem('ai_secret', value);
-        clearTimeout(passwordTimer);
-        if (!historyModal.classList.contains('open')) openHistory();
-      });
-
-      secretInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          const value = secretInput.value.trim();
-          if (!value) return;
-          localStorage.setItem('ai_secret', value);
-          clearTimeout(passwordTimer);
-          if (!historyModal.classList.contains('open')) openHistory();
         }
       });
 
@@ -1896,27 +2005,30 @@
         renderHistory();
       }
 
-      sendButton.onclick = async () => {
-        const secret = secretInput.value.trim();
-        const prompt = promptInput.value.trim();
+      async function sendPrompt(input, inputSecret, statusEl, promptEl) {
+        const secret = inputSecret.trim();
+        const prompt = input.trim();
 
         if (!secret) {
-          status.textContent = 'Введите пароль администратора.';
+          statusEl.textContent = 'Введите пароль администратора.';
+          if (statusEl === historyStatus) historySecret.focus();
+          else secretInput.focus();
           return;
         }
         if (!prompt) {
-          status.textContent = 'Опишите, что нужно изменить.';
+          statusEl.textContent = 'Опишите, что нужно изменить.';
+          promptEl.focus();
           return;
         }
 
-        localStorage.setItem('ai_secret', secret);
-        clearTimeout(passwordTimer);
+        persistSecret(secret);
+        secretInput.value = secret;
+        historySecret.value = secret;
 
         const enrichedPrompt = buildPromptWithContext(history.slice(), prompt);
         addMessage('user', prompt);
-        openHistory();
-        promptInput.value = '';
-        status.textContent = 'Отправка задачи...';
+        promptEl.value = '';
+        statusEl.textContent = 'Отправка задачи...';
 
         try {
           const res = await fetch('/api/agent', {
@@ -1935,18 +2047,27 @@
 
           if (res.ok) {
             const reply = 'Задача запущена. Агент обновит сайт в течение 1–2 минут.';
-            status.textContent = reply;
+            statusEl.textContent = reply;
             addMessage('assistant', reply);
           } else {
             const errorText = data && data.error ? data.error : `HTTP ${res.status}`;
-            status.textContent = `Ошибка: ${errorText}`;
+            statusEl.textContent = `Ошибка: ${errorText}`;
             addMessage('error', `Не удалось отправить задачу: ${errorText}`);
           }
         } catch (e) {
-          status.textContent = 'Ошибка сети.';
+          statusEl.textContent = 'Ошибка сети.';
           addMessage('error', 'Не удалось отправить задачу: ошибка сети.');
         }
-      };
+      }
+
+      sendButton.onclick = () => sendPrompt(promptInput.value, secretInput.value, status, promptInput);
+      historySend.onclick = () => sendPrompt(historyPrompt.value, historySecret.value, historyStatus, historyPrompt);
+      historyPrompt.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault();
+          sendPrompt(historyPrompt.value, historySecret.value, historyStatus, historyPrompt);
+        }
+      });
     })();
   </script>
 
@@ -1977,7 +2098,6 @@
   </script>
 
   <div id="ai-overlay" class="chat-overlay"></div>
-  <button id="ai-chat-toggle" class="chat-toggle" type="button" aria-controls="ai-chat" aria-expanded="false">Ассистент</button>
 
   <script>
     (() => {
