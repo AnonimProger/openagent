@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111827"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6ea8fe"/>
+      <stop offset="1" stop-color="#8b7cf6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <g opacity="0.35" stroke="#1f2937" stroke-width="1">
+    <path d="M0 135H1200M0 270H1200M0 405H1200M0 540H1200"/>
+    <path d="M150 0V675M300 0V675M450 0V675M600 0V675M750 0V675M900 0V675M1050 0V675"/>
+  </g>
+  <rect x="96" y="120" width="1008" height="435" rx="28" fill="#0f1522" stroke="#263043" stroke-width="2"/>
+  <circle cx="150" cy="172" r="9" fill="#f87171"/>
+  <circle cx="180" cy="172" r="9" fill="#fbbf24"/>
+  <circle cx="210" cy="172" r="9" fill="#34d399"/>
+  <text x="150" y="280" fill="#f1f5f9" font-family="Inter, Arial, sans-serif" font-size="56" font-weight="700">Папка files/</text>
+  <text x="150" y="340" fill="#94a3b8" font-family="Inter, Arial, sans-serif" font-size="26">Ваши документы и фото прямо на сайте</text>
+  <rect x="150" y="405" width="340" height="12" rx="6" fill="url(#line)"/>
+  <rect x="150" y="435" width="220" height="12" rx="6" fill="#263043"/>
+  <rect x="760" y="240" width="240" height="150" rx="18" fill="#111a2b" stroke="#2f3c55" stroke-width="2"/>
+  <path d="M805 285h150M805 315h110M805 345h130" stroke="#6ea8fe" stroke-width="10" stroke-linecap="round" opacity="0.8"/>
+</svg>
