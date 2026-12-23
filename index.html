@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мой сайт</title>
+</head>
+<body>
+  <main>
+    <h1>Привет!</h1>
+    <p>Напиши в чат справа внизу, чтобы изменить эту страницу.</p>
+  </main>
+
+  <!-- Защищённый блок чата -->
+  <div id="ai-chat" style="position:fixed;bottom:16px;right:16px;width:300px;background:#fff;border:1px solid #ccc;border-radius:8px;padding:12px;box-shadow:0 4px 12px rgba(0,0,0,.15);font-family:sans-serif;">
+    <input id="ai-secret" type="password" placeholder="Пароль (ADMIN_SECRET)" style="width:100%;margin-bottom:6px;box-sizing:border-box;padding:6px;">
+    <textarea id="ai-prompt" rows="3" placeholder="Что изменить на сайте?" style="width:100%;margin-bottom:6px;box-sizing:border-box;padding:6px;"></textarea>
+    <button id="ai-send" style="width:100%;padding:8px;cursor:pointer;">Отправить агенту</button>
+    <div id="ai-status" style="margin-top:8px;font-size:12px;color:#555;"></div>
+  </div>
+
+  <script>
+    const secretInput = document.getElementById('ai-secret');
+    secretInput.value = localStorage.getItem('ai_secret') || '';
+
+    document.getElementById('ai-send').onclick = async () => {
+      const secret = secretInput.value.trim();
+      const prompt = document.getElementById('ai-prompt').value.trim();
+      const status = document.getElementById('ai-status');
+      if (!secret || !prompt) return;
+
+      localStorage.setItem('ai_secret', secret);
+      status.textContent = 'Отправка задачи...';
+
+      try {
+        const res = await fetch('/api/agent', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${secret}`
+          },
+          body: JSON.stringify({ prompt })
+        });
+        const data = await res.json();
+        status.textContent = res.ok
+          ? 'Задача запущена. Обновите страницу через 1-2 минуты.'
+          : `Ошибка: ${data.error}`;
+      } catch (e) {
+        status.textContent = 'Ошибка сети.';
+      }
+    };
+  </script>
+</body>
+</html>

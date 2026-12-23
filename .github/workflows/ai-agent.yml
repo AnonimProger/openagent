@@ -1,0 +1,34 @@
+name: OpenCode Self-Edit Agent
+
+on:
+  repository_dispatch:
+    types: [opencode-edit]
+
+permissions:
+  contents: write
+
+jobs:
+  run-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenCode
+        run: |
+          curl -fsSL https://opencode.ai/install | bash
+          echo "$HOME/.opencode/bin" >> $GITHUB_PATH
+
+      - name: Run OpenCode
+        env:
+          USER_PROMPT: ${{ github.event.client_payload.prompt }}
+        run: |
+          opencode run -m opencode/deepseek-v4.1-flash-free "$USER_PROMPT. Ограничение: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
+
+      - name: Commit and Push
+        run: |
+          git config user.name "OpenCode Agent"
+          git config user.email "agent@noreply.github.com"
+          git add .
+          git diff --staged --quiet || git commit -m "AI update"
+          git push
