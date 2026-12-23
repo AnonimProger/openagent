@@ -824,11 +824,83 @@
 
     /* ---------- File explorer ---------- */
     .explorer {
+      position: relative;
       border: 1px solid var(--border);
       border-radius: var(--radius);
       background: var(--surface);
       box-shadow: var(--shadow-panel);
       overflow: hidden;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .explorer.drag-active {
+      border-color: rgba(var(--accent-rgb), 0.72);
+      box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.16), var(--shadow-panel);
+    }
+
+    .explorer-drop {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 28px;
+      background: rgba(var(--accent-rgb), 0.12);
+      backdrop-filter: blur(7px);
+      -webkit-backdrop-filter: blur(7px);
+      color: var(--text);
+      text-align: center;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.18s, visibility 0.18s;
+    }
+
+    .explorer.drag-active .explorer-drop {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .explorer-drop-icon {
+      display: grid;
+      place-items: center;
+      width: 58px;
+      height: 58px;
+      border-radius: 17px;
+      border: 1px solid rgba(var(--accent-rgb), 0.4);
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 12px 34px rgba(var(--accent-rgb), 0.22);
+    }
+
+    .explorer-drop-icon svg { width: 27px; height: 27px; }
+
+    .explorer-drop strong {
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .explorer-drop span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .upload-status {
+      flex: 1 1 100%;
+      color: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .upload-status:empty { display: none; }
+    .upload-status.is-error { color: var(--danger-text); }
+
+    .explorer-toolbar .link-btn {
+      height: 34px;
+      padding: 0 12px;
+      background: var(--input-bg);
     }
 
     .explorer-toolbar {
@@ -1652,80 +1724,6 @@
       background: var(--surface-2);
     }
 
-    .agent-context {
-      padding: 12px 14px;
-      border: 1px solid rgba(var(--accent-rgb), 0.24);
-      border-radius: 14px;
-      background: rgba(var(--accent-rgb), 0.055);
-      color: var(--muted);
-      font-size: 12.5px;
-      line-height: 1.45;
-    }
-
-    .context-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .context-badge {
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: rgba(var(--accent-rgb), 0.16);
-      color: var(--accent-soft);
-      font-size: 10px;
-      font-weight: 760;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .context-summary {
-      color: var(--text);
-      font-weight: 600;
-    }
-
-    .context-last {
-      margin: 8px 0 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .context-details { margin-top: 7px; }
-
-    .context-details summary {
-      cursor: pointer;
-      color: var(--accent-soft);
-      font-size: 12px;
-      font-weight: 650;
-    }
-
-    .context-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 150px;
-      margin-top: 8px;
-      padding-right: 4px;
-      overflow-y: auto;
-    }
-
-    .context-row {
-      padding: 7px 9px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--hover);
-      font-size: 11.5px;
-      line-height: 1.45;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-
-    .context-row strong { color: var(--text); }
-
     .agent-foot-row {
       display: flex;
       align-items: center;
@@ -2061,7 +2059,7 @@
             <span class="section-label">Проводник</span>
             <h2>Ваши файлы прямо на сайте</h2>
           </div>
-          <p>Загружайте документы, тексты и изображения в папку <code>files/</code> репозитория — они появятся здесь автоматически.</p>
+          <p>Перетащите документы, тексты и изображения прямо в проводник или добавьте их в папку <code>files/</code> репозитория — они появятся здесь автоматически.</p>
         </div>
 
         <div class="explorer" id="file-explorer">
@@ -2076,10 +2074,23 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input id="file-search" type="search" placeholder="Поиск по файлам…" autocomplete="off">
               </label>
+              <button class="link-btn" id="file-upload-btn" type="button" title="Выбрать файлы для загрузки">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"/></svg>
+                <span>Загрузить</span>
+              </button>
+              <input id="file-upload-input" type="file" multiple hidden>
               <button class="icon-btn" id="file-refresh" type="button" title="Обновить список" aria-label="Обновить список">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
               </button>
             </div>
+          </div>
+
+          <div class="explorer-drop" id="explorer-drop" aria-hidden="true">
+            <div class="explorer-drop-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"/></svg>
+            </div>
+            <strong>Отпустите файлы, чтобы загрузить</strong>
+            <span>Они попадут в папку files/ репозитория</span>
           </div>
 
           <div class="explorer-body">
@@ -2103,7 +2114,8 @@
           </div>
 
           <div class="explorer-foot">
-            <span>Файлы синхронизируются с папкой <code>files/</code> в GitHub</span>
+            <span>Перетащите файлы в проводник или нажмите «Загрузить» — они появятся в <code>files/</code></span>
+            <span id="upload-status" class="upload-status" role="status" aria-live="polite"></span>
             <span id="file-source">Источник: AnonimProger/openagent</span>
           </div>
         </div>
@@ -2179,7 +2191,6 @@
     <div class="history-list" id="history-list" role="log" aria-live="polite" aria-label="История переписки"></div>
 
     <footer class="agent-foot">
-      <div class="agent-context" id="agent-context" aria-live="polite"></div>
       <div class="agent-foot-row">
         <span id="history-count">0 сообщений</span>
         <button id="history-clear" type="button">Очистить историю</button>
@@ -2205,7 +2216,6 @@
       const HISTORY_KEY = 'ai_chat_history_v1';
       const MAX_HISTORY = 100;
       const MAX_CONTEXT_MESSAGES = 20;
-      const MAX_CONTEXT_CHARS = 12000;
 
       const panel = document.getElementById('chat-history');
       const backdrop = document.getElementById('agent-backdrop');
@@ -2216,7 +2226,6 @@
       const historyPrompt = document.getElementById('history-prompt');
       const historySend = document.getElementById('history-send');
       const historyStatus = document.getElementById('history-status');
-      const contextEl = document.getElementById('agent-context');
 
       const gate = document.getElementById('agent-gate');
       const gateForm = document.getElementById('agent-gate-form');
@@ -2229,6 +2238,7 @@
       let secret = '';
       let unlocked = false;
       let sending = false;
+      let pendingUnlockCallbacks = [];
 
       let history = [];
       try {
@@ -2307,81 +2317,21 @@
       }
 
       function getContextMessages(previous) {
-        const filtered = previous
+        return previous
           .filter((m) => m && m.text && m.text.trim())
           .slice(-MAX_CONTEXT_MESSAGES);
-        const result = [];
-        let total = 0;
-        for (let i = filtered.length - 1; i >= 0; i -= 1) {
-          const item = filtered[i];
-          const size = item.text.length + 24;
-          if (result.length && total + size > MAX_CONTEXT_CHARS) break;
-          result.unshift(item);
-          total += size;
-        }
-        return result;
-      }
-
-      function renderContext() {
-        const included = getContextMessages(history);
-        contextEl.innerHTML = '';
-
-        const head = document.createElement('div');
-        head.className = 'context-head';
-        const badge = document.createElement('span');
-        badge.className = 'context-badge';
-        badge.textContent = 'Контекст';
-        const summary = document.createElement('span');
-        summary.className = 'context-summary';
-        if (!included.length) {
-          summary.textContent = 'Прошлых запросов пока нет — агент получит только новое сообщение.';
-        } else {
-          summary.textContent = `В запрос войдут ${included.length} ${plural(included.length, ['сообщение', 'сообщения', 'сообщений'])} из истории.`;
-        }
-        head.append(badge, summary);
-        contextEl.append(head);
-
-        if (!included.length) return;
-
-        const last = included[included.length - 1];
-        const lastLine = document.createElement('p');
-        lastLine.className = 'context-last';
-        const lastAuthor = last.role === 'user' ? 'вы' : last.role === 'error' ? 'ошибка' : 'агент';
-        lastLine.textContent = `Последнее в контексте: ${lastAuthor} — ${last.text}`;
-        contextEl.append(lastLine);
-
-        const details = document.createElement('details');
-        details.className = 'context-details';
-        const detailsSummary = document.createElement('summary');
-        detailsSummary.textContent = 'Показать весь контекст';
-        details.append(detailsSummary);
-
-        const list = document.createElement('div');
-        list.className = 'context-list';
-        included.forEach((m) => {
-          const row = document.createElement('div');
-          row.className = 'context-row';
-          const who = document.createElement('strong');
-          who.textContent = `${m.role === 'user' ? 'Вы' : m.role === 'error' ? 'Ошибка' : 'Агент'}: `;
-          row.append(who, document.createTextNode(m.text));
-          list.append(row);
-        });
-        details.append(list);
-        contextEl.append(details);
       }
 
       function buildPromptWithContext(previous, prompt) {
         const included = getContextMessages(previous);
         if (!included.length) return prompt;
 
-        let context = included
+        const context = included
           .map((m) => {
             const author = m.role === 'user' ? 'Пользователь' : m.role === 'error' ? 'Система (ошибка)' : 'Агент';
             return `${author}: ${m.text}`;
           })
           .join('\n');
-
-        if (context.length > MAX_CONTEXT_CHARS) context = context.slice(-MAX_CONTEXT_CHARS);
 
         return `Контекст предыдущей переписки:\n${context}\n\nНовое сообщение пользователя:\n${prompt}`;
       }
@@ -2390,7 +2340,6 @@
         history.push({ role, text, ts: Date.now() });
         saveHistory();
         renderHistory();
-        renderContext();
       }
 
       function isPanelOpen() {
@@ -2398,7 +2347,6 @@
       }
 
       function openPanel() {
-        renderContext();
         renderHistory();
         panel.classList.add('open');
         panel.setAttribute('aria-hidden', 'false');
@@ -2461,6 +2409,29 @@
         }
       }
 
+      function requestUnlock(message, callback) {
+        if (unlocked && secret) {
+          if (typeof callback === 'function') callback(secret);
+          return;
+        }
+        if (typeof callback === 'function') pendingUnlockCallbacks.push(callback);
+        openGate(message);
+      }
+
+      function invalidateSecret(message) {
+        unlocked = false;
+        secret = '';
+        pendingUnlockCallbacks = [];
+        closePanel();
+        openGate(message || 'Введите пароль заново.');
+      }
+
+      window.OpenAgentBridge = {
+        isUnlocked: () => unlocked && Boolean(secret),
+        requestUnlock,
+        invalidate: invalidateSecret
+      };
+
       launcher.addEventListener('click', () => {
         if (!unlocked) {
           openGate();
@@ -2486,6 +2457,7 @@
 
       gate.addEventListener('close', () => {
         gateError.textContent = '';
+        if (!unlocked) pendingUnlockCallbacks = [];
       });
 
       gateForm.addEventListener('submit', async (event) => {
@@ -2515,8 +2487,14 @@
 
         secret = value;
         unlocked = true;
+        const callbacks = pendingUnlockCallbacks.splice(0);
         closeGate();
         openPanel();
+        callbacks.forEach((callback) => {
+          try {
+            callback(secret);
+          } catch (e) {}
+        });
       });
 
       document.addEventListener('keydown', (event) => {
@@ -2527,7 +2505,6 @@
         history = [];
         saveHistory();
         renderHistory();
-        renderContext();
         historyStatus.textContent = 'История очищена.';
         historyPrompt.focus();
       });
@@ -2592,10 +2569,7 @@
         }
 
         if (authFailed) {
-          unlocked = false;
-          secret = '';
-          closePanel();
-          openGate('Неверный пароль. Введите пароль заново.');
+          invalidateSecret('Неверный пароль. Введите пароль заново.');
         }
       }
 
@@ -2608,7 +2582,6 @@
       });
 
       renderHistory();
-      renderContext();
     })();
   </script>
 
@@ -2666,10 +2639,21 @@
       const previewActionsEl = document.getElementById('preview-actions');
       const previewContentEl = document.getElementById('preview-content');
       const sourceEl = document.getElementById('file-source');
+      const explorerEl = document.getElementById('file-explorer');
+      const dropOverlayEl = document.getElementById('explorer-drop');
+      const uploadBtn = document.getElementById('file-upload-btn');
+      const uploadInput = document.getElementById('file-upload-input');
+      const uploadStatusEl = document.getElementById('upload-status');
+
+      const MAX_UPLOAD_FILES = 8;
+      const MAX_UPLOAD_TOTAL_BYTES = 42 * 1024;
 
       let files = [];
       let activePath = null;
       let previewToken = 0;
+      let dragDepth = 0;
+      let uploading = false;
+      let uploadRefreshTimer = null;
 
       const extOf = (name) => {
         const i = name.lastIndexOf('.');
@@ -3013,6 +2997,216 @@
         }
         refreshBtn.disabled = false;
       }
+
+      function setUploadStatus(message, isError) {
+        uploadStatusEl.textContent = message || '';
+        uploadStatusEl.classList.toggle('is-error', Boolean(isError));
+      }
+
+      function safeFileName(name) {
+        let base = String(name || '').split(/[\\/]/).pop() || 'file';
+        base = base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '_').trim();
+        base = base.replace(/^\.+/, '');
+        return (base || 'file').slice(0, 120);
+      }
+
+      function toBase64(bytes) {
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+      }
+
+      function buildUploadPrompt(items) {
+        const lines = [
+          'Сохрани переданные пользователем файлы в папке files/ репозитория (если файл с таким именем уже есть — перезапиши его).',
+          'Каждый файл закодирован в base64. Декодируй байты без изменений и запиши их в указанный путь. Другие файлы не трогай.',
+          ''
+        ];
+        items.forEach((item, index) => {
+          lines.push(`Файл ${index + 1}: files/${item.name}`, 'Base64:', item.b64, '');
+        });
+        return lines.join('\n');
+      }
+
+      async function uploadFiles(accepted, skipped, secret) {
+        if (uploading) {
+          setUploadStatus('Дождитесь завершения предыдущей загрузки.', true);
+          return;
+        }
+        uploading = true;
+        uploadBtn.disabled = true;
+        setUploadStatus(`Подготовка файлов (${accepted.length})…`);
+
+        try {
+          const items = [];
+          for (const entry of accepted) {
+            const buffer = await entry.file.arrayBuffer();
+            items.push({ name: entry.name, b64: toBase64(new Uint8Array(buffer)) });
+          }
+
+          setUploadStatus('Передаю файлы агенту…');
+          const res = await fetch('/api/agent', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${secret}`
+            },
+            body: JSON.stringify({ prompt: buildUploadPrompt(items) })
+          });
+
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+
+          if (!res.ok) {
+            if (res.status === 401 || res.status === 403) {
+              if (window.OpenAgentBridge) {
+                window.OpenAgentBridge.invalidate('Сессия истекла. Введите пароль и повторите загрузку.');
+              }
+              throw new Error('нужен пароль администратора');
+            }
+            const reason = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
+            throw new Error(reason);
+          }
+
+          const names = accepted.map((entry) => entry.name).join(', ');
+          let message = `Файлы переданы агенту: ${names}. Они появятся в files/ через 1–2 минуты.`;
+          if (skipped.length) message += ` Пропущено: ${skipped.join('; ')}.`;
+          setUploadStatus(message, false);
+          clearTimeout(uploadRefreshTimer);
+          uploadRefreshTimer = setTimeout(() => {
+            loadFiles();
+          }, 45000);
+        } catch (err) {
+          let message = `Не удалось загрузить: ${err && err.message ? err.message : 'ошибка сети'}.`;
+          if (skipped.length) message += ` Пропущено: ${skipped.join('; ')}.`;
+          setUploadStatus(message, true);
+        } finally {
+          uploading = false;
+          uploadBtn.disabled = false;
+        }
+      }
+
+      function handleDroppedFiles(fileList) {
+        const incoming = Array.from(fileList || []).filter((file) => file && typeof file.name === 'string');
+        if (!incoming.length) return;
+
+        if (uploading) {
+          setUploadStatus('Дождитесь завершения предыдущей загрузки.', true);
+          return;
+        }
+
+        const accepted = [];
+        const skipped = [];
+        let totalBytes = 0;
+
+        incoming.forEach((file) => {
+          const name = safeFileName(file.name);
+          if (accepted.length >= MAX_UPLOAD_FILES) {
+            skipped.push(`${name} (максимум ${MAX_UPLOAD_FILES} файлов)`);
+            return;
+          }
+          if (accepted.some((entry) => entry.name === name)) {
+            skipped.push(`${name} (дубликат имени)`);
+            return;
+          }
+          if (file.size > MAX_UPLOAD_TOTAL_BYTES || totalBytes + file.size > MAX_UPLOAD_TOTAL_BYTES) {
+            skipped.push(`${name} (общий размер больше ${Math.floor(MAX_UPLOAD_TOTAL_BYTES / 1024)} КБ)`);
+            return;
+          }
+          totalBytes += file.size;
+          accepted.push({ file, name });
+        });
+
+        if (!accepted.length) {
+          setUploadStatus(`Файлы не добавлены: ${skipped.join('; ')}.`, true);
+          return;
+        }
+
+        const run = (secret) => {
+          uploadFiles(accepted, skipped, secret);
+        };
+
+        if (window.OpenAgentBridge && window.OpenAgentBridge.isUnlocked()) {
+          window.OpenAgentBridge.requestUnlock('', run);
+        } else if (window.OpenAgentBridge) {
+          setUploadStatus('Введите пароль, чтобы загрузить файлы в files/.', false);
+          window.OpenAgentBridge.requestUnlock('Введите пароль, чтобы загрузить файлы в files/.', run);
+        } else {
+          setUploadStatus('Загрузка доступна после входа в агент.', true);
+        }
+      }
+
+      function hasDraggedFiles(event) {
+        const dt = event.dataTransfer;
+        if (!dt || !dt.types) return false;
+        for (let i = 0; i < dt.types.length; i += 1) {
+          if (dt.types[i] === 'Files') return true;
+        }
+        return false;
+      }
+
+      function showDropOverlay() {
+        explorerEl.classList.add('drag-active');
+        dropOverlayEl.setAttribute('aria-hidden', 'false');
+      }
+
+      function hideDropOverlay() {
+        explorerEl.classList.remove('drag-active');
+        dropOverlayEl.setAttribute('aria-hidden', 'true');
+        dragDepth = 0;
+      }
+
+      explorerEl.addEventListener('dragenter', (event) => {
+        if (!hasDraggedFiles(event)) return;
+        event.preventDefault();
+        dragDepth += 1;
+        showDropOverlay();
+      });
+
+      explorerEl.addEventListener('dragover', (event) => {
+        if (!hasDraggedFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        showDropOverlay();
+      });
+
+      explorerEl.addEventListener('dragleave', () => {
+        dragDepth -= 1;
+        if (dragDepth <= 0) hideDropOverlay();
+      });
+
+      explorerEl.addEventListener('drop', (event) => {
+        if (!hasDraggedFiles(event)) return;
+        event.preventDefault();
+        hideDropOverlay();
+        if (event.dataTransfer && event.dataTransfer.files) {
+          handleDroppedFiles(event.dataTransfer.files);
+        }
+      });
+
+      window.addEventListener('dragover', (event) => {
+        if (hasDraggedFiles(event)) event.preventDefault();
+      });
+      window.addEventListener('drop', (event) => {
+        if (!hasDraggedFiles(event)) return;
+        event.preventDefault();
+        hideDropOverlay();
+      });
+
+      uploadBtn.addEventListener('click', () => {
+        uploadInput.click();
+      });
+
+      uploadInput.addEventListener('change', () => {
+        const selected = uploadInput.files;
+        uploadInput.value = '';
+        if (selected && selected.length) handleDroppedFiles(selected);
+      });
 
       searchEl.addEventListener('input', renderList);
       refreshBtn.addEventListener('click', () => {
