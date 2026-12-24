@@ -3,32 +3,236 @@ name: OpenCode Self-Edit Agent
 on:
   repository_dispatch:
     types: [opencode-edit]
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Текст задачи для агента"
+        required: true
+        type: string
+      mode:
+        description: "Режим работы (chat или edit)"
+        required: false
+        default: "chat"
+        type: choice
+        options:
+          - chat
+          - edit
+      requestId:
+        description: "Необязательный requestId для отчёта"
+        required: false
+        type: string
 
 permissions:
   contents: write
+  issues: write
+  actions: read
+
+concurrency:
+  group: openagent-runner
+  cancel-in-progress: false
 
 jobs:
-  run-agent:
+  attempt_1:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      result: ${{ steps.run.outputs.result }}
+      retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
+      last_error: ${{ steps.run.outputs.last_error }}
+    env:
+      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
 
-      - name: Install OpenCode
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Cache OpenCode
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.opencode
+            ~/.local/share/opencode
+            ~/.cache/opencode
+            ~/.npm
+          key: opencode-${{ runner.os }}-v1
+
+      - name: Install OpenCode (if missing)
         run: |
-          curl -fsSL https://opencode.ai/install | bash
-          echo "$HOME/.opencode/bin" >> $GITHUB_PATH
+          export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+          if ! command -v opencode >/dev/null 2>&1; then
+            curl -fsSL https://opencode.ai/install | bash
+          fi
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          opencode --version || true
 
-      - name: Run OpenCode
+      - name: Prepare initial payload
+        id: payload
         env:
-          USER_PROMPT: ${{ github.event.client_payload.prompt }}
+          CLIENT_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
+          INPUT_PROMPT: ${{ inputs.prompt }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_REQUEST_ID: ${{ inputs.requestId }}
         run: |
-          opencode run -m opencode/deepseek-v4.1-flash-free "$USER_PROMPT. Ограничение: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
+          node -e '
+          const fs = require("node:fs");
+          let payload = {};
+          try { payload = JSON.parse(process.env.CLIENT_PAYLOAD || "{}"); } catch (e) {}
+          let task;
+          if (payload && payload.prompt) {
+            task = {
+              prompt: String(payload.prompt),
+              mode: payload.mode === "chat" ? "chat" : "edit",
+              requestId: String(payload.requestId || ("dispatch-" + Date.now())),
+              dispatchedAt: String(payload.dispatchedAt || new Date().toISOString())
+            };
+          } else {
+            const prompt = String(process.env.INPUT_PROMPT || "").trim();
+            if (!prompt) { console.error("prompt is required"); process.exit(1); }
+            task = {
+              prompt,
+              mode: process.env.INPUT_MODE === "chat" ? "chat" : "edit",
+              requestId: String(process.env.INPUT_REQUEST_ID || "").trim() || ("manual-" + Date.now()),
+              dispatchedAt: new Date().toISOString()
+            };
+          }
+          const b64 = Buffer.from(JSON.stringify(task), "utf8").toString("base64");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "payload_b64=" + b64 + "\n");
+          '
 
-      - name: Commit and Push
+      - name: Run agent runner (attempt 1/3)
+        id: run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          ATTEMPT_NUM: "1"
+          MAX_ATTEMPTS: "3"
+          INITIAL_PAYLOAD_B64: ${{ steps.payload.outputs.payload_b64 }}
+          WARM_TTL_SEC: "180"
+          OPENCODE_TIMEOUT_SEC: "240"
+          OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
+        run: node scripts/agent-runner.mjs
+
+  attempt_2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: attempt_1
+    if: ${{ needs.attempt_1.outputs.result == 'retry' }}
+    outputs:
+      result: ${{ steps.run.outputs.result }}
+      retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
+      last_error: ${{ steps.run.outputs.last_error }}
+    env:
+      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Cache OpenCode
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.opencode
+            ~/.local/share/opencode
+            ~/.cache/opencode
+            ~/.npm
+          key: opencode-${{ runner.os }}-v1
+
+      - name: Install OpenCode (if missing)
         run: |
-          git config user.name "OpenCode Agent"
-          git config user.email "agent@noreply.github.com"
-          git add .
-          git diff --staged --quiet || git commit -m "AI update"
-          git push
+          export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+          if ! command -v opencode >/dev/null 2>&1; then
+            curl -fsSL https://opencode.ai/install | bash
+          fi
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          opencode --version || true
+
+      - name: Run agent runner (attempt 2/3, fresh runner/IP)
+        id: run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          ATTEMPT_NUM: "2"
+          MAX_ATTEMPTS: "3"
+          INITIAL_PAYLOAD_B64: ${{ needs.attempt_1.outputs.retry_payload_b64 }}
+          PREVIOUS_ERROR: ${{ needs.attempt_1.outputs.last_error }}
+          WARM_TTL_SEC: "180"
+          OPENCODE_TIMEOUT_SEC: "240"
+          OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
+        run: node scripts/agent-runner.mjs
+
+  attempt_3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [attempt_1, attempt_2]
+    if: ${{ needs.attempt_2.outputs.result == 'retry' }}
+    outputs:
+      result: ${{ steps.run.outputs.result }}
+      retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
+      last_error: ${{ steps.run.outputs.last_error }}
+    env:
+      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Cache OpenCode
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.opencode
+            ~/.local/share/opencode
+            ~/.cache/opencode
+            ~/.npm
+          key: opencode-${{ runner.os }}-v1
+
+      - name: Install OpenCode (if missing)
+        run: |
+          export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
+          if ! command -v opencode >/dev/null 2>&1; then
+            curl -fsSL https://opencode.ai/install | bash
+          fi
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          opencode --version || true
+
+      - name: Run agent runner (attempt 3/3, fresh runner/IP)
+        id: run
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          ATTEMPT_NUM: "3"
+          MAX_ATTEMPTS: "3"
+          INITIAL_PAYLOAD_B64: ${{ needs.attempt_2.outputs.retry_payload_b64 }}
+          PREVIOUS_ERROR: ${{ needs.attempt_2.outputs.last_error }}
+          WARM_TTL_SEC: "180"
+          OPENCODE_TIMEOUT_SEC: "240"
+          OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
+        run: node scripts/agent-runner.mjs

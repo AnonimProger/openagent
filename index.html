@@ -47,6 +47,7 @@
       --danger-rgb: 242, 139, 130;
       --danger-soft: rgba(242, 139, 130, 0.1);
       --success: #7dd3a8;
+      --success-rgb: 125, 211, 168;
       --success-soft: rgba(125, 211, 168, 0.12);
       --header-bg: rgba(12, 14, 16, 0.82);
       --overlay: rgba(0, 0, 0, 0.62);
@@ -85,6 +86,7 @@
       --danger-rgb: 192, 57, 43;
       --danger-soft: rgba(192, 57, 43, 0.07);
       --success: #0f766e;
+      --success-rgb: 15, 118, 110;
       --success-soft: rgba(15, 118, 110, 0.08);
       --header-bg: rgba(251, 251, 252, 0.86);
       --overlay: rgba(15, 23, 35, 0.4);
@@ -1630,6 +1632,299 @@
       overflow-wrap: anywhere;
     }
 
+    /* ---------- Extended agent UI (runner, commits, input helpers) ---------- */
+    .agent-head-main { min-width: 0; }
+
+    .agent-warm {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 4px 5px 4px 9px;
+      border: 1px solid rgba(var(--success-rgb), 0.35);
+      border-radius: 999px;
+      background: var(--success-soft);
+      color: var(--success);
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .agent-warm-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: task-pulse 1.4s ease-in-out infinite;
+    }
+    .agent-warm button {
+      padding: 2px 7px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .agent-warm button:hover { color: var(--text); background: var(--surface-3); }
+
+    .agent-tabs {
+      display: flex;
+      gap: 4px;
+      margin: 12px 22px 0;
+      padding: 3px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-2);
+      flex: none;
+    }
+    .agent-tab {
+      flex: 1;
+      min-height: 30px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .agent-tab:hover { color: var(--text); }
+    .agent-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .commits-pane {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .commits-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 2px;
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .commits-toolbar button {
+      padding: 4px 9px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .commits-toolbar button:hover { color: var(--text); border-color: var(--border-strong); }
+    .commits-empty { padding: 28px 8px; color: var(--faint); font-size: 12.5px; text-align: center; }
+    .commit-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .commit-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 0;
+      background: transparent;
+      text-align: left;
+    }
+    .commit-head:hover { background: var(--inline-bg); }
+    .commit-sha {
+      flex: none;
+      padding: 2px 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--accent);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .commit-main { min-width: 0; flex: 1; }
+    .commit-msg {
+      display: block;
+      overflow: hidden;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 550;
+      line-height: 1.4;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .commit-meta { display: block; margin-top: 3px; color: var(--faint); font-size: 10.5px; }
+    .commit-detail {
+      padding: 0 12px 12px;
+      border-top: 1px solid var(--border);
+    }
+    .commit-files {
+      margin: 9px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.65;
+    }
+    .commit-file-meta { color: var(--faint); }
+    .diff-box {
+      margin-top: 10px;
+      max-height: 260px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--code-bg);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.55;
+    }
+    .diff-line {
+      display: block;
+      padding: 0 9px;
+      white-space: pre;
+      color: var(--muted);
+    }
+    .diff-line.add { background: var(--success-soft); color: var(--success); }
+    .diff-line.del { background: var(--danger-soft); color: var(--danger); }
+    .diff-line.hunk { color: var(--accent); }
+    .diff-file-title {
+      display: block;
+      padding: 5px 9px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .commit-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+    .commit-actions button {
+      min-height: 30px;
+      padding: 0 11px;
+      border: 1px solid rgba(var(--danger-rgb), 0.32);
+      border-radius: 7px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .commit-actions button:hover { background: rgba(var(--danger-rgb), 0.16); }
+
+    .agent-tools-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .context-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 11.5px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .context-toggle input {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 9px;
+    }
+    .quick-chip {
+      padding: 4px 9px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 550;
+      line-height: 1.35;
+      transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .quick-chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface); }
+
+    .task-status { flex-wrap: wrap; }
+    .task-status #task-status-text { flex: 1 1 180px; min-width: 0; }
+    .task-stop-btn {
+      margin-left: auto;
+      padding: 3px 8px;
+      border: 1px solid rgba(var(--danger-rgb), 0.35);
+      border-radius: 6px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 10.5px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .task-stop-btn:hover { background: rgba(var(--danger-rgb), 0.16); }
+    .task-stop-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .history-item.cancelled {
+      border-color: rgba(var(--danger-rgb), 0.28);
+      background: var(--danger-soft);
+    }
+    .retry-wrap { display: flex; justify-content: flex-start; margin-top: 8px; }
+    .retry-btn {
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .retry-btn:hover { background: var(--inline-bg); }
+
+    .markdown-body pre { position: relative; }
+    .code-copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 2px 7px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0.9;
+    }
+    .code-copy-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .code-copy-btn.copied { color: var(--success); }
+
+    .agent-api-limit {
+      color: var(--faint);
+      font-family: var(--mono);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 960px) {
       .hero-grid { grid-template-columns: 1fr; gap: 40px; }
@@ -1929,7 +2224,7 @@
           </div>
 
           <div class="explorer-foot">
-            <span>Перетащите файлы или нажмите «Загрузить». Удаление — кнопкой в предпросмотре.</span>
+            <span>Перетащите файлы или нажмите «Загрузить» (до 8 файлов по 2 МБ). Удаление — кнопкой в предпросмотре.</span>
             <span id="upload-status" class="upload-status" role="status" aria-live="polite"></span>
             <span id="file-source">Источник: AnonimProger/openagent</span>
           </div>
@@ -1979,12 +2274,32 @@
         <button class="gate-close" id="delete-dialog-close" type="button" aria-label="Закрыть окно удаления">×</button>
       </div>
       <h2 id="delete-dialog-title">Удалить файл?</h2>
-      <p class="gate-sub">Файл будет удалён из папки files/ через AI-агента. Действие нельзя отменить.</p>
+      <p class="gate-sub">Файл будет удалён из папки files/ напрямую через GitHub API. Действие нельзя отменить.</p>
       <p class="confirm-name" id="delete-file-name"></p>
       <div class="gate-error" id="delete-error" role="alert" aria-live="assertive"></div>
       <div class="confirm-actions">
         <button class="btn btn-ghost" id="delete-cancel" type="button">Отмена</button>
         <button class="btn btn-danger" id="delete-confirm" type="submit">Удалить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Подтверждение отката коммита через агента -->
+  <dialog id="revert-dialog" class="agent-gate" aria-labelledby="revert-dialog-title">
+    <form class="gate-card" id="revert-form" novalidate>
+      <div class="gate-top">
+        <div class="gate-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/><path d="M21 17v-6h-6"/></svg>
+        </div>
+        <button class="gate-close" id="revert-dialog-close" type="button" aria-label="Закрыть окно отката">×</button>
+      </div>
+      <h2 id="revert-dialog-title">Откатить коммит через агента?</h2>
+      <p class="gate-sub">Агент получит задачу безопасно отменить изменения этого коммита новым коммитом и запишет отчёт в историю «Задача».</p>
+      <p class="confirm-name" id="revert-commit-name"></p>
+      <div class="gate-error" id="revert-error" role="alert" aria-live="assertive"></div>
+      <div class="confirm-actions">
+        <button class="btn btn-ghost" id="revert-cancel" type="button">Отмена</button>
+        <button class="btn btn-danger" id="revert-confirm" type="submit">Откатить через агента</button>
       </div>
     </form>
   </dialog>
@@ -2016,17 +2331,35 @@
   <div id="agent-backdrop" class="agent-backdrop" data-close-agent></div>
   <aside id="chat-history" class="agent-panel" role="dialog" aria-modal="true" aria-labelledby="agent-title" aria-hidden="true">
     <header class="agent-head">
-      <div>
+      <div class="agent-head-main">
         <span class="agent-kicker">AI-агент</span>
         <h2 id="agent-title">Агент</h2>
         <p class="agent-sub">История переписки открыта сразу. Новые задачи продолжают контекст прошлых запросов.</p>
+        <div class="agent-warm" id="warm-badge" hidden>
+          <span class="agent-warm-dot" aria-hidden="true"></span>
+          <span id="warm-countdown">Раннер готов: 00:00</span>
+          <button type="button" id="warm-sleep-btn" title="Завершить тёплую сессию раннера">Усыпить</button>
+        </div>
       </div>
       <button class="agent-close" type="button" data-close-agent aria-label="Закрыть панель агента">×</button>
     </header>
 
+    <div class="agent-tabs" id="agent-tabs" role="tablist" aria-label="Разделы панели">
+      <button class="agent-tab active" type="button" role="tab" aria-selected="true" data-agent-tab="chat">Чат</button>
+      <button class="agent-tab" type="button" role="tab" aria-selected="false" data-agent-tab="commits">Коммиты</button>
+    </div>
+
     <div class="history-list" id="history-list" role="log" aria-live="polite" aria-label="История переписки"></div>
 
-    <footer class="agent-foot">
+    <div class="commits-pane" id="commits-pane" hidden>
+      <div class="commits-toolbar">
+        <span>Последние 12 коммитов репозитория</span>
+        <button type="button" id="commits-refresh">Обновить</button>
+      </div>
+      <div id="commits-list"></div>
+    </div>
+
+    <footer class="agent-foot" id="agent-foot">
       <div class="agent-foot-row">
         <span id="history-count">0 сообщений</span>
         <button id="history-clear" type="button">Очистить историю</button>
@@ -2037,6 +2370,14 @@
       </div>
       <label class="sr-only" for="history-prompt">Сообщение агенту</label>
       <textarea id="history-prompt" rows="3" placeholder="Задайте вопрос агенту…"></textarea>
+      <div class="agent-tools-row">
+        <label class="context-toggle" for="history-context-toggle">
+          <input type="checkbox" id="history-context-toggle" checked>
+          <span id="history-context-label">Учитывать историю (0/20)</span>
+        </label>
+        <span class="agent-api-limit" id="api-rate-limit">API: —</span>
+      </div>
+      <div class="quick-chips" id="quick-chips" aria-label="Быстрые команды"></div>
       <div class="agent-send-row">
         <span class="agent-send-hint">Ctrl + Enter — отправить</span>
         <button id="history-send" type="button">Отправить агенту</button>
@@ -2044,6 +2385,7 @@
       <div id="task-status" class="task-status" role="status" aria-live="polite" hidden>
         <span class="task-status-dot" aria-hidden="true"></span>
         <span id="task-status-text"></span>
+        <button id="task-status-stop" class="task-stop-btn" type="button" hidden>Остановить</button>
       </div>
       <div id="history-status" role="status" aria-live="polite"></div>
     </footer>
@@ -2061,8 +2403,19 @@
         chat: 'ai_chat_history_v1',
         edit: 'ai_task_history_v1'
       };
+      const DRAFT_KEYS = {
+        chat: 'ai_draft_chat',
+        edit: 'ai_draft_task'
+      };
+      const ACTIVE_TASK_KEY = 'ai_active_task_v1';
       const MAX_HISTORY = 100;
       const MAX_CONTEXT_MESSAGES = 20;
+      const ACTIVE_TASK_TTL_MS = 12 * 60 * 1000;
+      const MAX_CLIENT_RETRIES = 2;
+      const QUICK_COMMANDS = {
+        chat: ['Структура проекта', 'Найди слабые места', 'Объясни последний коммит', 'Что умеет агент?'],
+        edit: ['Проверь адаптив', 'Улучши типографику', 'Ускорь загрузку', 'Добавь секцию FAQ']
+      };
 
       const panel = document.getElementById('chat-history');
       const backdrop = document.getElementById('agent-backdrop');
@@ -2075,7 +2428,21 @@
       const historyStatus = document.getElementById('history-status');
       const taskStatus = document.getElementById('task-status');
       const taskStatusText = document.getElementById('task-status-text');
+      const taskStatusStop = document.getElementById('task-status-stop');
       const modeButtons = Array.from(document.querySelectorAll('[data-agent-mode]'));
+      const warmBadge = document.getElementById('warm-badge');
+      const warmCountdown = document.getElementById('warm-countdown');
+      const warmSleepBtn = document.getElementById('warm-sleep-btn');
+      const agentTabs = document.getElementById('agent-tabs');
+      const tabButtons = Array.from(document.querySelectorAll('[data-agent-tab]'));
+      const commitsPane = document.getElementById('commits-pane');
+      const commitsList = document.getElementById('commits-list');
+      const commitsRefresh = document.getElementById('commits-refresh');
+      const agentFoot = document.getElementById('agent-foot');
+      const contextToggle = document.getElementById('history-context-toggle');
+      const contextLabel = document.getElementById('history-context-label');
+      const quickChips = document.getElementById('quick-chips');
+      const apiRateLimit = document.getElementById('api-rate-limit');
 
       const gate = document.getElementById('agent-gate');
       const gateForm = document.getElementById('agent-gate-form');
@@ -2084,6 +2451,14 @@
       const gateSubmit = document.getElementById('agent-gate-submit');
       const gateClose = document.getElementById('agent-gate-close');
       const gateReveal = document.getElementById('agent-gate-reveal');
+
+      const revertDialog = document.getElementById('revert-dialog');
+      const revertForm = document.getElementById('revert-form');
+      const revertCommitName = document.getElementById('revert-commit-name');
+      const revertError = document.getElementById('revert-error');
+      const revertConfirm = document.getElementById('revert-confirm');
+      const revertCancel = document.getElementById('revert-cancel');
+      const revertDialogClose = document.getElementById('revert-dialog-close');
 
       let secret = '';
       let unlocked = false;
@@ -2094,14 +2469,34 @@
         const savedMode = localStorage.getItem('ai_agent_mode');
         if (savedMode === 'chat' || savedMode === 'edit') agentMode = savedMode;
       } catch (e) {}
+
       let pollToken = 0;
       let pollTimer = null;
       let latestReportRequested = false;
       let toastTimer = null;
       const deployTrackers = new Map();
 
+      let serverOffset = 0;
+      let warmSession = { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null };
+      let warmPollBusy = false;
+      let activeTask = null;
+      let restoredTask = null;
+
+      let currentTab = 'chat';
+      let commitsData = [];
+      let commitsLoading = false;
+      let expandedCommitSha = null;
+      const commitDetails = new Map();
+      const commitLoading = new Set();
+      let pendingRevertCommit = null;
+      let reverting = false;
+
       function normalizeMode(mode) {
         return mode === 'edit' ? 'edit' : 'chat';
+      }
+
+      function nowServer() {
+        return Date.now() + serverOffset;
       }
 
       function loadHistoryForMode(mode) {
@@ -2162,6 +2557,29 @@
         const minutes = Math.floor(totalSeconds / 60);
         const seconds = totalSeconds % 60;
         return `${minutes} мин ${seconds} с`;
+      }
+
+      function formatClock(totalSeconds) {
+        const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function loadDraft(mode) {
+        try {
+          return localStorage.getItem(DRAFT_KEYS[normalizeMode(mode)]) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function saveDraft(mode, value) {
+        const key = DRAFT_KEYS[normalizeMode(mode)];
+        try {
+          if (value) localStorage.setItem(key, value);
+          else localStorage.removeItem(key);
+        } catch (e) {}
       }
 
       function generateRequestId() {
@@ -2231,6 +2649,29 @@
         return ok;
       }
 
+      function enhanceCodeBlocks(container) {
+        container.querySelectorAll('pre').forEach((pre) => {
+          if (pre.querySelector('.code-copy-btn')) return;
+          const code = pre.querySelector('code') || pre;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'code-copy-btn';
+          btn.textContent = 'Копировать';
+          btn.title = 'Копировать блок кода';
+          btn.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            const ok = await copyText(code.textContent || '');
+            btn.textContent = ok ? 'Скопировано' : 'Ошибка';
+            btn.classList.toggle('copied', ok);
+            setTimeout(() => {
+              btn.textContent = 'Копировать';
+              btn.classList.remove('copied');
+            }, 1600);
+          });
+          pre.append(btn);
+        });
+      }
+
       const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 
       function makeCopyButton(text) {
@@ -2278,33 +2719,46 @@
         });
       }
 
-      function applyMode(mode) {
-        agentMode = mode === 'edit' ? 'edit' : 'chat';
-        modeButtons.forEach((button) => {
-          const active = button.dataset.agentMode === agentMode;
-          button.setAttribute('aria-checked', String(active));
-        });
-        historyPrompt.placeholder = agentMode === 'chat'
-          ? 'Задайте вопрос агенту…'
-          : 'Опишите, что нужно изменить…';
-        try {
-          localStorage.setItem('ai_agent_mode', agentMode);
-        } catch (e) {}
-        if (typeof renderHistory === 'function') renderHistory();
+      function getContextMessages(previous) {
+        return previous
+          .filter((m) => m && m.text && m.text.trim())
+          .slice(-MAX_CONTEXT_MESSAGES);
       }
 
-      function setTaskStatus(state, text) {
-        taskStatus.hidden = !text;
-        taskStatus.className = `task-status${state ? ` ${state}` : ''}`;
-        taskStatusText.textContent = text || '';
+      function buildPromptWithContext(previous, prompt) {
+        const included = getContextMessages(previous);
+        if (!included.length) return prompt;
+
+        const context = included
+          .map((m) => {
+            const author = m.role === 'user' ? 'Пользователь' : m.role === 'error' ? 'Система (ошибка)' : 'Агент';
+            return `${author}: ${m.text}`;
+          })
+          .join('\n');
+
+        return `Контекст предыдущей переписки:\n${context}\n\nНовое сообщение пользователя:\n${prompt}`;
       }
 
-      function stopPolling() {
-        pollToken += 1;
-        if (pollTimer) {
-          clearTimeout(pollTimer);
-          pollTimer = null;
+      function findLastUserPrompt(mode) {
+        const list = getHistory(mode);
+        for (let i = list.length - 1; i >= 0; i -= 1) {
+          const m = list[i];
+          if (m && m.role === 'user' && typeof m.text === 'string' && m.text.trim()) return m.text;
         }
+        return '';
+      }
+
+      function addMessage(role, text, extra, mode) {
+        const targetMode = normalizeMode(mode || agentMode);
+        const message = Object.assign({}, extra || {}, {
+          role,
+          text,
+          ts: extra && extra.ts != null ? extra.ts : Date.now()
+        });
+        histories[targetMode].push(message);
+        saveHistory(targetMode);
+        if (targetMode === agentMode && currentTab === 'chat') renderHistory();
+        return message;
       }
 
       function normalizeReport(raw) {
@@ -2316,12 +2770,18 @@
           try {
             data = JSON.parse(trimmed);
           } catch (e) {
-            return { id: '', mode: '', reply: trimmed, changedFiles: [], note: '', runUrl: '', ts: null, durationMs: null, isFallback: false };
+            return {
+              id: '', mode: '', reply: trimmed, changedFiles: [], note: '', runUrl: '',
+              ts: null, durationMs: null, isFallback: false, status: '', errorType: '', attemptsUsed: null, runId: null
+            };
           }
           if (typeof data === 'string') {
             const reply = data.trim();
             return reply
-              ? { id: '', mode: '', reply, changedFiles: [], note: '', runUrl: '', ts: null, durationMs: null, isFallback: false }
+              ? {
+                  id: '', mode: '', reply, changedFiles: [], note: '', runUrl: '',
+                  ts: null, durationMs: null, isFallback: false, status: '', errorType: '', attemptsUsed: null, runId: null
+                }
               : null;
           }
         }
@@ -2377,6 +2837,11 @@
         const durationNumber = Number(data.durationMs);
         const durationMs = Number.isFinite(durationNumber) && durationNumber >= 0 ? durationNumber : null;
         const note = typeof data.note === 'string' ? data.note.trim() : '';
+        const statusRaw = String(data.status || '').trim().toLowerCase();
+        const status = ['ok', 'error', 'cancelled'].includes(statusRaw) ? statusRaw : '';
+        const errorType = typeof data.errorType === 'string' ? data.errorType.trim() : '';
+        const attemptsUsed = Number.isFinite(Number(data.attemptsUsed)) ? Number(data.attemptsUsed) : null;
+        const runId = data.runId != null && Number.isFinite(Number(data.runId)) ? Number(data.runId) : null;
 
         return {
           id,
@@ -2387,7 +2852,11 @@
           runUrl,
           ts,
           durationMs,
-          isFallback: Boolean(data.isFallback)
+          isFallback: Boolean(data.isFallback),
+          status,
+          errorType,
+          attemptsUsed,
+          runId
         };
       }
 
@@ -2416,7 +2885,7 @@
           saveHistory(mode);
           changed = true;
         });
-        if (changed) renderHistory();
+        if (changed && currentTab === 'chat') renderHistory();
       }
 
       function startDeployTracking(requestId, messageId) {
@@ -2444,7 +2913,7 @@
           }
           attempts += 1;
           try {
-            const res = await fetch(`/last_reply.json?v=${Date.now()}`, { cache: "no-store" });
+            const res = await fetch(`/last_reply.json?v=${Date.now()}`, { cache: 'no-store' });
             if (res.ok) {
               let json = null;
               try {
@@ -2472,134 +2941,8 @@
         deployTrackers.set(key, tracker);
       }
 
-      function startStatusPolling(taskSecret, dispatchedAt, taskOptions) {
-        stopPolling();
-        const token = pollToken;
-        let attempts = 0;
-        const maxAttempts = 150;
-        const requestId = taskOptions && taskOptions.requestId ? String(taskOptions.requestId) : '';
-        const selectedMode = taskOptions && taskOptions.mode === 'edit' ? 'edit' : 'chat';
-        const params = new URLSearchParams();
-        if (dispatchedAt) params.set('since', dispatchedAt);
-        if (requestId) params.set('requestId', requestId);
-        params.set('mode', selectedMode);
-        const statusUrl = `/api/status?${params.toString()}`;
-
-        setTaskStatus('queued', 'Задача поставлена в очередь…');
-
-        const poll = async () => {
-          if (token !== pollToken) return;
-          attempts += 1;
-          try {
-            const res = await fetch(statusUrl, {
-              headers: {
-                'Accept': 'application/json',
-                'Authorization': `Bearer ${taskSecret}`
-              },
-              cache: 'no-store'
-            });
-            if (token !== pollToken) return;
-
-            if (res.status === 401 || res.status === 403) {
-              setTaskStatus('failed', 'Не удалось проверить статус: нужен пароль администратора.');
-              return;
-            }
-
-            let data = {};
-            try {
-              data = await res.json();
-            } catch (e) {}
-
-            if (!res.ok) {
-              if (attempts < 5) {
-                pollTimer = setTimeout(poll, 4000);
-              } else {
-                setTaskStatus('failed', `Ошибка проверки статуса: ${data.error || `HTTP ${res.status}`}`);
-              }
-              return;
-            }
-
-            const status = data.status || 'queued';
-            if (status === 'queued') {
-              setTaskStatus('queued', 'Задача в очереди…');
-            } else if (status === 'in_progress') {
-              setTaskStatus('in_progress', 'Агент работает над задачей…');
-            } else if (status === 'completed') {
-              const failed = data.conclusion && !['success', 'neutral'].includes(data.conclusion);
-              const report = extractReportData(data);
-              const reply = report ? report.reply : extractReply(data);
-
-              if (failed) {
-                if (reply) {
-                  addMessage('error', reply, {
-                    id: requestId || undefined,
-                    report: true,
-                    mode: selectedMode,
-                    changedFiles: report ? report.changedFiles : [],
-                    runUrl: data.runUrl || '',
-                    durationMs: Number.isFinite(Number(data.durationMs)) ? Number(data.durationMs) : null
-                  }, selectedMode);
-                } else {
-                  addMessage('error', `Задача завершилась с ошибкой (${data.conclusion}).`, null, selectedMode);
-                }
-                setTaskStatus('failed', 'Задача завершилась с ошибкой.');
-                return;
-              }
-
-              if (reply) {
-                const reportId = requestId || (report && report.id) || `report-${Date.now()}`;
-                const existing = getHistory(selectedMode).find((m) => m && m.report && String(m.id || '') === String(reportId));
-                if (!existing) {
-                  const durationValue = report && report.durationMs != null
-                    ? report.durationMs
-                    : Number.isFinite(Number(data.durationMs))
-                      ? Number(data.durationMs)
-                      : dispatchedAt && Number.isFinite(Date.parse(dispatchedAt))
-                        ? Math.max(0, Date.now() - Date.parse(dispatchedAt))
-                        : null;
-                  addMessage('assistant', reply, {
-                    id: reportId,
-                    report: true,
-                    mode: (report && report.mode) || selectedMode,
-                    changedFiles: report ? report.changedFiles : [],
-                    note: report ? report.note : '',
-                    runUrl: (report && report.runUrl) || data.runUrl || '',
-                    durationMs: durationValue,
-                    isFallback: Boolean(data.isFallback || (report && report.isFallback)),
-                    deployState: selectedMode === 'edit' ? 'waiting' : '',
-                    ts: Date.now()
-                  }, selectedMode);
-                }
-                if (selectedMode === 'edit') startDeployTracking(reportId, reportId);
-              } else {
-                addMessage('assistant', 'Задача выполнена, но отчёт о результате не найден.', null, selectedMode);
-              }
-              setTaskStatus(failed ? 'failed' : 'completed', failed ? 'Задача завершилась с ошибкой.' : 'Задача выполнена.');
-              return;
-            } else {
-              setTaskStatus('in_progress', `Статус: ${status}`);
-            }
-
-            if (attempts >= maxAttempts) {
-              setTaskStatus('failed', 'Превышено время ожидания ответа агента.');
-              return;
-            }
-            pollTimer = setTimeout(poll, 4000);
-          } catch (e) {
-            if (token !== pollToken) return;
-            if (attempts < maxAttempts) {
-              pollTimer = setTimeout(poll, 5000);
-            } else {
-              setTaskStatus('failed', 'Ошибка сети при проверке статуса.');
-            }
-          }
-        };
-
-        pollTimer = setTimeout(poll, 1500);
-      }
-
-      function isReportMessage(message) {
-        return Boolean(
+      function renderMessage(message) {
+        const isReport = Boolean(
           message && (
             message.report ||
             message.id ||
@@ -2607,12 +2950,10 @@
             (Array.isArray(message.changedFiles) && message.changedFiles.length)
           )
         );
-      }
-
-      function renderMessage(message) {
-        const isReport = isReportMessage(message);
+        const isErrorCard = message.role === 'error' || message.status === 'error';
+        const isCancelled = message.status === 'cancelled';
         const item = document.createElement('div');
-        item.className = `history-item ${message.role}${isReport ? ' report' : ''}`;
+        item.className = `history-item ${isErrorCard ? 'error' : message.role}${isReport ? ' report' : ''}${isCancelled ? ' cancelled' : ''}`;
         if (message.id) item.dataset.messageId = String(message.id);
 
         const copyBtn = makeCopyButton(message.text);
@@ -2625,7 +2966,9 @@
 
           const mode = document.createElement('span');
           mode.className = 'report-mode';
-          mode.textContent = message.mode === 'chat' ? 'Чат' : 'Задача';
+          const modeLabel = message.mode === 'chat' ? 'Чат' : 'Задача';
+          const statusSuffix = message.status === 'error' ? ' · Ошибка' : message.status === 'cancelled' ? ' · Отменено' : '';
+          mode.textContent = modeLabel + statusSuffix;
           main.append(mode);
 
           const timeParts = [formatTime(message.ts), formatDuration(message.durationMs)].filter(Boolean);
@@ -2670,6 +3013,7 @@
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
           });
+          enhanceCodeBlocks(text);
         } else {
           text.className = 'history-text';
           text.textContent = message.text;
@@ -2741,6 +3085,21 @@
           }
         }
 
+        if (isErrorCard || isCancelled) {
+          const wrap = document.createElement('div');
+          wrap.className = 'retry-wrap';
+          const retry = document.createElement('button');
+          retry.type = 'button';
+          retry.className = 'retry-btn';
+          retry.textContent = 'Повторить';
+          retry.addEventListener('click', (event) => {
+            event.stopPropagation();
+            retryFromMessage(message);
+          });
+          wrap.append(retry);
+          item.append(wrap);
+        }
+
         return item;
       }
 
@@ -2748,6 +3107,7 @@
         const list = getHistory(agentMode);
         historyList.innerHTML = '';
         historyCount.textContent = `${list.length} ${plural(list.length, ['сообщение', 'сообщения', 'сообщений'])}`;
+        updateContextLabel();
 
         if (!list.length) {
           const empty = document.createElement('div');
@@ -2766,41 +3126,8 @@
         scrollHistoryToBottom();
       }
 
-      function getContextMessages(previous) {
-        return previous
-          .filter((m) => m && m.text && m.text.trim())
-          .slice(-MAX_CONTEXT_MESSAGES);
-      }
-
-      function buildPromptWithContext(previous, prompt) {
-        const included = getContextMessages(previous);
-        if (!included.length) return prompt;
-
-        const context = included
-          .map((m) => {
-            const author = m.role === 'user' ? 'Пользователь' : m.role === 'error' ? 'Система (ошибка)' : 'Агент';
-            return `${author}: ${m.text}`;
-          })
-          .join('\n');
-
-        return `Контекст предыдущей переписки:\n${context}\n\nНовое сообщение пользователя:\n${prompt}`;
-      }
-
-      function addMessage(role, text, extra, mode) {
-        const targetMode = normalizeMode(mode || agentMode);
-        const message = Object.assign({}, extra || {}, {
-          role,
-          text,
-          ts: extra && extra.ts != null ? extra.ts : Date.now()
-        });
-        histories[targetMode].push(message);
-        saveHistory(targetMode);
-        if (targetMode === agentMode) renderHistory();
-        return message;
-      }
-
       async function fetchStaticLatestReport() {
-        const res = await fetch(`/last_reply.json?v=${Date.now()}`, { cache: "no-store" });
+        const res = await fetch(`/last_reply.json?v=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
         if (!text || !text.trim()) throw new Error('Пустой last_reply.json');
@@ -2811,8 +3138,8 @@
         if (!unlocked || !secret) return null;
         const res = await fetch('/api/status?latest=1', {
           headers: {
-            'Accept': 'application/json',
-            'Authorization': `Bearer ${secret}`
+            Accept: 'application/json',
+            Authorization: `Bearer ${secret}`
           },
           cache: 'no-store'
         });
@@ -2845,18 +3172,28 @@
         if (exists) return;
 
         const reportMode = normalizeMode(report.mode || 'edit');
-        addMessage('assistant', report.reply, {
+        const isError = report.status === 'error';
+        const extra = {
           id: report.id,
           report: true,
           mode: reportMode,
+          status: report.status || (isError ? 'error' : 'ok'),
+          errorType: report.errorType || '',
           changedFiles: report.changedFiles,
           note: report.note,
           runUrl: report.runUrl,
           durationMs: report.durationMs,
           ts: report.ts || Date.now(),
           isFallback: report.isFallback,
-          deployState: ''
-        }, reportMode);
+          deployState: isError ? '' : ''
+        };
+        if (isError) {
+          extra.retryMode = reportMode;
+          extra.retryPrompt = findLastUserPrompt(reportMode);
+          addMessage('error', report.reply, extra, reportMode);
+        } else {
+          addMessage('assistant', report.reply, extra, reportMode);
+        }
         showToast('Показан отчёт о последнем обновлении');
       }
 
@@ -2865,12 +3202,13 @@
       }
 
       function openPanel() {
-        renderHistory();
+        if (currentTab === 'chat') renderHistory();
         panel.classList.add('open');
         panel.setAttribute('aria-hidden', 'false');
         backdrop.classList.add('open');
         document.body.classList.add('agent-open');
         launcher.setAttribute('aria-expanded', 'true');
+        if (unlocked && secret) refreshWarmSession();
         setTimeout(() => {
           if (isPanelOpen()) historyPrompt.focus();
         }, 380);
@@ -2945,6 +3283,7 @@
         if (!ok) return false;
         secret = value;
         unlocked = true;
+        if (agentTabs) agentTabs.hidden = false;
         const callbacks = pendingUnlockCallbacks.splice(0);
         window.dispatchEvent(new CustomEvent('openagent:unlock'));
         callbacks.forEach((callback) => {
@@ -2954,15 +3293,29 @@
         });
         setTimeout(() => {
           loadLatestReport(true);
+          refreshWarmSession();
+          restoreActiveTaskAfterUnlock();
         }, 0);
         return true;
       }
 
       function clearUnlockState() {
         stopPolling();
+        if (activeTask) {
+          saveActiveTask();
+          restoredTask = Object.assign({}, activeTask);
+        } else {
+          const stored = loadStoredActiveTask();
+          if (stored) restoredTask = stored;
+        }
+        activeTask = null;
+        clearTaskStatus();
         unlocked = false;
         secret = '';
         pendingUnlockCallbacks = [];
+        updateWarmSession({ active: false, warmUntil: null, runId: null });
+        closeRevertDialog();
+        try { setTab('chat'); } catch (e) {}
         notifyLocked();
       }
 
@@ -2985,13 +3338,1260 @@
         invalidate: invalidateSecret
       };
 
+      function updateContextLabel() {
+        const count = getContextMessages(getHistory(agentMode)).length;
+        contextLabel.textContent = `Учитывать историю (${count}/${MAX_CONTEXT_MESSAGES})`;
+      }
+
+      function renderQuickChips() {
+        quickChips.innerHTML = '';
+        (QUICK_COMMANDS[agentMode] || []).forEach((command) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quick-chip';
+          btn.textContent = command;
+          btn.addEventListener('click', () => {
+            historyPrompt.value = command;
+            saveDraft(agentMode, command);
+            historyPrompt.focus();
+          });
+          quickChips.append(btn);
+        });
+      }
+
+      function applyMode(mode, options = {}) {
+        const nextMode = mode === 'edit' ? 'edit' : 'chat';
+        if (!options.initial && nextMode !== agentMode) {
+          saveDraft(agentMode, historyPrompt.value);
+          agentMode = nextMode;
+          historyPrompt.value = loadDraft(agentMode);
+        } else {
+          agentMode = nextMode;
+          if (options.loadDraft) historyPrompt.value = loadDraft(agentMode);
+        }
+
+        modeButtons.forEach((button) => {
+          const active = button.dataset.agentMode === agentMode;
+          button.setAttribute('aria-checked', String(active));
+        });
+        historyPrompt.placeholder = agentMode === 'chat'
+          ? 'Задайте вопрос агенту…'
+          : 'Опишите, что нужно изменить…';
+        try {
+          localStorage.setItem('ai_agent_mode', agentMode);
+        } catch (e) {}
+        renderQuickChips();
+        updateContextLabel();
+        if (typeof renderHistory === 'function' && currentTab === 'chat') renderHistory();
+      }
+
+      function showStaticTaskStatus(state, text) {
+        taskStatus.hidden = !text;
+        taskStatus.className = `task-status${state ? ` ${state}` : ''}`;
+        taskStatusText.textContent = text || '';
+        taskStatusStop.hidden = true;
+        taskStatusStop.disabled = true;
+      }
+
+      function clearTaskStatus() {
+        taskStatus.hidden = true;
+        taskStatus.className = 'task-status';
+        taskStatusText.textContent = '';
+        taskStatusStop.hidden = true;
+        taskStatusStop.disabled = true;
+      }
+
+      function renderLiveTask() {
+        if (!activeTask) return;
+        const task = activeTask;
+        const attemptCurrent = Number(task.attempt && task.attempt.current) || 1;
+        const attemptMax = Number(task.attempt && task.attempt.max) || 3;
+        const attemptLabel = `Попытка ${attemptCurrent}/${attemptMax}${attemptCurrent > 1 ? ' (смена раннера/IP)' : ''}`;
+        const state = task.state || 'queued';
+        const now = nowServer();
+        const manualActive = task.manualText && (!task.manualUntil || Date.now() < task.manualUntil);
+        let text = '';
+
+        if (manualActive) {
+          text = `${attemptLabel} · ${task.manualText}`;
+        } else if (state === 'in_progress') {
+          const startedMs = Date.parse(task.runStartedAt || '');
+          const baseMs = Number.isFinite(startedMs) ? startedMs : (Date.parse(task.dispatchedAt || '') || now);
+          const sec = Math.max(0, Math.floor((now - baseMs) / 1000));
+          const stepName = task.currentStep && task.currentStep.name ? `Шаг: ${task.currentStep.name} · ` : '';
+          text = `${attemptLabel} · ${stepName}В работе: ${formatClock(sec)}`;
+        } else if (state === 'starting') {
+          const baseMs = Date.parse(task.dispatchedAt || '') || now;
+          const sec = Math.max(0, Math.floor((now - baseMs) / 1000));
+          text = `${attemptLabel} · Подготовка раннера: ${formatClock(sec)}`;
+        } else if (state === 'completed' || state === 'failed' || state === 'cancelled') {
+          text = `${attemptLabel} · Завершение…`;
+        } else {
+          const baseMs = Date.parse(task.dispatchedAt || '') || now;
+          const sec = Math.max(0, Math.floor((now - baseMs) / 1000));
+          text = `${attemptLabel} · В очереди: ${formatClock(sec)}`;
+        }
+
+        const visualState = state === 'in_progress' ? 'in_progress' : (state === 'failed' || state === 'cancelled') ? 'failed' : 'queued';
+        taskStatus.hidden = false;
+        taskStatus.className = `task-status ${visualState}`;
+        taskStatusText.textContent = text;
+        taskStatusStop.hidden = false;
+        taskStatusStop.disabled = !task.runId || Boolean(task.cancelling);
+        taskStatusStop.title = !task.runId ? 'Запуск ещё не получил runId' : 'Остановить задачу';
+      }
+
+      function saveActiveTask() {
+        if (!activeTask) return;
+        const stored = {
+          requestId: activeTask.requestId,
+          mode: normalizeMode(activeTask.mode),
+          prompt: activeTask.prompt,
+          dispatchedAt: activeTask.dispatchedAt,
+          runId: activeTask.runId || null,
+          via: activeTask.via || 'dispatch',
+          clientRetryCount: Number(activeTask.clientRetryCount || 0)
+        };
+        try {
+          localStorage.setItem(ACTIVE_TASK_KEY, JSON.stringify(stored));
+        } catch (e) {}
+      }
+
+      function loadStoredActiveTask() {
+        try {
+          const raw = localStorage.getItem(ACTIVE_TASK_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || !parsed.requestId || !parsed.prompt || !parsed.dispatchedAt) {
+            localStorage.removeItem(ACTIVE_TASK_KEY);
+            return null;
+          }
+          const ts = Date.parse(parsed.dispatchedAt);
+          if (!Number.isFinite(ts) || Date.now() - ts > ACTIVE_TASK_TTL_MS) {
+            localStorage.removeItem(ACTIVE_TASK_KEY);
+            return null;
+          }
+          return {
+            requestId: String(parsed.requestId),
+            mode: normalizeMode(parsed.mode),
+            prompt: String(parsed.prompt),
+            dispatchedAt: String(parsed.dispatchedAt),
+            runId: parsed.runId != null ? parsed.runId : null,
+            via: parsed.via === 'warm_runner' ? 'warm_runner' : 'dispatch',
+            clientRetryCount: Number(parsed.clientRetryCount || 0)
+          };
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function clearActiveTask(keepStatus) {
+        activeTask = null;
+        try {
+          localStorage.removeItem(ACTIVE_TASK_KEY);
+        } catch (e) {}
+        stopPolling();
+        if (!keepStatus) clearTaskStatus();
+      }
+
+      function stopPolling() {
+        pollToken += 1;
+        if (pollTimer) {
+          clearTimeout(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function updateWarmSession(next) {
+        const info = next || {};
+        warmSession = {
+          active: Boolean(info.active),
+          warmUntil: info.warmUntil || null,
+          runId: info.runId != null ? info.runId : null,
+          state: info.state || '',
+          activeRequestId: info.activeRequestId || null
+        };
+        renderWarmBadge();
+      }
+
+      function renderWarmBadge() {
+        if (!warmBadge || !warmCountdown) return;
+        if (!unlocked) {
+          warmBadge.hidden = true;
+          return;
+        }
+        const untilMs = warmSession.warmUntil ? Date.parse(warmSession.warmUntil) : NaN;
+        const remaining = Number.isFinite(untilMs) ? Math.floor((untilMs - nowServer()) / 1000) : 0;
+        if (!warmSession.active || remaining <= 0) {
+          warmBadge.hidden = true;
+          return;
+        }
+        warmBadge.hidden = false;
+        warmCountdown.textContent = `Раннер готов: ${formatClock(remaining)}`;
+      }
+
+      function applyStatusMeta(data) {
+        if (!data || typeof data !== 'object') return;
+        if (data.serverTime) {
+          const ms = Date.parse(data.serverTime);
+          if (Number.isFinite(ms)) serverOffset = ms - Date.now();
+        }
+        if (data.rateLimitRemaining != null && data.rateLimitRemaining !== '') {
+          const value = Number(data.rateLimitRemaining);
+          if (Number.isFinite(value)) apiRateLimit.textContent = `API: ${value}`;
+        }
+        if (data.warmSession) updateWarmSession(data.warmSession);
+      }
+
+      async function refreshWarmSession() {
+        if (!unlocked || !secret || warmPollBusy) return;
+        warmPollBusy = true;
+        try {
+          const res = await fetch(`/api/status?mode=${agentMode}`, {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            cache: 'no-store'
+          });
+          if (res.ok) {
+            let data = {};
+            try {
+              data = await res.json();
+            } catch (e) {}
+            applyStatusMeta(data);
+          }
+        } catch (e) {
+        } finally {
+          warmPollBusy = false;
+        }
+      }
+
+      async function postAgentTask(mode, prompt, requestId, forceNewRun, taskSecret) {
+        const res = await fetch('/api/agent', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${taskSecret}`
+          },
+          body: JSON.stringify({
+            prompt,
+            mode,
+            requestId,
+            forceNewRun: Boolean(forceNewRun)
+          })
+        });
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (e) {}
+        return { res, data };
+      }
+
+      function handleTaskReport(report, data, selectedMode, requestId, dispatchedAt) {
+        const task = activeTask || {};
+        const reportMode = normalizeMode(report.mode || selectedMode);
+        const reportId = requestId || report.id || `report-${Date.now()}`;
+        const explicitError = report.status === 'error';
+        const failed = explicitError || (data.conclusion && !['success', 'neutral'].includes(data.conclusion));
+        const existing = getHistory(reportMode).find((m) => m && m.report && String(m.id || '') === String(reportId));
+
+        const durationValue = report.durationMs != null
+          ? report.durationMs
+          : Number.isFinite(Number(data.durationMs))
+            ? Number(data.durationMs)
+            : dispatchedAt && Number.isFinite(Date.parse(dispatchedAt))
+              ? Math.max(0, Date.now() - Date.parse(dispatchedAt))
+              : null;
+
+        if (failed) {
+          if (!existing) {
+            addMessage('error', report.reply, {
+              id: reportId,
+              report: true,
+              mode: reportMode,
+              status: 'error',
+              errorType: report.errorType || '',
+              changedFiles: report.changedFiles,
+              note: report.note,
+              runUrl: report.runUrl || data.runUrl || '',
+              durationMs: durationValue,
+              isFallback: Boolean(data.isFallback || report.isFallback),
+              retryPrompt: task.prompt || findLastUserPrompt(reportMode),
+              retryMode: reportMode,
+              ts: Date.now()
+            }, reportMode);
+          }
+          historyStatus.textContent = 'Задача завершилась с ошибкой.';
+          showStaticTaskStatus('failed', 'Задача завершилась с ошибкой.');
+          clearActiveTask(true);
+          refreshWarmSession();
+          return;
+        }
+
+        if (!existing) {
+          addMessage('assistant', report.reply, {
+            id: reportId,
+            report: true,
+            mode: reportMode,
+            status: 'ok',
+            changedFiles: report.changedFiles,
+            note: report.note,
+            runUrl: report.runUrl || data.runUrl || '',
+            durationMs: durationValue,
+            isFallback: Boolean(data.isFallback || report.isFallback),
+            deployState: reportMode === 'edit' ? 'waiting' : '',
+            ts: Date.now()
+          }, reportMode);
+        }
+        if (reportMode === 'edit') startDeployTracking(reportId, reportId);
+        historyStatus.textContent = 'Задача выполнена.';
+        showStaticTaskStatus('completed', 'Задача выполнена.');
+        clearActiveTask(true);
+        refreshWarmSession();
+      }
+
+      async function resendActiveTask(reason, forceNewRun, newRetryCount) {
+        if (!activeTask || !unlocked || !secret) return;
+        const task = activeTask;
+        if (task.autoRetrying) return;
+        task.autoRetrying = true;
+        const selectedMode = normalizeMode(task.mode);
+        const rawPrompt = task.prompt;
+        const requestId = generateRequestId();
+        const retries = newRetryCount != null ? Number(newRetryCount) : Number(task.clientRetryCount || 0) + 1;
+
+        stopPolling();
+        task.manualText = reason;
+        task.manualUntil = Date.now() + 12000;
+        task.state = 'queued';
+        task.attempt = { current: 1, max: 3, jobName: '' };
+        task.currentStep = null;
+        task.runStartedAt = null;
+        task.runId = null;
+        task.cancelling = false;
+        renderLiveTask();
+        historyStatus.textContent = reason;
+        sending = true;
+        historySend.disabled = true;
+
+        try {
+          const { res, data } = await postAgentTask(selectedMode, rawPrompt, requestId, Boolean(forceNewRun), secret);
+          if (res.ok) {
+            const via = data.via || 'dispatch';
+            const newTask = {
+              requestId: data.requestId || requestId,
+              mode: selectedMode,
+              prompt: rawPrompt,
+              dispatchedAt: data.dispatchedAt || new Date().toISOString(),
+              runId: data.runId || null,
+              via,
+              clientRetryCount: retries,
+              state: 'queued',
+              attempt: { current: 1, max: 3, jobName: '' },
+              currentStep: null,
+              runStartedAt: null,
+              timing: {},
+              manualText: via === 'warm_runner' ? 'Передано в активный раннер...' : reason,
+              manualUntil: Date.now() + 9000,
+              cancelling: false,
+              warmWatchdogUsed: Boolean(task.warmWatchdogUsed),
+              autoRetrying: false
+            };
+            activeTask = newTask;
+            saveActiveTask();
+            renderLiveTask();
+            startStatusPolling(secret, newTask.dispatchedAt, {
+              requestId: newTask.requestId,
+              mode: selectedMode,
+              prompt: rawPrompt
+            });
+            return;
+          }
+
+          if (res.status === 401 || res.status === 403) {
+            clearActiveTask(false);
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+
+          const errorText = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
+          historyStatus.textContent = `Ошибка повтора: ${errorText}`;
+          addMessage('error', `Не удалось повторить задачу: ${errorText}`, {
+            status: 'error',
+            retryPrompt: rawPrompt,
+            retryMode: selectedMode,
+            ts: Date.now()
+          }, selectedMode);
+          showStaticTaskStatus('failed', 'Не удалось повторить задачу.');
+          clearActiveTask(true);
+        } catch (e) {
+          historyStatus.textContent = 'Ошибка сети при повторной отправке.';
+          addMessage('error', 'Не удалось повторить задачу: ошибка сети.', {
+            status: 'error',
+            retryPrompt: rawPrompt,
+            retryMode: selectedMode,
+            ts: Date.now()
+          }, selectedMode);
+          showStaticTaskStatus('failed', 'Не удалось повторить задачу.');
+          clearActiveTask(true);
+        } finally {
+          sending = false;
+          historySend.disabled = false;
+        }
+      }
+
+      async function maybeAutoRetry(data, taskState, selectedMode, allowWarmWatchdog) {
+        if (!activeTask) return false;
+        if (activeTask.cancelling) return false;
+        const retries = Number(activeTask.clientRetryCount || 0);
+        if (retries >= MAX_CLIENT_RETRIES) return false;
+
+        if (allowWarmWatchdog !== false && activeTask.via === 'warm_runner' && !activeTask.warmWatchdogUsed) {
+          const dispatchedMs = Date.parse(activeTask.dispatchedAt || '');
+          const elapsed = Number.isFinite(dispatchedMs) ? Date.now() - dispatchedMs : 0;
+          const warmInfo = data.warmSession || {};
+          const pickedUp = warmInfo.state === 'busy'
+            && warmInfo.activeRequestId
+            && String(warmInfo.activeRequestId) === String(activeTask.requestId);
+          const runnerIdleOrDone = warmInfo.state === 'warm'
+            || warmInfo.state === 'idle'
+            || ['completed', 'failed', 'cancelled'].includes(taskState);
+          if (!pickedUp && elapsed >= 25000 && runnerIdleOrDone) {
+            activeTask.warmWatchdogUsed = true;
+            await resendActiveTask('Тёплый раннер не подхватил задачу — переотправляю с новым запуском…', true, retries + 1);
+            return true;
+          }
+        }
+
+        const attemptCurrent = Number((data.attempt && data.attempt.current) || 1);
+        if ((taskState === 'failed' || taskState === 'cancelled') && attemptCurrent < 3) {
+          await resendActiveTask(`Запуск прервался на попытке ${attemptCurrent}/3 — переотправляю автоматически…`, true, retries + 1);
+          return true;
+        }
+        return false;
+      }
+
+      function startStatusPolling(taskSecret, dispatchedAt, taskOptions) {
+        stopPolling();
+        const token = pollToken;
+        let attempts = 0;
+        const maxAttempts = 200;
+        const requestId = taskOptions && taskOptions.requestId
+          ? String(taskOptions.requestId)
+          : (activeTask ? activeTask.requestId : '');
+        const selectedMode = normalizeMode((taskOptions && taskOptions.mode) || (activeTask && activeTask.mode) || agentMode);
+
+        if (activeTask) renderLiveTask();
+
+        const poll = async () => {
+          if (token !== pollToken) return;
+          attempts += 1;
+          const params = new URLSearchParams();
+          if (dispatchedAt) params.set('since', dispatchedAt);
+          if (requestId) params.set('requestId', requestId);
+          params.set('mode', selectedMode);
+          if (activeTask && activeTask.runId) params.set('runId', String(activeTask.runId));
+
+          try {
+            const res = await fetch(`/api/status?${params.toString()}`, {
+              headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${taskSecret}`
+              },
+              cache: 'no-store'
+            });
+            if (token !== pollToken) return;
+
+            if (res.status === 401 || res.status === 403) {
+              stopPolling();
+              showStaticTaskStatus('failed', 'Не удалось проверить статус: нужен пароль администратора.');
+              return;
+            }
+
+            let data = {};
+            try {
+              data = await res.json();
+            } catch (e) {}
+
+            if (!res.ok) {
+              if (attempts < 8) {
+                pollTimer = setTimeout(poll, 4000);
+                return;
+              }
+              const message = `Ошибка проверки статуса: ${data.error || `HTTP ${res.status}`}`;
+              historyStatus.textContent = message;
+              showStaticTaskStatus('failed', message);
+              if (activeTask) {
+                addMessage('error', message, {
+                  status: 'error',
+                  retryPrompt: activeTask.prompt,
+                  retryMode: selectedMode,
+                  ts: Date.now()
+                }, selectedMode);
+                clearActiveTask(true);
+              }
+              return;
+            }
+
+            applyStatusMeta(data);
+
+            if (!activeTask) {
+              stopPolling();
+              return;
+            }
+
+            const taskState = data.state || (
+              data.status === 'completed'
+                ? (data.conclusion === 'success' ? 'completed' : data.conclusion === 'cancelled' ? 'cancelled' : 'failed')
+                : (data.status || 'queued')
+            );
+
+            activeTask.state = taskState;
+            if (data.attempt && typeof data.attempt === 'object') {
+              activeTask.attempt = {
+                current: Number(data.attempt.current) || 1,
+                max: Number(data.attempt.max) || 3,
+                jobName: data.attempt.jobName || ''
+              };
+            }
+            activeTask.currentStep = data.currentStep || null;
+            if (data.runId) activeTask.runId = data.runId;
+            if (activeTask.via === 'warm_runner') activeTask.runStartedAt = activeTask.dispatchedAt;
+            else if (data.timing && data.timing.runStartedAt) activeTask.runStartedAt = data.timing.runStartedAt;
+            else if (data.startedAt) activeTask.runStartedAt = data.startedAt;
+            saveActiveTask();
+
+            const report = data.replyReady ? extractReportData(data) : null;
+            const isErrorReport = Boolean(report && report.status === 'error');
+            if (!data.replyReady || isErrorReport) {
+              const retriedNow = await maybeAutoRetry(data, isErrorReport ? 'failed' : taskState, selectedMode, !data.replyReady);
+              if (retriedNow) return;
+              if (!activeTask) return;
+            }
+
+            if (data.replyReady && report) {
+              handleTaskReport(report, data, selectedMode, requestId, dispatchedAt);
+              return;
+            }
+
+            if (taskState === 'failed' || taskState === 'cancelled' || taskState === 'completed') {
+              const text = taskState === 'cancelled'
+                ? 'Задача остановлена.'
+                : taskState === 'completed'
+                  ? 'Задача выполнена, но отчёт о результате не найден.'
+                  : `Задача завершилась с ошибкой (${data.conclusion || 'failure'}).`;
+              const statusKind = taskState === 'cancelled' ? 'cancelled' : 'error';
+              addMessage('error', text, {
+                status: statusKind,
+                retryPrompt: activeTask.prompt,
+                retryMode: selectedMode,
+                runUrl: data.runUrl || '',
+                ts: Date.now()
+              }, selectedMode);
+              historyStatus.textContent = text;
+              showStaticTaskStatus('failed', text);
+              clearActiveTask(true);
+              refreshWarmSession();
+              return;
+            }
+
+            renderLiveTask();
+
+            if (attempts >= maxAttempts) {
+              const text = 'Превышено время ожидания ответа агента.';
+              historyStatus.textContent = text;
+              showStaticTaskStatus('failed', text);
+              addMessage('error', text, {
+                status: 'error',
+                retryPrompt: activeTask.prompt,
+                retryMode: selectedMode,
+                ts: Date.now()
+              }, selectedMode);
+              clearActiveTask(true);
+              return;
+            }
+
+            pollTimer = setTimeout(poll, 4000);
+          } catch (e) {
+            if (token !== pollToken) return;
+            if (attempts < 40) {
+              pollTimer = setTimeout(poll, 5000);
+            } else {
+              const text = 'Ошибка сети при проверке статуса.';
+              historyStatus.textContent = text;
+              showStaticTaskStatus('failed', text);
+              if (activeTask) {
+                addMessage('error', text, {
+                  status: 'error',
+                  retryPrompt: activeTask.prompt,
+                  retryMode: selectedMode,
+                  ts: Date.now()
+                }, selectedMode);
+                clearActiveTask(true);
+              }
+            }
+          }
+        };
+
+        pollTimer = setTimeout(poll, 1500);
+      }
+
+      function restoreActiveTaskAfterUnlock() {
+        if (!unlocked || !secret) return;
+        if (!restoredTask) restoredTask = loadStoredActiveTask();
+        if (!restoredTask) return;
+        if (activeTask) return;
+        const stored = restoredTask;
+        restoredTask = null;
+        const ts = Date.parse(stored.dispatchedAt);
+        if (!Number.isFinite(ts) || Date.now() - ts > ACTIVE_TASK_TTL_MS) {
+          try {
+            localStorage.removeItem(ACTIVE_TASK_KEY);
+          } catch (e) {}
+          return;
+        }
+        const mode = normalizeMode(stored.mode);
+        if (agentMode !== mode) applyMode(mode);
+        activeTask = {
+          requestId: stored.requestId,
+          mode,
+          prompt: stored.prompt,
+          dispatchedAt: stored.dispatchedAt,
+          runId: stored.runId || null,
+          via: stored.via || 'dispatch',
+          clientRetryCount: Number(stored.clientRetryCount || 0),
+          state: 'queued',
+          attempt: { current: 1, max: 3, jobName: '' },
+          currentStep: null,
+          runStartedAt: null,
+          timing: {},
+          manualText: 'Восстановление задачи после перезагрузки…',
+          manualUntil: Date.now() + 6000,
+          cancelling: false,
+          warmWatchdogUsed: false,
+          autoRetrying: false
+        };
+        saveActiveTask();
+        historyStatus.textContent = 'Задача восстановлена после перезагрузки страницы.';
+        renderLiveTask();
+        startStatusPolling(secret, activeTask.dispatchedAt, {
+          requestId: activeTask.requestId,
+          mode,
+          prompt: activeTask.prompt
+        });
+      }
+
+      async function submitPrompt(rawPrompt, options = {}) {
+        if (sending) return;
+        if (!unlocked || !secret) {
+          openGate('Введите пароль, чтобы отправить задачу.');
+          return;
+        }
+        if (activeTask) {
+          historyStatus.textContent = 'Дождитесь завершения текущей задачи или остановите её.';
+          return;
+        }
+        const mode = normalizeMode(options.mode || agentMode);
+        const trimmed = String(rawPrompt || '').trim();
+        if (!trimmed) {
+          historyStatus.textContent = mode === 'chat' ? 'Задайте вопрос агенту.' : 'Опишите, что нужно изменить.';
+          historyPrompt.focus();
+          return;
+        }
+
+        const requestId = options.requestId || generateRequestId();
+        const useHistory = options.useContext !== undefined
+          ? Boolean(options.useContext)
+          : Boolean(contextToggle && contextToggle.checked);
+        const previous = getHistory(mode).slice();
+        const promptToSend = useHistory ? buildPromptWithContext(previous, trimmed) : trimmed;
+        const forceNewRun = Boolean(options.forceNewRun);
+        const clientRetryCount = options.clientRetryCount != null ? Number(options.clientRetryCount) : 0;
+
+        if (options.addUserMessage !== false) {
+          addMessage('user', trimmed, null, mode);
+        }
+        historyStatus.textContent = 'Отправка задачи…';
+        sending = true;
+        historySend.disabled = true;
+        let authFailed = false;
+
+        try {
+          const { res, data } = await postAgentTask(mode, promptToSend, requestId, forceNewRun, secret);
+
+          if (res.ok) {
+            if (mode === agentMode) {
+              historyPrompt.value = '';
+              saveDraft(mode, '');
+            } else {
+              saveDraft(mode, '');
+            }
+
+            const via = data.via || 'dispatch';
+            const dispatchedAt = data.dispatchedAt || new Date().toISOString();
+            const serverRequestId = data.requestId || requestId;
+            const replyText = via === 'warm_runner'
+              ? 'Передано в активный раннер...'
+              : (mode === 'chat'
+                ? 'Вопрос отправлен агенту. Ответ появится в чате после завершения.'
+                : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.');
+            historyStatus.textContent = replyText;
+            if (options.addUserMessage !== false) addMessage('assistant', replyText, null, mode);
+
+            activeTask = {
+              requestId: serverRequestId,
+              mode,
+              prompt: trimmed,
+              dispatchedAt,
+              runId: data.runId || null,
+              via,
+              clientRetryCount,
+              state: 'queued',
+              attempt: { current: 1, max: 3, jobName: '' },
+              currentStep: null,
+              runStartedAt: null,
+              timing: {},
+              manualText: via === 'warm_runner' ? 'Передано в активный раннер...' : '',
+              manualUntil: via === 'warm_runner' ? Date.now() + 9000 : 0,
+              cancelling: false,
+              warmWatchdogUsed: false,
+              autoRetrying: false
+            };
+            saveActiveTask();
+            if (via === 'warm_runner') {
+              updateWarmSession({
+                active: true,
+                warmUntil: warmSession.warmUntil,
+                runId: warmSession.runId,
+                state: warmSession.state,
+                activeRequestId: warmSession.activeRequestId
+              });
+            }
+            renderLiveTask();
+            startStatusPolling(secret, dispatchedAt, { requestId: serverRequestId, mode, prompt: trimmed });
+          } else {
+            let errorText = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
+            if (res.status === 401 || res.status === 403) {
+              errorText = 'Неверный пароль или нет доступа.';
+              authFailed = true;
+            }
+            historyStatus.textContent = `Ошибка: ${errorText}`;
+            addMessage('error', `Не удалось отправить задачу: ${errorText}`, {
+              status: 'error',
+              retryPrompt: trimmed,
+              retryMode: mode,
+              ts: Date.now()
+            }, mode);
+          }
+        } catch (e) {
+          historyStatus.textContent = 'Ошибка сети.';
+          addMessage('error', 'Не удалось отправить задачу: ошибка сети.', {
+            status: 'error',
+            retryPrompt: trimmed,
+            retryMode: mode,
+            ts: Date.now()
+          }, mode);
+        } finally {
+          sending = false;
+          historySend.disabled = false;
+          if (!authFailed && currentTab === 'chat') historyPrompt.focus();
+        }
+
+        if (authFailed) {
+          invalidateSecret('Неверный пароль. Введите пароль заново.');
+        }
+      }
+
+      async function sendPrompt() {
+        if (sending) return;
+        if (!unlocked || !secret) {
+          openGate('Введите пароль, чтобы отправить задачу.');
+          return;
+        }
+        const prompt = historyPrompt.value.trim();
+        if (!prompt) {
+          historyStatus.textContent = agentMode === 'chat' ? 'Задайте вопрос агенту.' : 'Опишите, что нужно изменить.';
+          historyPrompt.focus();
+          return;
+        }
+        await submitPrompt(prompt, {
+          mode: agentMode,
+          addUserMessage: true,
+          forceNewRun: false,
+          useContext: Boolean(contextToggle && contextToggle.checked)
+        });
+      }
+
+      async function retryFromMessage(message) {
+        if (sending) return;
+        if (!unlocked || !secret) {
+          openGate('Введите пароль, чтобы повторить задачу.');
+          return;
+        }
+        const mode = normalizeMode((message && (message.retryMode || message.mode)) || agentMode);
+        const rawPrompt = (message && message.retryPrompt) || findLastUserPrompt(mode);
+        if (!rawPrompt || !rawPrompt.trim()) {
+          historyStatus.textContent = 'Не найден исходный запрос для повтора.';
+          return;
+        }
+        if (agentMode !== mode) applyMode(mode);
+        await submitPrompt(rawPrompt.trim(), {
+          mode,
+          addUserMessage: true,
+          forceNewRun: false,
+          clientRetryCount: 0,
+          useContext: Boolean(contextToggle && contextToggle.checked)
+        });
+      }
+
+      function formatCommitDate(date) {
+        if (!date) return '';
+        const d = new Date(date);
+        if (Number.isNaN(d.getTime())) return '';
+        try {
+          return d.toLocaleString('ru-RU', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch (e) {
+          return d.toLocaleString();
+        }
+      }
+
+      function renderDiff(patch) {
+        const box = document.createElement('div');
+        box.className = 'diff-box';
+        const lines = String(patch || '').split('\n');
+        lines.forEach((line) => {
+          const row = document.createElement('span');
+          row.className = 'diff-line';
+          if (line.startsWith('@@')) row.classList.add('hunk');
+          else if (line.startsWith('+') && !line.startsWith('+++')) row.classList.add('add');
+          else if (line.startsWith('-') && !line.startsWith('---')) row.classList.add('del');
+          row.textContent = line || ' ';
+          box.append(row);
+        });
+        return box;
+      }
+
+      function closeRevertDialog() {
+        pendingRevertCommit = null;
+        if (!revertDialog) return;
+        if (typeof revertDialog.close === 'function' && revertDialog.open) revertDialog.close();
+        else revertDialog.removeAttribute('open');
+      }
+
+      function openRevertDialog(commit) {
+        if (!commit || reverting) return;
+        if (!unlocked || !secret) {
+          openGate('Введите пароль, чтобы откатить коммит.');
+          return;
+        }
+        pendingRevertCommit = commit;
+        revertError.textContent = '';
+        revertCommitName.textContent = `${commit.shortSha || String(commit.sha || '').slice(0, 7)} · ${commit.message || ''}`;
+        revertConfirm.disabled = false;
+        revertCancel.disabled = false;
+        revertConfirm.textContent = 'Откатить через агента';
+        if (typeof revertDialog.showModal === 'function') {
+          if (!revertDialog.open) revertDialog.showModal();
+        } else {
+          revertDialog.setAttribute('open', '');
+        }
+      }
+
+      function startRevertTask(data, commit) {
+        const mode = 'edit';
+        if (agentMode !== mode) applyMode(mode);
+        const shortSha = commit.shortSha || String(commit.sha || '').slice(0, 7);
+        const rawPrompt = `Безопасно откатить изменения коммита ${shortSha} (${commit.sha}). Отмени изменения новым коммитом (git revert), не переписывая историю. Защищённые файлы менять нельзя: functions/, .github/workflows/ai-agent.yml, scripts/agent-runner.mjs, opencode.json, блок #ai-chat в index.html. После завершения запиши отчёт в last_reply.json.`;
+        const requestId = data.requestId || generateRequestId();
+        const dispatchedAt = data.dispatchedAt || new Date().toISOString();
+        const userText = `Откатить коммит ${shortSha}: ${commit.message || ''}`.trim();
+        addMessage('user', userText, null, mode);
+        addMessage('assistant', 'Задача отката запущена. Агент отменит изменения коммита и запишет отчёт в историю задач.', null, mode);
+        historyStatus.textContent = 'Задача отката запущена. Отчёт появится после завершения.';
+
+        activeTask = {
+          requestId,
+          mode,
+          prompt: rawPrompt,
+          dispatchedAt,
+          runId: data.runId || null,
+          via: data.via || 'dispatch',
+          clientRetryCount: 0,
+          state: 'queued',
+          attempt: { current: 1, max: 3, jobName: '' },
+          currentStep: null,
+          runStartedAt: null,
+          timing: {},
+          manualText: '',
+          manualUntil: 0,
+          cancelling: false,
+          warmWatchdogUsed: false,
+          autoRetrying: false
+        };
+        saveActiveTask();
+        renderLiveTask();
+        startStatusPolling(secret, dispatchedAt, { requestId, mode, prompt: rawPrompt });
+      }
+
+      function renderCommits() {
+        if (!commitsList) return;
+        commitsList.innerHTML = '';
+        if (commitsLoading && !commitsData.length) {
+          const loading = document.createElement('div');
+          loading.className = 'commits-empty';
+          loading.textContent = 'Загрузка коммитов…';
+          commitsList.append(loading);
+          return;
+        }
+        if (!commitsData.length) {
+          const empty = document.createElement('div');
+          empty.className = 'commits-empty';
+          empty.textContent = 'Не удалось получить коммиты или список пуст.';
+          commitsList.append(empty);
+          return;
+        }
+
+        commitsData.forEach((commit) => {
+          const item = document.createElement('div');
+          item.className = 'commit-item';
+
+          const head = document.createElement('button');
+          head.type = 'button';
+          head.className = 'commit-head';
+          const sha = document.createElement('span');
+          sha.className = 'commit-sha';
+          sha.textContent = commit.shortSha || String(commit.sha || '').slice(0, 7);
+          const main = document.createElement('span');
+          main.className = 'commit-main';
+          const msg = document.createElement('span');
+          msg.className = 'commit-msg';
+          msg.textContent = commit.message || 'Без описания';
+          const meta = document.createElement('span');
+          meta.className = 'commit-meta';
+          meta.textContent = [commit.author, formatCommitDate(commit.date)].filter(Boolean).join(' · ');
+          main.append(msg, meta);
+          head.append(sha, main);
+          head.addEventListener('click', () => {
+            expandedCommitSha = expandedCommitSha === commit.sha ? null : commit.sha;
+            if (expandedCommitSha && !commitDetails.has(commit.sha) && !commitLoading.has(commit.sha)) {
+              loadCommitDetail(commit.sha);
+            }
+            renderCommits();
+          });
+          item.append(head);
+
+          if (expandedCommitSha === commit.sha) {
+            const detail = document.createElement('div');
+            detail.className = 'commit-detail';
+            if (commitLoading.has(commit.sha) && !commitDetails.has(commit.sha)) {
+              detail.append(Object.assign(document.createElement('div'), {
+                className: 'commits-empty',
+                textContent: 'Загрузка изменений…'
+              }));
+            } else if (commitDetails.has(commit.sha)) {
+              const info = commitDetails.get(commit.sha);
+              const files = Array.isArray(info.files) ? info.files : [];
+              if (!files.length) {
+                detail.append(Object.assign(document.createElement('div'), {
+                  className: 'commits-empty',
+                  textContent: 'В коммите нет изменённых файлов.'
+                }));
+              } else {
+                const list = document.createElement('ul');
+                list.className = 'commit-files';
+                files.forEach((file) => {
+                  const li = document.createElement('li');
+                  li.textContent = file.filename;
+                  const stats = document.createElement('span');
+                  stats.className = 'commit-file-meta';
+                  stats.textContent = ` +${file.additions || 0} −${file.deletions || 0}`;
+                  li.append(stats);
+                  list.append(li);
+                });
+                detail.append(list);
+                files.forEach((file) => {
+                  if (!file.patch) return;
+                  const title = document.createElement('span');
+                  title.className = 'diff-file-title';
+                  title.textContent = `${file.filename} (+${file.additions || 0} / −${file.deletions || 0})`;
+                  detail.append(title, renderDiff(file.patch));
+                });
+              }
+              const actions = document.createElement('div');
+              actions.className = 'commit-actions';
+              const revertBtn = document.createElement('button');
+              revertBtn.type = 'button';
+              revertBtn.textContent = 'Откатить через агента';
+              revertBtn.addEventListener('click', () => openRevertDialog(commit));
+              actions.append(revertBtn);
+              detail.append(actions);
+            } else {
+              detail.append(Object.assign(document.createElement('div'), {
+                className: 'commits-empty',
+                textContent: 'Не удалось загрузить изменения коммита.'
+              }));
+            }
+            item.append(detail);
+          }
+
+          commitsList.append(item);
+        });
+      }
+
+      async function loadCommitDetail(sha) {
+        if (!sha || commitLoading.has(sha) || commitDetails.has(sha)) return;
+        commitLoading.add(sha);
+        if (currentTab === 'commits' && expandedCommitSha === sha) renderCommits();
+        try {
+          const res = await fetch(`/api/commits?sha=${encodeURIComponent(sha)}`, {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            cache: 'no-store'
+          });
+          if (res.status === 401 || res.status === 403) {
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          if (res.ok && Array.isArray(data.files)) {
+            commitDetails.set(sha, { files: data.files });
+            if (expandedCommitSha === sha && currentTab === 'commits') renderCommits();
+          }
+        } catch (e) {
+          // Повторная попытка при следующем открытии коммита.
+        } finally {
+          commitLoading.delete(sha);
+          if (currentTab === 'commits') renderCommits();
+        }
+      }
+
+      async function loadCommits(force) {
+        if (!unlocked || !secret) return;
+        if (commitsLoading) return;
+        if (commitsData.length && !force) {
+          renderCommits();
+          return;
+        }
+        commitsLoading = true;
+        if (commitsRefresh) commitsRefresh.disabled = true;
+        renderCommits();
+        try {
+          const res = await fetch('/api/commits', {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            cache: 'no-store'
+          });
+          if (res.status === 401 || res.status === 403) {
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          commitsData = Array.isArray(data.commits) ? data.commits : [];
+          commitDetails.clear();
+        } catch (e) {
+          if (!commitsData.length) commitsData = [];
+          showToast(`Не удалось загрузить коммиты: ${e && e.message ? e.message : 'ошибка сети'}`);
+        } finally {
+          commitsLoading = false;
+          if (commitsRefresh) commitsRefresh.disabled = false;
+          renderCommits();
+        }
+      }
+
+      function setTab(tab) {
+        currentTab = tab === 'commits' ? 'commits' : 'chat';
+        if (agentTabs) agentTabs.hidden = !unlocked;
+        tabButtons.forEach((button) => {
+          const active = button.dataset.agentTab === currentTab;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-selected', String(active));
+        });
+        historyList.hidden = currentTab !== 'chat';
+        commitsPane.hidden = currentTab !== 'commits';
+        agentFoot.hidden = currentTab !== 'chat';
+        if (currentTab === 'chat') {
+          renderHistory();
+        } else if (unlocked) {
+          loadCommits(false);
+        }
+      }
+
+      async function sleepWarmRunner() {
+        if (!unlocked || !secret) return;
+        warmSleepBtn.disabled = true;
+        try {
+          const res = await fetch('/api/cancel', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            body: JSON.stringify({ action: 'sleep_runner', runId: warmSession.runId })
+          });
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (res.status === 401 || res.status === 403) {
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          updateWarmSession({ active: false, warmUntil: null, runId: null, state: 'idle' });
+          showToast('Команда усыпления раннера отправлена');
+        } catch (e) {
+          showToast(`Не удалось усыпить раннер: ${e && e.message ? e.message : 'ошибка сети'}`);
+        } finally {
+          warmSleepBtn.disabled = false;
+        }
+      }
+
+      async function cancelActiveTask() {
+        if (!activeTask || activeTask.cancelling || !unlocked || !secret) return;
+        if (!activeTask.runId) {
+          showToast('Запуск ещё не получил идентификатор — попробуйте через пару секунд');
+          return;
+        }
+        activeTask.cancelling = true;
+        activeTask.manualText = 'Останавливаю задачу…';
+        activeTask.manualUntil = Date.now() + 20000;
+        renderLiveTask();
+        try {
+          const res = await fetch('/api/cancel', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            body: JSON.stringify({ action: 'cancel_run', runId: activeTask.runId })
+          });
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (res.status === 401 || res.status === 403) {
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          historyStatus.textContent = 'Команда остановки отправлена.';
+        } catch (e) {
+          if (activeTask) {
+            activeTask.cancelling = false;
+            activeTask.manualText = '';
+            activeTask.manualUntil = 0;
+            renderLiveTask();
+          }
+          showToast(`Не удалось остановить задачу: ${e && e.message ? e.message : 'ошибка сети'}`);
+        }
+      }
+
+      function renderLiveStatusTick() {
+        if (activeTask) renderLiveTask();
+        renderWarmBadge();
+      }
+
       modeButtons.forEach((button) => {
         button.addEventListener('click', () => {
           applyMode(button.dataset.agentMode);
           historyPrompt.focus();
         });
       });
-      applyMode(agentMode);
+
+      tabButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          setTab(button.dataset.agentTab);
+        });
+      });
+
+      commitsRefresh.addEventListener('click', () => loadCommits(true));
+
+      contextToggle.addEventListener('change', () => {
+        updateContextLabel();
+      });
+
+      historyPrompt.addEventListener('input', () => {
+        saveDraft(agentMode, historyPrompt.value);
+      });
+
+      taskStatusStop.addEventListener('click', cancelActiveTask);
+      warmSleepBtn.addEventListener('click', sleepWarmRunner);
+
+      revertCancel.addEventListener('click', closeRevertDialog);
+      revertDialogClose.addEventListener('click', closeRevertDialog);
+      revertDialog.addEventListener('close', () => {
+        pendingRevertCommit = null;
+        revertError.textContent = '';
+      });
+
+      revertForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const commit = pendingRevertCommit;
+        if (!commit || reverting) return;
+        if (activeTask) {
+          revertError.textContent = 'Дождитесь завершения текущей задачи или остановите её.';
+          return;
+        }
+        if (!unlocked || !secret) {
+          closeRevertDialog();
+          openGate('Введите пароль, чтобы откатить коммит.');
+          return;
+        }
+        reverting = true;
+        revertError.textContent = '';
+        revertConfirm.disabled = true;
+        revertCancel.disabled = true;
+        revertConfirm.textContent = 'Запускаю откат…';
+        try {
+          const res = await fetch('/api/commits', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            body: JSON.stringify({ action: 'revert', sha: commit.sha })
+          });
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (res.status === 401 || res.status === 403) {
+            closeRevertDialog();
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          closeRevertDialog();
+          setTab('chat');
+          startRevertTask(data, commit);
+        } catch (e) {
+          revertError.textContent = `Не удалось запустить откат: ${e && e.message ? e.message : 'ошибка сети'}.`;
+        } finally {
+          reverting = false;
+          revertConfirm.disabled = false;
+          revertCancel.disabled = false;
+          revertConfirm.textContent = 'Откатить через агента';
+        }
+      });
 
       launcher.addEventListener('click', () => {
         if (!unlocked) {
@@ -3051,7 +4651,16 @@
       });
 
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && isPanelOpen()) closePanel();
+        if (event.key !== 'Escape') return;
+        if (revertDialog.open) {
+          closeRevertDialog();
+          return;
+        }
+        if (gate.open) {
+          closeGate();
+          return;
+        }
+        if (isPanelOpen()) closePanel();
       });
 
       historyClear.addEventListener('click', () => {
@@ -3062,79 +4671,6 @@
         historyPrompt.focus();
       });
 
-      async function sendPrompt() {
-        if (sending) return;
-
-        const prompt = historyPrompt.value.trim();
-        if (!unlocked || !secret) {
-          openGate('Введите пароль, чтобы отправить задачу.');
-          return;
-        }
-        if (!prompt) {
-          historyStatus.textContent = 'Опишите, что нужно изменить.';
-          historyPrompt.focus();
-          return;
-        }
-
-        const selectedMode = agentMode;
-        const requestId = generateRequestId();
-        const enrichedPrompt = buildPromptWithContext(getHistory(selectedMode).slice(), prompt);
-        addMessage('user', prompt, null, selectedMode);
-        historyPrompt.value = '';
-        historyStatus.textContent = 'Отправка задачи…';
-        sending = true;
-        historySend.disabled = true;
-        let authFailed = false;
-
-        try {
-          const res = await fetch('/api/agent', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${secret}`
-            },
-            body: JSON.stringify({ prompt: enrichedPrompt, mode: selectedMode, requestId })
-          });
-
-          let data = {};
-          try {
-            data = await res.json();
-          } catch (e) {}
-
-          if (res.ok) {
-            const reply = selectedMode === 'chat'
-              ? 'Вопрос отправлен агенту. Ответ появится в чате после завершения.'
-              : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.';
-            historyStatus.textContent = reply;
-            addMessage('assistant', reply, null, selectedMode);
-            startStatusPolling(
-              secret,
-              data.dispatchedAt || new Date().toISOString(),
-              { requestId: data.requestId || requestId, mode: selectedMode }
-            );
-          } else {
-            let errorText = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
-            if (res.status === 401) {
-              errorText = 'Неверный пароль или нет доступа.';
-              authFailed = true;
-            }
-            historyStatus.textContent = `Ошибка: ${errorText}`;
-            addMessage('error', `Не удалось отправить задачу: ${errorText}`, null, selectedMode);
-          }
-        } catch (e) {
-          historyStatus.textContent = 'Ошибка сети.';
-          addMessage('error', 'Не удалось отправить задачу: ошибка сети.', null, selectedMode);
-        } finally {
-          sending = false;
-          historySend.disabled = false;
-          if (!authFailed) historyPrompt.focus();
-        }
-
-        if (authFailed) {
-          invalidateSecret('Неверный пароль. Введите пароль заново.');
-        }
-      }
-
       historySend.addEventListener('click', sendPrompt);
       historyPrompt.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -3143,10 +4679,20 @@
         }
       });
 
+      applyMode(agentMode, { initial: true, loadDraft: true });
+      setTab('chat');
+      agentTabs.hidden = !unlocked;
+
+      setInterval(renderLiveStatusTick, 1000);
+      setInterval(() => {
+        if (unlocked && secret && !warmPollBusy) refreshWarmSession();
+      }, 15000);
+
       renderHistory();
 
       window.addEventListener('load', () => {
         renderHistory();
+        if (unlocked && secret) refreshWarmSession();
       });
 
       if (!latestReportRequested) {
@@ -3231,7 +4777,7 @@
       const deleteDialogClose = document.getElementById('delete-dialog-close');
 
       const MAX_UPLOAD_FILES = 8;
-      const MAX_UPLOAD_TOTAL_BYTES = 42 * 1024;
+      const MAX_FILE_BYTES = 2 * 1024 * 1024;
       const PLACEHOLDER_ICON = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/>';
 
       let files = [];
@@ -3646,14 +5192,6 @@
         }
       }
 
-      function buildDeletePrompt(file) {
-        return [
-          `Удали из папки files/ репозитория файл ${file.path}.`,
-          'Удаляй только этот файл. Не изменяй и не удаляй другие файлы, папку functions/, файл .github/workflows/ai-agent.yml, файл opencode.json и блок #ai-chat в index.html.',
-          'После удаления закоммить изменение в main.'
-        ].join('\n');
-      }
-
       async function deleteFile(file, secret) {
         if (!file || deleting) return;
         deleting = true;
@@ -3663,13 +5201,17 @@
         deleteError.textContent = '';
 
         try {
-          const res = await fetch('/api/agent', {
-            method: 'POST',
+          const res = await fetch('/api/files', {
+            method: 'DELETE',
             headers: {
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${secret}`
             },
-            body: JSON.stringify({ prompt: buildDeletePrompt(file), mode: 'edit' })
+            body: JSON.stringify({
+              path: file.path,
+              sha: file.sha || undefined,
+              message: `Delete ${file.name} via file explorer`
+            })
           });
 
           let data = {};
@@ -3691,20 +5233,9 @@
           }
 
           closeDeleteDialog();
-          files = files.filter((item) => item.path !== file.path);
           activePath = null;
-          renderList();
-          if (files.length) {
-            const preferred = files.find((item) => item.name === 'welcome.md') || files[0];
-            selectFile(preferred.path);
-          } else {
-            resetPreview('В папке files/ пока нет файлов. Загрузите первый файл в репозиторий.');
-          }
-          setUploadStatus(`Файл ${file.name} передан агенту на удаление. Он исчезнет из files/ через 1–2 минуты.`, false);
-          clearTimeout(uploadRefreshTimer);
-          uploadRefreshTimer = setTimeout(() => {
-            if (filesUnlocked) loadFiles();
-          }, 45000);
+          setUploadStatus(`Файл ${file.name} удалён из files/.`, false);
+          if (filesUnlocked) await loadFilesWithSecret(secret);
         } catch (err) {
           deleteError.textContent = `Не удалось удалить: ${err && err.message ? err.message : 'ошибка сети'}.`;
         } finally {
@@ -3715,27 +5246,42 @@
         }
       }
 
-      async function loadFiles() {
+      function loadFiles() {
+        if (!filesUnlocked) return;
+        requestUnlockedSecret((secret) => loadFilesWithSecret(secret), '');
+      }
+
+      async function loadFilesWithSecret(secret) {
         if (!filesUnlocked) return;
         refreshBtn.disabled = true;
         sourceEl.textContent = 'Обновление списка…';
         let usedFallback = false;
         try {
-          const res = await fetch(`${API}/git/trees/${BRANCH}?recursive=1`, {
-            headers: { Accept: 'application/vnd.github+json' }
+          const res = await fetch('/api/files', {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            cache: 'no-store'
           });
-          if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+          if (res.status === 401 || res.status === 403) {
+            if (window.OpenAgentBridge) {
+              window.OpenAgentBridge.invalidate('Сессия истекла. Введите пароль заново.');
+            } else {
+              lockFiles();
+            }
+            return;
+          }
+          if (!res.ok) throw new Error(`API файлов ${res.status}`);
           const data = await res.json();
-          const tree = Array.isArray(data.tree) ? data.tree : [];
-          const items = tree
-            .filter((item) => item.type === 'blob' && item.path.startsWith('files/'))
-            .filter((item) => !item.path.split('/').some((part) => part.startsWith('.')))
+          const items = (Array.isArray(data.files) ? data.files : [])
+            .filter((item) => item && typeof item.path === 'string' && item.path.startsWith('files/'))
             .map((item) => ({
               path: item.path,
-              name: item.path.split('/').pop(),
-              size: typeof item.size === 'number' ? item.size : null
+              name: item.name || item.path.split('/').pop(),
+              size: typeof item.size === 'number' ? item.size : null,
+              sha: item.sha || null
             }));
-          if (!items.length) throw new Error('Пустая папка files/');
           if (!filesUnlocked) return;
           files = items.sort((a, b) => a.path.localeCompare(b.path, 'ru'));
           sourceEl.textContent = `Источник: ${OWNER}/${REPO} · папка files/`;
@@ -3761,8 +5307,6 @@
         const preferred = files.find((f) => f.name === 'welcome.md') || files[0];
         if (!activePath || !files.some((f) => f.path === activePath)) {
           selectFile(preferred.path);
-        } else if (usedFallback) {
-          selectFile(activePath);
         } else {
           selectFile(activePath);
         }
@@ -3790,18 +5334,6 @@
         return btoa(binary);
       }
 
-      function buildUploadPrompt(items) {
-        const lines = [
-          'Сохрани переданные пользователем файлы в папке files/ репозитория (если файл с таким именем уже есть — перезапиши его).',
-          'Каждый файл закодирован в base64. Декодируй байты без изменений и запиши их в указанный путь. Другие файлы не трогай.',
-          ''
-        ];
-        items.forEach((item, index) => {
-          lines.push(`Файл ${index + 1}: files/${item.name}`, 'Base64:', item.b64, '');
-        });
-        return lines.join('\n');
-      }
-
       async function uploadFiles(accepted, skipped, secret) {
         if (uploading) {
           setUploadStatus('Дождитесь завершения предыдущей загрузки.', true);
@@ -3809,49 +5341,57 @@
         }
         uploading = true;
         uploadBtn.disabled = true;
-        setUploadStatus(`Подготовка файлов (${accepted.length})…`);
+        const total = accepted.length;
+        let uploaded = 0;
+        const failed = [];
 
         try {
-          const items = [];
-          for (const entry of accepted) {
-            const buffer = await entry.file.arrayBuffer();
-            items.push({ name: entry.name, b64: toBase64(new Uint8Array(buffer)) });
-          }
+          for (let index = 0; index < total; index += 1) {
+            const entry = accepted[index];
+            setUploadStatus(`Загружено ${uploaded} из ${total}…`);
+            try {
+              const buffer = await entry.file.arrayBuffer();
+              const contentBase64 = toBase64(new Uint8Array(buffer));
+              const res = await fetch('/api/files', {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Authorization': `Bearer ${secret}`
+                },
+                body: JSON.stringify({
+                  path: `files/${entry.name}`,
+                  contentBase64,
+                  message: `Upload ${entry.name} via file explorer`
+                })
+              });
 
-          setUploadStatus('Передаю файлы агенту…');
-          const res = await fetch('/api/agent', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${secret}`
-            },
-            body: JSON.stringify({ prompt: buildUploadPrompt(items), mode: 'edit' })
-          });
+              let data = {};
+              try {
+                data = await res.json();
+              } catch (e) {}
 
-          let data = {};
-          try {
-            data = await res.json();
-          } catch (e) {}
-
-          if (!res.ok) {
-            if (res.status === 401 || res.status === 403) {
-              if (window.OpenAgentBridge) {
-                window.OpenAgentBridge.invalidate('Сессия истекла. Введите пароль и повторите загрузку.');
+              if (!res.ok) {
+                if (res.status === 401 || res.status === 403) {
+                  if (window.OpenAgentBridge) {
+                    window.OpenAgentBridge.invalidate('Сессия истекла. Введите пароль и повторите загрузку.');
+                  }
+                  throw new Error('нужен пароль администратора');
+                }
+                const reason = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
+                throw new Error(reason);
               }
-              throw new Error('нужен пароль администратора');
+              uploaded += 1;
+              setUploadStatus(`Загружено ${uploaded} из ${total}…`);
+            } catch (err) {
+              failed.push(`${entry.name} (${err && err.message ? err.message : 'ошибка сети'})`);
             }
-            const reason = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
-            throw new Error(reason);
           }
 
-          const names = accepted.map((entry) => entry.name).join(', ');
-          let message = `Файлы переданы агенту: ${names}. Они появятся в files/ через 1–2 минуты.`;
+          let message = `Загружено ${uploaded} из ${total} файлов в files/.`;
+          if (failed.length) message += ` Не удалось: ${failed.join('; ')}.`;
           if (skipped.length) message += ` Пропущено: ${skipped.join('; ')}.`;
-          setUploadStatus(message, false);
-          clearTimeout(uploadRefreshTimer);
-          uploadRefreshTimer = setTimeout(() => {
-            loadFiles();
-          }, 45000);
+          setUploadStatus(message, failed.length > 0);
+          if (uploaded > 0 && filesUnlocked) await loadFilesWithSecret(secret);
         } catch (err) {
           let message = `Не удалось загрузить: ${err && err.message ? err.message : 'ошибка сети'}.`;
           if (skipped.length) message += ` Пропущено: ${skipped.join('; ')}.`;
@@ -3877,7 +5417,6 @@
 
         const accepted = [];
         const skipped = [];
-        let totalBytes = 0;
 
         incoming.forEach((file) => {
           const name = safeFileName(file.name);
@@ -3889,11 +5428,10 @@
             skipped.push(`${name} (дубликат имени)`);
             return;
           }
-          if (file.size > MAX_UPLOAD_TOTAL_BYTES || totalBytes + file.size > MAX_UPLOAD_TOTAL_BYTES) {
-            skipped.push(`${name} (общий размер больше ${Math.floor(MAX_UPLOAD_TOTAL_BYTES / 1024)} КБ)`);
+          if (file.size > MAX_FILE_BYTES) {
+            skipped.push(`${name} (больше 2 МБ)`);
             return;
           }
-          totalBytes += file.size;
           accepted.push({ file, name });
         });
 

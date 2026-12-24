@@ -1,87 +1,129 @@
-function buildPrefix(mode, requestId) {
-  const id = requestId ? String(requestId).trim() : "";
-  const idNote = id
-    ? `Обязательно укажи "id": "${id}" в файле last_reply.json.`
-    : "";
+import {
+  json,
+  repoApi,
+  githubHeaders,
+  requireAuth,
+  normalizeMode,
+  buildPrefix,
+  randomRequestId,
+  readJsonBody,
+  getRunnerState
+} from './_shared.js';
 
-  if (mode === "chat") {
-    return [
-      "РЕЖИМ РАБОТЫ: ЧАТ (ТОЛЬКО ВОПРОСЫ).",
-      "Ты только отвечаешь на вопросы пользователя. Запрещено изменять код проекта, конфигурацию, файлы в папке files/ и любые другие файлы репозитория.",
-      "Единственное разрешённое действие — записать свой ответ пользователю в файл last_reply.json в корне репозитория.",
-      `Формат last_reply.json: {"id": "${id || "<requestId>"}", "mode": "chat", "reply": "текст ответа пользователю"}.`,
-      idNote,
-      "Не вноси никаких правок в проект."
-    ].filter(Boolean).join("\n");
-  }
-
-  return [
-    "РЕЖИМ РАБОТЫ: РЕДАКТИРОВАНИЕ.",
-    "Ты можешь изменять код и файлы проекта для выполнения задачи пользователя.",
-    "После завершения работы обязательно запиши в файл last_reply.json в корне репозитория понятный отчёт на русском языке о том, что сделано.",
-    `Формат last_reply.json: {"id": "${id || "<requestId>"}", "mode": "edit", "reply": "краткий отчёт по пунктам", "changed_files": ["изменённый файл"], "note": "что проверить вручную (необязательно)"}.`,
-    idNote,
-    "В поле reply кратко перечисли конкретные изменения: что добавлено, исправлено или удалено."
-  ].filter(Boolean).join("\n");
+function escapeMarkerJson(value) {
+  return JSON.stringify(value)
+    .replace(/<!--/g, '\\u003C!--')
+    .replace(/-->/g, '--\\u003E');
 }
 
-function normalizeMode(mode) {
-  const value = String(mode || "").trim().toLowerCase();
-  if (["chat", "readonly", "read-only", "question", "questions", "вопросы", "чат"].includes(value)) {
-    return "chat";
+async function tryWarmRunner(env, payload) {
+  const runner = await getRunnerState(env);
+  if (!runner || !runner.issue || !runner.state) return null;
+  const state = runner.state;
+  if (state.state !== 'warm' || !state.runId || !state.warmUntil) return null;
+
+  const warmUntilMs = Date.parse(state.warmUntil);
+  if (!Number.isFinite(warmUntilMs) || warmUntilMs - Date.now() <= 20000) return null;
+
+  try {
+    const runRes = await fetch(
+      `${repoApi(env)}/actions/runs/${encodeURIComponent(state.runId)}`,
+      { headers: githubHeaders(env) }
+    );
+    if (!runRes.ok) return null;
+    const runData = await runRes.json();
+    if (!runData || runData.status !== 'in_progress') return null;
+  } catch (e) {
+    return null;
   }
-  return "edit";
+
+  try {
+    const commentBody = `<!-- OPENAGENT_TASK:${escapeMarkerJson(payload)} -->`;
+    const commentRes = await fetch(
+      `${repoApi(env)}/issues/${runner.issue.number}/comments`,
+      {
+        method: 'POST',
+        headers: githubHeaders(env, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ body: commentBody })
+      }
+    );
+    if (!commentRes.ok) return null;
+    return { runId: state.runId };
+  } catch (e) {
+    return null;
+  }
 }
 
 export async function onRequestPost({ request, env }) {
-  const auth = request.headers.get("Authorization");
-  if (auth !== `Bearer ${env.ADMIN_SECRET}`) {
-    return new Response(JSON.stringify({ error: "Неверный пароль" }), { status: 401 });
+  const authError = requireAuth(request, env);
+  if (authError) return authError;
+
+  const body = await readJsonBody(request);
+  if (!body) return json({ error: 'Некорректный JSON' }, 400);
+
+  const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+  if (!prompt) {
+    return json({ error: 'Пустой запрос' }, 400);
   }
 
-  const { prompt, mode, requestId } = await request.json();
-  if (!prompt || !prompt.trim()) {
-    return new Response(JSON.stringify({ error: "Пустой запрос" }), { status: 400 });
-  }
+  const selectedMode = normalizeMode(body.mode);
+  const rawRequestId = body.requestId != null ? String(body.requestId).trim() : '';
+  const selectedRequestId = rawRequestId || randomRequestId();
+  const forceNewRun = Boolean(body.forceNewRun);
 
-  const selectedMode = normalizeMode(mode);
-  const selectedRequestId = requestId ? String(requestId).trim() : "";
   const prefix = buildPrefix(selectedMode, selectedRequestId);
-  const fullPrompt = `${prefix}\n\nЗапрос пользователя:\n${prompt.trim()}`;
+  const fullPrompt = `${prefix}\n\nЗапрос пользователя:\n${prompt}`;
   const dispatchedAt = new Date().toISOString();
+  const payload = {
+    prompt: fullPrompt,
+    mode: selectedMode,
+    requestId: selectedRequestId,
+    dispatchedAt
+  };
 
-  const ghRes = await fetch(
-    `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/dispatches`,
-    {
-      method: "POST",
-      headers: {
-        "Accept": "application/vnd.github+json",
-        "Authorization": `Bearer ${env.GITHUB_PAT}`,
-        "User-Agent": "Cloudflare-Pages-Agent"
-      },
-      body: JSON.stringify({
-        event_type: "opencode-edit",
-        client_payload: {
-          prompt: fullPrompt,
-          mode: selectedMode,
-          requestId: selectedRequestId
-        }
-      })
+  if (!forceNewRun) {
+    const warm = await tryWarmRunner(env, payload);
+    if (warm) {
+      return json({
+        ok: true,
+        status: 'queued',
+        queued: true,
+        via: 'warm_runner',
+        runId: warm.runId,
+        mode: selectedMode,
+        requestId: selectedRequestId,
+        dispatchedAt
+      });
     }
-  );
+  }
+
+  let ghRes;
+  try {
+    ghRes = await fetch(`${repoApi(env)}/dispatches`, {
+      method: 'POST',
+      headers: githubHeaders(env, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        event_type: 'opencode-edit',
+        client_payload: payload
+      })
+    });
+  } catch (e) {
+    return json({ error: `Не удалось связаться с GitHub API: ${e && e.message ? e.message : 'сетевая ошибка'}` }, 502);
+  }
 
   if (!ghRes.ok) {
     const err = await ghRes.text();
-    return new Response(JSON.stringify({ error: err }), { status: 500 });
+    return json({ error: `GitHub dispatch API ${ghRes.status}: ${String(err).slice(0, 300)}` }, 500);
   }
 
-  return new Response(
-    JSON.stringify({
-      status: "queued",
-      mode: selectedMode,
-      requestId: selectedRequestId,
-      dispatchedAt
-    }),
-    { headers: { "Content-Type": "application/json" } }
-  );
+  return json({
+    ok: true,
+    status: 'queued',
+    queued: true,
+    via: 'dispatch',
+    runId: null,
+    mode: selectedMode,
+    requestId: selectedRequestId,
+    dispatchedAt
+  });
 }

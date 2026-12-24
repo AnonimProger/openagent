@@ -1,95 +1,44 @@
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store"
-    }
-  });
-}
+import {
+  json,
+  repoApi,
+  githubHeaders,
+  requireAuth,
+  parseReplyContent,
+  normalizeReplyData,
+  fetchLastReply,
+  getRunnerState,
+  MAX_ATTEMPTS
+} from './_shared.js';
 
-function githubHeaders(env) {
-  return {
-    "Accept": "application/vnd.github+json",
-    "Authorization": `Bearer ${env.GITHUB_PAT}`,
-    "User-Agent": "Cloudflare-Pages-Agent",
-    "X-GitHub-Api-Version": "2022-11-28"
-  };
-}
-
-function decodeBase64(content) {
-  const binary = atob(String(content || "").replace(/\s/g, ""));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new TextDecoder("utf-8").decode(bytes);
-}
-
-async function fetchLastReply(env) {
-  const branch = env.GITHUB_BRANCH || "main";
-  const res = await fetch(
-    `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/contents/last_reply.json?ref=${encodeURIComponent(branch)}`,
-    { headers: githubHeaders(env) }
-  );
-
-  if (res.status === 404) return null;
-  if (!res.ok) {
-    const error = await res.text();
-    throw new Error(`GitHub contents API ${res.status}: ${error}`);
-  }
-
-  const data = await res.json();
-  if (data && typeof data.content === "string") {
-    if (data.encoding === "base64") return decodeBase64(data.content);
-    return data.content;
-  }
-  return null;
-}
-
-function parseReplyContent(content) {
-  if (content == null) return null;
-  if (typeof content === "object") return content;
-  const trimmed = String(content).trim();
-  if (!trimmed) return null;
+function readRateLimit(res) {
   try {
-    const parsed = JSON.parse(trimmed);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
-    if (typeof parsed === "string") return { reply: parsed };
-  } catch (e) {}
-  return { reply: trimmed };
+    const value = res.headers.get('x-ratelimit-remaining');
+    if (value == null || value === '') return null;
+    const num = Number(value);
+    return Number.isFinite(num) ? num : null;
+  } catch (e) {
+    return null;
+  }
 }
 
-function normalizeReplyData(parsed) {
-  if (!parsed || typeof parsed !== "object") return null;
-  const reply = typeof parsed.reply === "string" ? parsed.reply.trim() : "";
-  if (!reply) return null;
-  const idValue = parsed.id != null ? parsed.id : parsed.requestId != null ? parsed.requestId : parsed.request_id;
-  let changedFiles = [];
-  const filesValue = parsed.changed_files != null ? parsed.changed_files : parsed.changedFiles;
-  if (Array.isArray(filesValue)) {
-    changedFiles = filesValue
-      .map((item) => (typeof item === "string" ? item : item && (item.filename || item.path || item.name)))
-      .filter(Boolean)
-      .map(String);
+function mapState(status, conclusion) {
+  const value = String(status || '').toLowerCase();
+  if (!value || value === 'queued') return 'queued';
+  if (['waiting', 'pending', 'requested'].includes(value)) return 'starting';
+  if (value === 'in_progress') return 'in_progress';
+  if (value === 'completed') {
+    if (conclusion === 'success') return 'completed';
+    if (conclusion === 'cancelled') return 'cancelled';
+    return 'failed';
   }
-  return {
-    ...parsed,
-    id: idValue != null ? String(idValue).trim() : "",
-    reply,
-    changed_files: changedFiles
-  };
+  if (value === 'cancelled') return 'cancelled';
+  if (['failure', 'failed', 'timed_out'].includes(value)) return 'failed';
+  return 'queued';
 }
 
 async function fetchLatestCommit(env, since) {
-  const owner = env.GITHUB_OWNER;
-  const repo = env.GITHUB_REPO;
   const headers = githubHeaders(env);
-
-  const listRes = await fetch(
-    `https://api.github.com/repos/${owner}/${repo}/commits?per_page=1`,
-    { headers }
-  );
+  const listRes = await fetch(`${repoApi(env)}/commits?per_page=1`, { headers });
   if (!listRes.ok) {
     const error = await listRes.text();
     throw new Error(`GitHub commits API ${listRes.status}: ${error}`);
@@ -99,10 +48,7 @@ async function fetchLatestCommit(env, since) {
   const first = Array.isArray(list) ? list[0] : null;
   if (!first || !first.sha) return null;
 
-  const detailRes = await fetch(
-    `https://api.github.com/repos/${owner}/${repo}/commits/${first.sha}`,
-    { headers }
-  );
+  const detailRes = await fetch(`${repoApi(env)}/commits/${first.sha}`, { headers });
   if (!detailRes.ok) {
     const error = await detailRes.text();
     throw new Error(`GitHub commit API ${detailRes.status}: ${error}`);
@@ -127,7 +73,7 @@ async function fetchLatestCommit(env, since) {
   const message =
     (detail.commit && detail.commit.message) ||
     (first.commit && first.commit.message) ||
-    "AI update";
+    'AI update';
   const files = Array.isArray(detail.files) ? detail.files : [];
 
   return {
@@ -143,8 +89,8 @@ async function handleLatest(env) {
     const content = await fetchLastReply(env);
     const parsed = normalizeReplyData(parseReplyContent(content));
     return json({
-      status: "completed",
-      conclusion: parsed ? "success" : null,
+      status: 'completed',
+      conclusion: parsed ? 'success' : null,
       replyReady: Boolean(parsed),
       replyData: parsed,
       reply: content,
@@ -153,105 +99,343 @@ async function handleLatest(env) {
       latest: true
     });
   } catch (err) {
-    return json({ error: err && err.message ? err.message : "Не удалось получить last_reply.json" }, 502);
+    return json({ error: err && err.message ? err.message : 'Не удалось получить last_reply.json' }, 502);
   }
 }
 
-async function handleStatus({ request, env }) {
-  const auth = request.headers.get("Authorization");
-  if (auth !== `Bearer ${env.ADMIN_SECRET}`) {
-    return json({ error: "Неверный пароль" }, 401);
+async function readWarmSession(env, knownRun) {
+  try {
+    const runner = await getRunnerState(env);
+    const state = runner && runner.state ? runner.state : null;
+    if (!state) return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null };
+    const warmUntilMs = state.warmUntil ? Date.parse(state.warmUntil) : NaN;
+    let active = state.state === 'warm' && Number.isFinite(warmUntilMs) && warmUntilMs > Date.now();
+    if (active && state.runId != null) {
+      try {
+        let runData = knownRun && String(knownRun.id) === String(state.runId) ? knownRun : null;
+        if (!runData) {
+          const runRes = await fetch(
+            `${repoApi(env)}/actions/runs/${encodeURIComponent(state.runId)}`,
+            { headers: githubHeaders(env) }
+          );
+          if (runRes.ok) runData = await runRes.json();
+          else active = false;
+        }
+        if (!runData || runData.status !== 'in_progress') active = false;
+      } catch (e) {
+        active = false;
+      }
+    }
+    return {
+      active,
+      warmUntil: state.warmUntil || null,
+      runId: state.runId != null ? state.runId : null,
+      state: state.state || '',
+      activeRequestId: state.activeRequestId != null ? state.activeRequestId : null
+    };
+  } catch (e) {
+    return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null };
   }
+}
+
+function extractSteps(job) {
+  const steps = Array.isArray(job && job.steps) ? job.steps : [];
+  return steps.map((step) => ({
+    number: step.number != null ? step.number : 0,
+    name: step.name || '',
+    status: step.status || '',
+    conclusion: step.conclusion || null
+  }));
+}
+
+async function handleStatus({ request, env }) {
+  const authError = requireAuth(request, env);
+  if (authError) return authError;
 
   const url = new URL(request.url);
 
-  if (url.searchParams.get("latest") === "1" || url.searchParams.get("latest") === "true") {
+  if (url.searchParams.get('latest') === '1' || url.searchParams.get('latest') === 'true') {
     return handleLatest(env);
   }
 
-  const sinceParam = url.searchParams.get("since");
-  const requestId = String(url.searchParams.get("requestId") || "").trim();
-  const requestedMode = url.searchParams.get("mode") === "chat" ? "chat" : "edit";
+  const sinceParam = url.searchParams.get('since');
+  const requestId = String(url.searchParams.get('requestId') || '').trim();
+  const requestedMode = url.searchParams.get('mode') === 'chat' ? 'chat' : 'edit';
+  const runIdParam = String(url.searchParams.get('runId') || '').trim();
+  const runIdRequested = /^\d+$/.test(runIdParam);
 
-  const runsRes = await fetch(
-    `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/runs?per_page=1`,
-    { headers: githubHeaders(env) }
-  );
+  let rateLimitRemaining = null;
+  let run = null;
+  let runFetchError = null;
 
-  if (!runsRes.ok) {
-    const error = await runsRes.text();
-    return json({ error: `GitHub Actions API ${runsRes.status}: ${error}` }, 502);
-  }
-
-  const runsData = await runsRes.json();
-  const runs = Array.isArray(runsData.workflow_runs) ? runsData.workflow_runs : [];
-  const run = runs[0];
-
-  if (!run) {
-    return json({ status: "queued", conclusion: null, reply: null, content: null, replyReady: false, replyData: null });
-  }
-
-  let status = run.status || "queued";
-
-  // Не отдаём результат предыдущего запуска, если новый ещё не появился в GitHub.
-  if (sinceParam && run.created_at) {
-    const since = Date.parse(sinceParam);
-    const created = Date.parse(run.created_at);
-    if (Number.isFinite(since) && Number.isFinite(created) && created + 5000 < since) {
-      status = "queued";
+  if (runIdParam && /^\d+$/.test(runIdParam)) {
+    try {
+      const runRes = await fetch(`${repoApi(env)}/actions/runs/${runIdParam}`, {
+        headers: githubHeaders(env)
+      });
+      const rl = readRateLimit(runRes);
+      if (rl != null) rateLimitRemaining = rl;
+      if (runRes.ok) {
+        run = await runRes.json();
+      } else if (runRes.status !== 404) {
+        const error = await runRes.text();
+        runFetchError = `GitHub Actions API ${runRes.status}: ${error}`;
+      }
+    } catch (err) {
+      runFetchError = err && err.message ? err.message : 'Ошибка сети GitHub API';
     }
   }
 
-  const startedAt = run.started_at || run.created_at || null;
+  if (!run && !runFetchError && !runIdRequested) {
+    try {
+      const runsRes = await fetch(`${repoApi(env)}/actions/runs?per_page=1`, {
+        headers: githubHeaders(env)
+      });
+      const rl = readRateLimit(runsRes);
+      if (rl != null) rateLimitRemaining = rl;
+      if (!runsRes.ok) {
+        const error = await runsRes.text();
+        runFetchError = `GitHub Actions API ${runsRes.status}: ${error}`;
+      } else {
+        const runsData = await runsRes.json();
+        const runs = Array.isArray(runsData.workflow_runs) ? runsData.workflow_runs : [];
+        run = runs[0] || null;
+      }
+    } catch (err) {
+      runFetchError = err && err.message ? err.message : 'Ошибка сети GitHub API';
+    }
+  }
+
+  if (runFetchError) {
+    return json({ error: runFetchError, serverTime: new Date().toISOString() }, 502);
+  }
+
+  const warmSession = await readWarmSession(env, run);
+  const serverTime = new Date().toISOString();
+
+  if (!run) {
+    return json({
+      serverTime,
+      status: 'queued',
+      state: 'queued',
+      conclusion: null,
+      runId: null,
+      runUrl: null,
+      startedAt: null,
+      updatedAt: null,
+      durationMs: null,
+      timing: { createdAt: null, runStartedAt: null, updatedAt: null, durationSec: null },
+      requestId: requestId || null,
+      mode: requestedMode,
+      attempt: { current: 1, max: MAX_ATTEMPTS, jobName: '' },
+      currentStep: null,
+      steps: [],
+      warmSession: {
+        active: warmSession.active,
+        warmUntil: warmSession.warmUntil,
+        runId: warmSession.runId,
+        state: warmSession.state || '',
+        activeRequestId: warmSession.activeRequestId || null
+      },
+      rateLimitRemaining,
+      replyReady: false,
+      replyData: null,
+      reply: null,
+      content: null,
+      isFallback: false
+    });
+  }
+
+  let state = mapState(run.status, run.conclusion);
+  let status = run.status || 'queued';
+  let staleRun = false;
+
+  // Не отдаём результат предыдущего запуска, если новый ещё не появился в GitHub.
+  // Для явно переданного runId (например, тёплый раннер) эту проверку не применяем.
+  if (!runIdRequested && sinceParam && run.created_at) {
+    const since = Date.parse(sinceParam);
+    const created = Date.parse(run.created_at);
+    if (Number.isFinite(since) && Number.isFinite(created) && created + 5000 < since) {
+      state = 'queued';
+      status = 'queued';
+      staleRun = true;
+    }
+  }
+
+  if (staleRun) {
+    return json({
+      serverTime: new Date().toISOString(),
+      status: 'queued',
+      state: 'queued',
+      conclusion: null,
+      runId: null,
+      runUrl: null,
+      startedAt: null,
+      updatedAt: null,
+      durationMs: null,
+      timing: { createdAt: null, runStartedAt: null, updatedAt: null, durationSec: null },
+      requestId: requestId || null,
+      mode: requestedMode,
+      attempt: { current: 1, max: MAX_ATTEMPTS, jobName: '' },
+      currentStep: null,
+      steps: [],
+      warmSession,
+      rateLimitRemaining,
+      replyReady: false,
+      replyData: null,
+      reply: null,
+      content: null,
+      isFallback: false
+    });
+  }
+
+  const createdAt = run.created_at || null;
+  const startedAt = run.run_started_at || run.started_at || run.created_at || null;
   const updatedAt = run.updated_at || null;
   const durationMs =
     startedAt && updatedAt
       ? Math.max(0, Date.parse(updatedAt) - Date.parse(startedAt))
       : null;
+  const durationSec = durationMs != null ? Math.round(durationMs / 1000) : null;
+
+  let attemptCurrent = 1;
+  let jobName = '';
+  let currentStep = null;
+  let steps = [];
+
+  if (run.id) {
+    try {
+      const jobsRes = await fetch(`${repoApi(env)}/actions/runs/${run.id}/jobs?per_page=100`, {
+        headers: githubHeaders(env)
+      });
+      const rl = readRateLimit(jobsRes);
+      if (rl != null) rateLimitRemaining = rl;
+      if (jobsRes.ok) {
+        const jobsData = await jobsRes.json();
+        const jobs = Array.isArray(jobsData.jobs) ? jobsData.jobs : [];
+        const attemptJobs = jobs
+          .map((job) => {
+            const match = /attempt[_-]?(\d+)/i.exec(String(job.name || ''));
+            return { job, num: match ? Number(match[1]) : 0 };
+          })
+          .filter((item) => item.num > 0);
+
+        const activeStatuses = ['in_progress', 'queued', 'waiting', 'pending', 'requested'];
+        let selected = attemptJobs.find((item) => activeStatuses.includes(item.job.status));
+        if (!selected && attemptJobs.length) {
+          selected = attemptJobs.slice().sort((a, b) => {
+            const aTime = Date.parse(a.job.completed_at || a.job.started_at || 0) || 0;
+            const bTime = Date.parse(b.job.completed_at || b.job.started_at || 0) || 0;
+            if (aTime !== bTime) return bTime - aTime;
+            return b.num - a.num;
+          })[0];
+        }
+
+        if (selected) {
+          attemptCurrent = selected.num;
+          jobName = selected.job.name || '';
+          steps = extractSteps(selected.job);
+          const inProgress = steps.find((step) => step.status === 'in_progress');
+          const lastCompleted = steps.filter((step) => step.status === 'completed').slice(-1)[0];
+          const activeStep = inProgress || lastCompleted || null;
+          if (activeStep) {
+            currentStep = {
+              number: activeStep.number,
+              total: steps.length,
+              name: activeStep.name
+            };
+          }
+        }
+      }
+    } catch (e) {
+      // Оставляем значения по умолчанию.
+    }
+  }
 
   const base = {
+    serverTime: new Date().toISOString(),
     status,
-    conclusion: status === "completed" ? (run.conclusion || null) : null,
+    state,
+    conclusion: ['completed', 'failed', 'cancelled'].includes(state) ? (run.conclusion || (state === 'failed' ? 'failure' : null)) : null,
     runId: run.id || null,
     runUrl: run.html_url || null,
     startedAt,
     updatedAt,
     durationMs,
+    timing: {
+      createdAt,
+      runStartedAt: startedAt,
+      updatedAt,
+      durationSec
+    },
     requestId: requestId || null,
+    mode: requestedMode,
+    attempt: {
+      current: attemptCurrent,
+      max: MAX_ATTEMPTS,
+      jobName
+    },
+    currentStep,
+    steps,
+    warmSession,
+    rateLimitRemaining,
     replyReady: false,
     replyData: null,
     reply: null,
-    content: null
+    content: null,
+    isFallback: false
   };
 
-  if (status !== "completed") {
+  const shouldFetchReply =
+    Boolean(requestId) || ['completed', 'failed', 'cancelled'].includes(state);
+  if (!shouldFetchReply) {
     return json(base);
   }
 
+  let content = null;
+  let parsed = null;
+  let fetchError = null;
   try {
-    const content = await fetchLastReply(env);
-    const parsed = normalizeReplyData(parseReplyContent(content));
-    const matchesRequest = requestId
-      ? Boolean(parsed && parsed.id && parsed.id === requestId)
-      : Boolean(parsed);
+    content = await fetchLastReply(env);
+    parsed = normalizeReplyData(parseReplyContent(content));
+  } catch (err) {
+    fetchError = err;
+  }
 
-    if (parsed && matchesRequest) {
-      return json({
-        ...base,
-        reply: content,
-        content,
-        replyData: parsed,
-        replyReady: true,
-        isFallback: false
-      });
-    }
+  const matchesRequest = requestId
+    ? Boolean(parsed && parsed.id && parsed.id === requestId)
+    : Boolean(parsed && state === 'completed');
 
-    if (run.conclusion === "success" && requestId) {
+  if (parsed && matchesRequest) {
+    const isErrorReport = parsed.status === 'error';
+    const responseState = isErrorReport
+      ? 'failed'
+      : state === 'cancelled'
+        ? 'cancelled'
+        : 'completed';
+    return json({
+      ...base,
+      serverTime: new Date().toISOString(),
+      state: responseState,
+      status: responseState === 'completed' ? 'completed' : (run.status || responseState),
+      conclusion: isErrorReport
+        ? (run.conclusion || 'failure')
+        : base.conclusion,
+      reply: content,
+      content,
+      replyData: parsed,
+      replyReady: true,
+      isFallback: false
+    });
+  }
+
+  if (state === 'completed' && run.conclusion === 'success' && requestId) {
+    try {
       const since = sinceParam || run.created_at || run.started_at || null;
       const commit = await fetchLatestCommit(env, since);
       if (commit) {
         const fallbackReplyData = {
-          status: "ok",
+          status: 'ok',
           id: requestId,
           mode: requestedMode,
           reply: commit.message,
@@ -268,22 +452,26 @@ async function handleStatus({ request, env }) {
           isFallback: true
         });
       }
+    } catch (e) {
+      // Возвращаем базовый ответ без запасного отчёта.
     }
+  }
 
+  if (fetchError && ['completed', 'failed', 'cancelled'].includes(state)) {
     return json({
       ...base,
-      reply: content,
-      content,
-      replyData: parsed,
-      replyReady: Boolean(parsed && matchesRequest),
-      isFallback: false
-    });
-  } catch (err) {
-    return json({
-      ...base,
-      error: err && err.message ? err.message : "Не удалось получить last_reply.json"
+      error: fetchError && fetchError.message ? fetchError.message : 'Не удалось получить last_reply.json'
     }, 502);
   }
+
+  return json({
+    ...base,
+    reply: content,
+    content,
+    replyData: parsed,
+    replyReady: Boolean(parsed && matchesRequest),
+    isFallback: false
+  });
 }
 
 export async function onRequestGet(context) {
