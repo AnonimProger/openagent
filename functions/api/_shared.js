@@ -176,28 +176,50 @@ export function parseQueueState(body) {
   }
 }
 
-export async function getQueueIssue(env) {
+export async function getQueueIssueInfo(env) {
   try {
     const res = await fetch(
       `${repoApi(env)}/issues?state=open&labels=${encodeURIComponent(QUEUE_LABEL)}&per_page=50`,
       { headers: githubHeaders(env) }
     );
-    if (res.status === 403 || res.status === 404) return null;
-    if (!res.ok) return null;
+    if (!res.ok) {
+      let detail = '';
+      try { detail = snippet(await res.text(), 180); } catch (e) {}
+      return {
+        issue: null,
+        error: `GitHub Issues API ${res.status}${detail ? `: ${detail}` : ''}`
+      };
+    }
     const data = await res.json();
     const list = Array.isArray(data) ? data : [];
-    return list.find((item) => item && !item.pull_request && String(item.title || '').trim() === QUEUE_TITLE)
+    const issue = list.find((item) => item && !item.pull_request && String(item.title || '').trim() === QUEUE_TITLE)
       || list.find((item) => item && !item.pull_request && String(item.title || '').includes('OpenAgent Runtime Queue'))
       || null;
+    return { issue, error: null };
   } catch (e) {
-    return null;
+    return {
+      issue: null,
+      error: `GitHub Issues API: ${e && e.message ? e.message : 'сетевая ошибка'}`
+    };
   }
 }
 
+export async function getQueueIssue(env) {
+  const info = await getQueueIssueInfo(env);
+  return info.issue || null;
+}
+
+export async function getRunnerStateDetailed(env) {
+  const info = await getQueueIssueInfo(env);
+  if (info.error) return { issue: null, state: null, error: info.error };
+  if (!info.issue) return { issue: null, state: null, error: null };
+  return { issue: info.issue, state: parseQueueState(info.issue.body), error: null };
+}
+
 export async function getRunnerState(env) {
-  const issue = await getQueueIssue(env);
-  if (!issue) return null;
-  return { issue, state: parseQueueState(issue.body) };
+  const info = await getRunnerStateDetailed(env);
+  if (!info.issue) return null;
+  return { issue: info.issue, state: info.state };
 }
 
 export function snippet(text, max = 400) {

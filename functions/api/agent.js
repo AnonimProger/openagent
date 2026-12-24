@@ -7,7 +7,8 @@ import {
   buildPrefix,
   randomRequestId,
   readJsonBody,
-  getRunnerState
+  getRunnerStateDetailed,
+  snippet
 } from './_shared.js';
 
 function escapeMarkerJson(value) {
@@ -17,24 +18,61 @@ function escapeMarkerJson(value) {
 }
 
 async function tryWarmRunner(env, payload) {
-  const runner = await getRunnerState(env);
-  if (!runner || !runner.issue || !runner.state) return null;
+  const runner = await getRunnerStateDetailed(env);
+  if (runner.error) {
+    return {
+      ok: false,
+      safeFallback: false,
+      reason: `Не удалось проверить очередь тёплого раннера (${runner.error}). Проверьте права GITHUB_PAT «Issues: Read and write» и значения GITHUB_OWNER/GITHUB_REPO. Новый запуск не создан, чтобы не плодить дубли.`
+    };
+  }
+  if (!runner.issue) {
+    return { ok: false, safeFallback: true, reason: 'queue_not_initialized' };
+  }
   const state = runner.state;
-  if (state.state !== 'warm' || !state.runId || !state.warmUntil) return null;
+  if (!state) {
+    return { ok: false, safeFallback: true, reason: 'queue_state_missing' };
+  }
+  const stateName = String(state.state || '');
+  if (stateName !== 'warm' && stateName !== 'busy') {
+    return { ok: false, safeFallback: true, reason: `runner_${stateName || 'idle'}` };
+  }
+  if (!state.runId || !state.warmUntil) {
+    return { ok: false, safeFallback: true, reason: 'state_incomplete' };
+  }
 
   const warmUntilMs = Date.parse(state.warmUntil);
-  if (!Number.isFinite(warmUntilMs) || warmUntilMs - Date.now() <= 20000) return null;
+  if (!Number.isFinite(warmUntilMs) || warmUntilMs - Date.now() <= 20000) {
+    return { ok: false, safeFallback: true, reason: 'warm_window_expiring' };
+  }
 
   try {
     const runRes = await fetch(
       `${repoApi(env)}/actions/runs/${encodeURIComponent(state.runId)}`,
       { headers: githubHeaders(env) }
     );
-    if (!runRes.ok) return null;
+    if (!runRes.ok) {
+      if (runRes.status === 404) {
+        return { ok: false, safeFallback: true, reason: 'run_not_found' };
+      }
+      let detail = '';
+      try { detail = snippet(await runRes.text(), 180); } catch (e) {}
+      return {
+        ok: false,
+        safeFallback: false,
+        reason: `Не удалось проверить активный раннер (GitHub Actions API ${runRes.status}). Проверьте право GITHUB_PAT «Actions: Read».${detail ? ` Ответ GitHub: ${detail}` : ''}`
+      };
+    }
     const runData = await runRes.json();
-    if (!runData || runData.status !== 'in_progress') return null;
+    if (!runData || runData.status !== 'in_progress') {
+      return { ok: false, safeFallback: true, reason: `run_${runData && runData.status ? runData.status : 'unknown'}` };
+    }
   } catch (e) {
-    return null;
+    return {
+      ok: false,
+      safeFallback: false,
+      reason: `Не удалось проверить активный раннер: ${e && e.message ? e.message : 'сетевая ошибка'}`
+    };
   }
 
   try {
@@ -47,10 +85,22 @@ async function tryWarmRunner(env, payload) {
         body: JSON.stringify({ body: commentBody })
       }
     );
-    if (!commentRes.ok) return null;
-    return { runId: state.runId };
+    if (!commentRes.ok) {
+      let detail = '';
+      try { detail = snippet(await commentRes.text(), 200); } catch (e) {}
+      return {
+        ok: false,
+        safeFallback: false,
+        reason: `Не удалось передать задачу тёплому раннеру (GitHub Issues API ${commentRes.status}). Проверьте право GITHUB_PAT «Issues: Read and write».${detail ? ` Ответ GitHub: ${detail}` : ''}`
+      };
+    }
+    return { ok: true, runId: state.runId };
   } catch (e) {
-    return null;
+    return {
+      ok: false,
+      safeFallback: false,
+      reason: `Не удалось передать задачу тёплому раннеру: ${e && e.message ? e.message : 'сетевая ошибка'}`
+    };
   }
 }
 
@@ -81,9 +131,10 @@ export async function onRequestPost({ request, env }) {
     dispatchedAt
   };
 
+  let warmFallbackReason = '';
   if (!forceNewRun) {
     const warm = await tryWarmRunner(env, payload);
-    if (warm) {
+    if (warm.ok) {
       return json({
         ok: true,
         status: 'queued',
@@ -95,6 +146,13 @@ export async function onRequestPost({ request, env }) {
         dispatchedAt
       });
     }
+    if (!warm.safeFallback) {
+      return json({
+        error: warm.reason || 'Тёплый раннер активен, но не удалось передать ему задачу. Новый запуск не создан.',
+        warmFallbackBlocked: true
+      }, 502);
+    }
+    warmFallbackReason = warm.reason || '';
   }
 
   let ghRes;
@@ -124,6 +182,7 @@ export async function onRequestPost({ request, env }) {
     runId: null,
     mode: selectedMode,
     requestId: selectedRequestId,
-    dispatchedAt
+    dispatchedAt,
+    warmFallbackReason
   });
 }

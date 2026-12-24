@@ -3579,7 +3579,6 @@
 
       async function waitForAvailableRunner(mode) {
         const started = Date.now();
-        const busyWaitMs = 15000;
         const expiryWaitMs = 30000;
         while (true) {
           let res;
@@ -3604,17 +3603,8 @@
           applyStatusMeta(data);
           const warm = data.warmSession || {};
           const warmState = String(warm.state || '');
-          const runTerminal = ['completed', 'failed', 'cancelled'].includes(String(data.state || ''));
-          if (warmState === 'busy' && !runTerminal) {
-            if (Date.now() - started >= busyWaitMs) {
-              return {
-                ok: false,
-                message: 'Раннер ещё занят предыдущей задачей. Подождите несколько секунд и отправьте снова — так не запустится второй Actions.'
-              };
-            }
-            historyStatus.textContent = 'Раннер завершает предыдущую задачу, ждём освобождения…';
-            await new Promise((resolve) => setTimeout(resolve, 700));
-            continue;
+          if (warmState === 'busy') {
+            return { ok: true };
           }
           if (warmState === 'warm' && warm.active === true) {
             const untilMs = warm.warmUntil ? Date.parse(warm.warmUntil) : NaN;

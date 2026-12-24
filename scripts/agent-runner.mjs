@@ -8,8 +8,9 @@ const RUN_ID = Number(process.env.GITHUB_RUN_ID || 0);
 const ATTEMPT_NUM = Number(process.env.ATTEMPT_NUM || 1);
 const MAX_ATTEMPTS = Number(process.env.MAX_ATTEMPTS || 3);
 const INITIAL_PAYLOAD_B64 = process.env.INITIAL_PAYLOAD_B64 || '';
-const WARM_TTL_SEC = Number(process.env.WARM_TTL_SEC || 180);
+const WARM_TTL_SEC = Number(process.env.WARM_TTL_SEC || 300);
 const OPENCODE_TIMEOUT_SEC = Number(process.env.OPENCODE_TIMEOUT_SEC || 240);
+const BUSY_HOLD_MS = Math.max(600000, (OPENCODE_TIMEOUT_SEC + 180) * 1000);
 const OPENCODE_MODEL = process.env.OPENCODE_MODEL || 'opencode/deepseek-v4.1-flash-free';
 const OUTPUT_FILE = process.env.GITHUB_OUTPUT || '';
 const WORKSPACE = process.cwd();
@@ -27,6 +28,7 @@ const SYSTEM_SUFFIX = process.env.AGENT_SYSTEM_SUFFIX || PROTECTED_SUFFIX;
 
 let cachedQueueIssue = null;
 let issuesAvailable = true;
+let lastCommentId = 0;
 const processedRequests = new Set();
 
 function sleep(ms) {
@@ -346,6 +348,7 @@ function makeState(stateName, extra = {}) {
     attempt: ATTEMPT_NUM,
     warmUntil: null,
     activeRequestId: null,
+    lastCommentId,
     ...extra,
     updatedAt: new Date().toISOString()
   };
@@ -416,6 +419,23 @@ async function getQueueIssue() {
   }
 }
 
+async function getLatestCommentId(issueNumber) {
+  try {
+    const res = await gh(`/repos/${REPO_FULL}/issues/${issueNumber}/comments?per_page=1&sort=created&direction=desc`);
+    if (!res.ok) {
+      console.warn(`[runner] failed to read latest queue comment (${res.status})`);
+      return null;
+    }
+    const list = await res.json();
+    if (!Array.isArray(list) || !list.length) return 0;
+    const value = Number(list[0].id);
+    return Number.isFinite(value) ? value : null;
+  } catch (err) {
+    console.warn(`[runner] getLatestCommentId error: ${err.message}`);
+    return null;
+  }
+}
+
 async function readQueueState() {
   const issue = await getQueueIssue();
   if (!issue) return null;
@@ -471,9 +491,7 @@ async function addReaction(commentId, content) {
 async function warmLoop(issue) {
   if (!issuesAvailable || !issue) return { action: 'skipped' };
 
-  const warmStartIso = new Date().toISOString();
   let warmUntil = Date.now() + Math.max(0, WARM_TTL_SEC) * 1000;
-  const processedComments = new Set();
 
   const started = await updateQueueIssue(issue, makeState('warm', {
     warmUntil: new Date(warmUntil).toISOString(),
@@ -489,7 +507,7 @@ async function warmLoop(issue) {
 
     try {
       const commentsRes = await gh(
-        `/repos/${REPO_FULL}/issues/${issue.number}/comments?since=${encodeURIComponent(warmStartIso)}&per_page=100`
+        `/repos/${REPO_FULL}/issues/${issue.number}/comments?per_page=100&sort=created&direction=desc`
       );
       if (commentsRes.status === 403 || commentsRes.status === 404) {
         issuesAvailable = false;
@@ -497,20 +515,21 @@ async function warmLoop(issue) {
       }
       if (commentsRes.ok) {
         const comments = await commentsRes.json();
-        const list = Array.isArray(comments) ? comments : [];
+        const list = Array.isArray(comments) ? comments.slice().reverse() : [];
         for (const comment of list) {
-          if (!comment || processedComments.has(comment.id)) continue;
+          if (!comment) continue;
+          const commentId = Number(comment.id) || 0;
+          if (!commentId || commentId <= lastCommentId) continue;
+          lastCommentId = commentId;
           const body = String(comment.body || '');
 
           if (body.includes('<!-- OPENAGENT_SLEEP -->')) {
-            processedComments.add(comment.id);
             await setQueueIdle();
             return { action: 'sleep' };
           }
 
           const taskMatch = body.match(/<!--\s*OPENAGENT_TASK:([\s\S]*?)-->/);
           if (!taskMatch) continue;
-          processedComments.add(comment.id);
 
           let newTask = null;
           try {
@@ -525,7 +544,10 @@ async function warmLoop(issue) {
 
           await addReaction(comment.id, 'eyes');
           if (taskKey) processedRequests.add(taskKey);
-          const busyOk = await updateQueueIssue(issue, makeState('busy', { activeRequestId: taskKey || null }));
+          const busyOk = await updateQueueIssue(issue, makeState('busy', {
+            activeRequestId: taskKey || null,
+            warmUntil: new Date(Date.now() + BUSY_HOLD_MS).toISOString()
+          }));
           if (!busyOk) break;
 
           console.log(`[runner] warm task received: ${taskKey}`);
@@ -617,7 +639,22 @@ async function main() {
 
   const queue = await readQueueState();
   if (queue && queue.issue) {
-    await updateQueueIssue(queue.issue, makeState('busy', { activeRequestId: String(task.requestId) }));
+    const prevState = queue.state;
+    if (prevState && String(prevState.runId) === String(RUN_ID) && prevState.lastCommentId != null && Number.isFinite(Number(prevState.lastCommentId))) {
+      lastCommentId = Number(prevState.lastCommentId);
+    } else {
+      const latestCommentId = await getLatestCommentId(queue.issue.number);
+      if (latestCommentId == null) {
+        console.warn('[runner] cannot determine queue baseline; warm session disabled');
+        issuesAvailable = false;
+      } else {
+        lastCommentId = latestCommentId;
+      }
+    }
+    await updateQueueIssue(queue.issue, makeState('busy', {
+      activeRequestId: String(task.requestId),
+      warmUntil: new Date(Date.now() + BUSY_HOLD_MS).toISOString()
+    }));
   }
 
   const result = await executeTask(task);

@@ -34,7 +34,7 @@ concurrency:
 jobs:
   attempt_1:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     outputs:
       result: ${{ steps.run.outputs.result }}
       retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
@@ -116,14 +116,14 @@ jobs:
           ATTEMPT_NUM: "1"
           MAX_ATTEMPTS: "3"
           INITIAL_PAYLOAD_B64: ${{ steps.payload.outputs.payload_b64 }}
-          WARM_TTL_SEC: "180"
+          WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
         run: node scripts/agent-runner.mjs
 
   attempt_2:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     needs: attempt_1
     if: ${{ needs.attempt_1.outputs.result == 'retry' }}
     outputs:
@@ -174,14 +174,14 @@ jobs:
           MAX_ATTEMPTS: "3"
           INITIAL_PAYLOAD_B64: ${{ needs.attempt_1.outputs.retry_payload_b64 }}
           PREVIOUS_ERROR: ${{ needs.attempt_1.outputs.last_error }}
-          WARM_TTL_SEC: "180"
+          WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
         run: node scripts/agent-runner.mjs
 
   attempt_3:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     needs: [attempt_1, attempt_2]
     if: ${{ needs.attempt_2.outputs.result == 'retry' }}
     outputs:
@@ -232,7 +232,7 @@ jobs:
           MAX_ATTEMPTS: "3"
           INITIAL_PAYLOAD_B64: ${{ needs.attempt_2.outputs.retry_payload_b64 }}
           PREVIOUS_ERROR: ${{ needs.attempt_2.outputs.last_error }}
-          WARM_TTL_SEC: "180"
+          WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
         run: node scripts/agent-runner.mjs
