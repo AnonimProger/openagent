@@ -1,16 +1,29 @@
-const CHAT_PREFIX = [
-  "РЕЖИМ РАБОТЫ: ЧАТ (ТОЛЬКО ВОПРОСЫ).",
-  "Ты только отвечаешь на вопросы пользователя. Запрещено изменять код проекта, конфигурацию, файлы в папке files/ и любые другие файлы репозитория.",
-  "Единственное разрешённое действие — записать свой ответ пользователю в файл last_reply.json в корне репозитория.",
-  "Формат last_reply.json: {\"reply\": \"текст ответа пользователю\"}. Не вноси никаких правок в проект."
-].join("\n");
+function buildPrefix(mode, requestId) {
+  const id = requestId ? String(requestId).trim() : "";
+  const idNote = id
+    ? `Обязательно укажи "id": "${id}" в файле last_reply.json.`
+    : "";
 
-const EDIT_PREFIX = [
-  "РЕЖИМ РАБОТЫ: РЕДАКТИРОВАНИЕ.",
-  "Ты можешь изменять код и файлы проекта для выполнения задачи пользователя.",
-  "После завершения работы обязательно запиши в файл last_reply.json в корне репозитория краткий отчёт о том, что сделано.",
-  "Формат last_reply.json: {\"reply\": \"краткий отчёт о выполненных изменениях\"}."
-].join("\n");
+  if (mode === "chat") {
+    return [
+      "РЕЖИМ РАБОТЫ: ЧАТ (ТОЛЬКО ВОПРОСЫ).",
+      "Ты только отвечаешь на вопросы пользователя. Запрещено изменять код проекта, конфигурацию, файлы в папке files/ и любые другие файлы репозитория.",
+      "Единственное разрешённое действие — записать свой ответ пользователю в файл last_reply.json в корне репозитория.",
+      `Формат last_reply.json: {"id": "${id || "<requestId>"}", "mode": "chat", "reply": "текст ответа пользователю"}.`,
+      idNote,
+      "Не вноси никаких правок в проект."
+    ].filter(Boolean).join("\n");
+  }
+
+  return [
+    "РЕЖИМ РАБОТЫ: РЕДАКТИРОВАНИЕ.",
+    "Ты можешь изменять код и файлы проекта для выполнения задачи пользователя.",
+    "После завершения работы обязательно запиши в файл last_reply.json в корне репозитория понятный отчёт на русском языке о том, что сделано.",
+    `Формат last_reply.json: {"id": "${id || "<requestId>"}", "mode": "edit", "reply": "краткий отчёт по пунктам", "changed_files": ["изменённый файл"], "note": "что проверить вручную (необязательно)"}.`,
+    idNote,
+    "В поле reply кратко перечисли конкретные изменения: что добавлено, исправлено или удалено."
+  ].filter(Boolean).join("\n");
+}
 
 function normalizeMode(mode) {
   const value = String(mode || "").trim().toLowerCase();
@@ -26,13 +39,14 @@ export async function onRequestPost({ request, env }) {
     return new Response(JSON.stringify({ error: "Неверный пароль" }), { status: 401 });
   }
 
-  const { prompt, mode } = await request.json();
+  const { prompt, mode, requestId } = await request.json();
   if (!prompt || !prompt.trim()) {
     return new Response(JSON.stringify({ error: "Пустой запрос" }), { status: 400 });
   }
 
   const selectedMode = normalizeMode(mode);
-  const prefix = selectedMode === "chat" ? CHAT_PREFIX : EDIT_PREFIX;
+  const selectedRequestId = requestId ? String(requestId).trim() : "";
+  const prefix = buildPrefix(selectedMode, selectedRequestId);
   const fullPrompt = `${prefix}\n\nЗапрос пользователя:\n${prompt.trim()}`;
   const dispatchedAt = new Date().toISOString();
 
@@ -47,7 +61,11 @@ export async function onRequestPost({ request, env }) {
       },
       body: JSON.stringify({
         event_type: "opencode-edit",
-        client_payload: { prompt: fullPrompt, mode: selectedMode }
+        client_payload: {
+          prompt: fullPrompt,
+          mode: selectedMode,
+          requestId: selectedRequestId
+        }
       })
     }
   );
@@ -58,7 +76,12 @@ export async function onRequestPost({ request, env }) {
   }
 
   return new Response(
-    JSON.stringify({ status: "queued", mode: selectedMode, dispatchedAt }),
+    JSON.stringify({
+      status: "queued",
+      mode: selectedMode,
+      requestId: selectedRequestId,
+      dispatchedAt
+    }),
     { headers: { "Content-Type": "application/json" } }
   );
 }

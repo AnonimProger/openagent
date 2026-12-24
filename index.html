@@ -36,9 +36,9 @@
       --faint: #6b7580;
       --border: rgba(255, 255, 255, 0.085);
       --border-strong: rgba(255, 255, 255, 0.17);
-      --accent: #8fb4ff;
-      --accent-rgb: 143, 180, 255;
-      --accent-soft: rgba(143, 180, 255, 0.12);
+      --accent: #e88b7b;
+      --accent-rgb: 232, 139, 123;
+      --accent-soft: rgba(232, 139, 123, 0.13);
       --accent-contrast: #0c0e10;
       --button-bg: #eef1f4;
       --button-text: #0c0e10;
@@ -55,7 +55,7 @@
       --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.42);
       --code-bg: #0a0c0e;
       --inline-bg: rgba(255, 255, 255, 0.06);
-      --selection: rgba(143, 180, 255, 0.28);
+      --selection: rgba(232, 139, 123, 0.3);
       --radius-sm: 8px;
       --radius: 12px;
       --radius-lg: 16px;
@@ -74,9 +74,9 @@
       --faint: #8b949e;
       --border: rgba(17, 20, 24, 0.1);
       --border-strong: rgba(17, 20, 24, 0.2);
-      --accent: #1f5fd6;
-      --accent-rgb: 31, 95, 214;
-      --accent-soft: rgba(31, 95, 214, 0.08);
+      --accent: #b3493c;
+      --accent-rgb: 179, 73, 60;
+      --accent-soft: rgba(179, 73, 60, 0.08);
       --accent-contrast: #ffffff;
       --button-bg: #111418;
       --button-text: #ffffff;
@@ -93,7 +93,7 @@
       --shadow-lg: 0 24px 64px rgba(17, 20, 24, 0.18);
       --code-bg: #f4f5f6;
       --inline-bg: rgba(17, 20, 24, 0.05);
-      --selection: rgba(31, 95, 214, 0.16);
+      --selection: rgba(179, 73, 60, 0.16);
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -1253,6 +1253,162 @@
       overflow-wrap: anywhere;
     }
 
+    .history-item.report { padding: 14px; }
+    .report-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+    }
+    .report-head-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      min-width: 0;
+    }
+    .report-mode {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 10.5px;
+      font-weight: 650;
+      letter-spacing: 0.02em;
+    }
+    .report-time { color: var(--faint); font-size: 11px; }
+    .report-link {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .report-link:hover { text-decoration: underline; }
+    .history-meta-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .history-copy {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 6px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 550;
+      line-height: 1.2;
+      transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .history-copy:hover { color: var(--text); background: var(--inline-bg); border-color: var(--border); }
+    .history-copy svg { width: 13px; height: 13px; flex: none; }
+    .history-copy.copied { color: var(--success); }
+    .report-body { font-size: 13.5px; line-height: 1.6; white-space: normal; }
+    .report-body.markdown-body { font-size: 13.5px; }
+    .report-body:not(.markdown-body) { white-space: pre-wrap; }
+    .report-body.markdown-body ul,
+    .report-body.markdown-body ol { padding-left: 20px; }
+    .report-files {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      font-size: 11.5px;
+    }
+    .report-files summary {
+      padding: 7px 10px;
+      color: var(--muted);
+      font-weight: 560;
+      cursor: pointer;
+      user-select: none;
+    }
+    .report-files summary:hover { color: var(--text); }
+    .report-files ul {
+      margin: 0;
+      padding: 2px 10px 9px 26px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10.5px;
+      line-height: 1.7;
+    }
+    .report-files li { overflow-wrap: anywhere; }
+    .report-note { margin-top: 9px; color: var(--faint); font-size: 11.5px; line-height: 1.5; }
+    .report-deploy {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 11px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .report-deploy-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .report-deploy-dot {
+      flex: none;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .report-deploy.waiting .report-deploy-dot { animation: task-pulse 1.2s ease-in-out infinite; }
+    .report-deploy.done {
+      border-color: rgba(125, 211, 168, 0.28);
+      background: var(--success-soft);
+      color: var(--success);
+    }
+    .report-deploy.done .report-deploy-dot { background: var(--success); }
+    .report-deploy.timeout { border-color: rgba(var(--danger-rgb), 0.25); }
+    .report-deploy.timeout .report-deploy-dot { background: var(--danger); }
+    .report-deploy button {
+      min-height: 28px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .report-deploy button:hover { background: var(--inline-bg); }
+    .report-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      z-index: 1100;
+      max-width: calc(100vw - 32px);
+      padding: 10px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-md);
+      font-size: 12.5px;
+      opacity: 0;
+      transform: translate(-50%, 8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+    .report-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
     .agent-foot {
       padding: 16px 22px 20px;
       border-top: 1px solid var(--border);
@@ -1937,6 +2093,9 @@
       } catch (e) {}
       let pollToken = 0;
       let pollTimer = null;
+      let latestReportRequested = false;
+      let toastTimer = null;
+      const deployTrackers = new Map();
 
       let history = [];
       try {
@@ -1973,6 +2132,124 @@
         }
       }
 
+      function formatDuration(ms) {
+        const value = Number(ms);
+        if (!Number.isFinite(value) || value < 0) return '';
+        const totalSeconds = Math.round(value / 1000);
+        if (totalSeconds < 60) return `${totalSeconds} с`;
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        return `${minutes} мин ${seconds} с`;
+      }
+
+      function generateRequestId() {
+        try {
+          if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+          }
+        } catch (e) {}
+        return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      }
+
+      function escapeHtml(text) {
+        return String(text == null ? '' : text).replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[ch]));
+      }
+
+      function sanitizeHtml(html) {
+        const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+        doc.querySelectorAll('script, style, iframe, object, embed, form, meta, link, base').forEach((node) => node.remove());
+        doc.querySelectorAll('*').forEach((node) => {
+          [...node.attributes].forEach((attr) => {
+            const name = attr.name.toLowerCase();
+            const value = attr.value.trim();
+            if (name.startsWith('on')) node.removeAttribute(attr.name);
+            if ((name === 'href' || name === 'src' || name === 'xlink:href') && /^(javascript:|data:text\/html)/i.test(value)) {
+              node.removeAttribute(attr.name);
+            }
+          });
+        });
+        return doc.body.innerHTML;
+      }
+
+      function renderMarkdown(text) {
+        if (window.marked && typeof window.marked.parse === 'function') {
+          try {
+            return sanitizeHtml(window.marked.parse(String(text || '')));
+          } catch (e) {}
+        }
+        return escapeHtml(text).replace(/\n/g, '<br>');
+      }
+
+      async function copyText(text) {
+        const value = String(text == null ? '' : text);
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(value);
+            return true;
+          }
+        } catch (e) {}
+        const area = document.createElement('textarea');
+        area.value = value;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.append(area);
+        area.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (e) {}
+        area.remove();
+        return ok;
+      }
+
+      const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+
+      function makeCopyButton(text) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'history-copy';
+        btn.title = 'Копировать сообщение';
+        btn.setAttribute('aria-label', 'Копировать сообщение');
+        btn.innerHTML = `${COPY_ICON}<span>Копировать</span>`;
+        let resetTimer = null;
+        btn.addEventListener('click', async (event) => {
+          event.stopPropagation();
+          const ok = await copyText(text);
+          const label = btn.querySelector('span');
+          if (label) label.textContent = ok ? 'Скопировано' : 'Ошибка';
+          btn.classList.toggle('copied', ok);
+          if (resetTimer) clearTimeout(resetTimer);
+          resetTimer = setTimeout(() => {
+            if (label) label.textContent = 'Копировать';
+            btn.classList.remove('copied');
+          }, 1600);
+        });
+        return btn;
+      }
+
+      function showToast(message) {
+        let toast = document.getElementById('report-toast');
+        if (!toast) {
+          toast = document.createElement('div');
+          toast.id = 'report-toast';
+          toast.className = 'report-toast';
+          toast.setAttribute('role', 'status');
+          toast.setAttribute('aria-live', 'polite');
+          document.body.append(toast);
+        }
+        toast.textContent = message;
+        requestAnimationFrame(() => toast.classList.add('show'));
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 4200);
+      }
+
       function scrollHistoryToBottom() {
         requestAnimationFrame(() => {
           historyList.scrollTop = historyList.scrollHeight;
@@ -2007,33 +2284,178 @@
         }
       }
 
-      function extractReply(data) {
-        const rawValue = data && data.reply != null ? data.reply
-          : data && data.content != null ? data.content
-          : '';
-        if (rawValue == null) return '';
-        const raw = typeof rawValue === 'string' ? rawValue : JSON.stringify(rawValue);
-        const trimmed = raw.trim();
-        if (!trimmed) return '';
-        try {
-          const parsed = JSON.parse(trimmed);
-          if (typeof parsed === 'string') return parsed.trim();
-          if (parsed && typeof parsed === 'object') {
-            const keys = ['reply', 'message', 'report', 'text', 'content', 'summary', 'answer'];
-            for (const key of keys) {
-              if (typeof parsed[key] === 'string' && parsed[key].trim()) return parsed[key].trim();
-            }
+      function normalizeReport(raw) {
+        if (raw == null) return null;
+        let data = raw;
+        if (typeof data === 'string') {
+          const trimmed = data.trim();
+          if (!trimmed) return null;
+          try {
+            data = JSON.parse(trimmed);
+          } catch (e) {
+            return { id: '', mode: '', reply: trimmed, changedFiles: [], note: '', runUrl: '', ts: null, durationMs: null, isFallback: false };
           }
-        } catch (e) {}
-        return trimmed;
+          if (typeof data === 'string') {
+            const reply = data.trim();
+            return reply
+              ? { id: '', mode: '', reply, changedFiles: [], note: '', runUrl: '', ts: null, durationMs: null, isFallback: false }
+              : null;
+          }
+        }
+        if (!data || typeof data !== 'object') return null;
+
+        const replyRaw = data.reply != null ? data.reply
+          : data.message != null ? data.message
+          : data.content != null ? data.content
+          : '';
+        let reply = '';
+        if (typeof replyRaw === 'string') reply = replyRaw.trim();
+        else if (replyRaw != null) {
+          try {
+            reply = JSON.stringify(replyRaw);
+          } catch (e) {
+            reply = String(replyRaw);
+          }
+        }
+        if (!reply) return null;
+
+        const rawId = data.id != null ? data.id : data.requestId != null ? data.requestId : data.request_id;
+        const id = rawId != null ? String(rawId).trim() : '';
+
+        const rawMode = String(data.mode || data.agent_mode || '').trim().toLowerCase();
+        const mode = rawMode === 'chat' || rawMode === 'чат'
+          ? 'chat'
+          : rawMode === 'edit' || rawMode === 'редактирование'
+            ? 'edit'
+            : '';
+
+        const rawFiles = data.changed_files != null ? data.changed_files : data.changedFiles;
+        let changedFiles = [];
+        if (Array.isArray(rawFiles)) {
+          changedFiles = rawFiles
+            .map((item) => (typeof item === 'string' ? item : item && (item.filename || item.path || item.name)))
+            .filter(Boolean)
+            .map(String);
+        }
+
+        const runUrl = typeof data.runUrl === 'string' ? data.runUrl
+          : typeof data.run_url === 'string' ? data.run_url
+          : '';
+        const rawTs = data.ts != null ? data.ts
+          : data.timestamp != null ? data.timestamp
+          : data.created_at != null ? data.created_at
+          : data.updated_at;
+        let ts = null;
+        if (typeof rawTs === 'number' && Number.isFinite(rawTs)) ts = rawTs;
+        else if (typeof rawTs === 'string' && rawTs.trim()) {
+          const parsedTs = Date.parse(rawTs);
+          if (Number.isFinite(parsedTs)) ts = parsedTs;
+        }
+        const durationNumber = Number(data.durationMs);
+        const durationMs = Number.isFinite(durationNumber) && durationNumber >= 0 ? durationNumber : null;
+        const note = typeof data.note === 'string' ? data.note.trim() : '';
+
+        return {
+          id,
+          mode,
+          reply,
+          changedFiles,
+          note,
+          runUrl,
+          ts,
+          durationMs,
+          isFallback: Boolean(data.isFallback)
+        };
       }
 
-      function startStatusPolling(taskSecret, dispatchedAt) {
+      function extractReportData(data) {
+        if (!data) return null;
+        if (typeof data === 'string') return normalizeReport(data);
+        const source = data.replyData != null ? data.replyData
+          : data.report != null ? data.report
+          : data.reply != null ? data.reply
+          : data.content;
+        return normalizeReport(source);
+      }
+
+      function extractReply(data) {
+        const report = extractReportData(data);
+        return report ? report.reply : '';
+      }
+
+      function updateDeployState(messageId, state) {
+        const message = history.find((item) => item && String(item.id || '') === String(messageId));
+        if (!message) return;
+        message.deployState = state;
+        saveHistory();
+        renderHistory();
+      }
+
+      function startDeployTracking(requestId, messageId) {
+        if (!requestId) return;
+        const key = String(requestId);
+        const existing = deployTrackers.get(key);
+        if (existing && existing.timer) clearTimeout(existing.timer);
+
+        const startedAt = Date.now();
+        const maxDuration = 2 * 60 * 1000;
+        const interval = 4000;
+        let attempts = 0;
+        const tracker = { timer: null };
+
+        const finish = (stateName) => {
+          if (tracker.timer) clearTimeout(tracker.timer);
+          deployTrackers.delete(key);
+          updateDeployState(messageId, stateName);
+        };
+
+        const checkSite = async () => {
+          if (Date.now() - startedAt >= maxDuration || attempts >= 30) {
+            finish('timeout');
+            return;
+          }
+          attempts += 1;
+          try {
+            const res = await fetch(`/last_reply.json?v=${Date.now()}`, { cache: "no-store" });
+            if (res.ok) {
+              let json = null;
+              try {
+                json = await res.json();
+              } catch (e) {}
+              const siteId = json && json.id != null ? String(json.id).trim()
+                : json && json.requestId != null ? String(json.requestId).trim()
+                : '';
+              if (siteId && siteId === key) {
+                finish('done');
+                return;
+              }
+            }
+          } catch (e) {}
+
+          if (Date.now() - startedAt >= maxDuration || attempts >= 30) {
+            finish('timeout');
+            return;
+          }
+          tracker.timer = setTimeout(checkSite, interval);
+          deployTrackers.set(key, tracker);
+        };
+
+        tracker.timer = setTimeout(checkSite, interval);
+        deployTrackers.set(key, tracker);
+      }
+
+      function startStatusPolling(taskSecret, dispatchedAt, taskOptions) {
         stopPolling();
         const token = pollToken;
         let attempts = 0;
         const maxAttempts = 150;
-        const since = dispatchedAt ? encodeURIComponent(dispatchedAt) : '';
+        const requestId = taskOptions && taskOptions.requestId ? String(taskOptions.requestId) : '';
+        const selectedMode = taskOptions && taskOptions.mode === 'edit' ? 'edit' : 'chat';
+        const params = new URLSearchParams();
+        if (dispatchedAt) params.set('since', dispatchedAt);
+        if (requestId) params.set('requestId', requestId);
+        params.set('mode', selectedMode);
+        const statusUrl = `/api/status?${params.toString()}`;
 
         setTaskStatus('queued', 'Задача поставлена в очередь…');
 
@@ -2041,7 +2463,7 @@
           if (token !== pollToken) return;
           attempts += 1;
           try {
-            const res = await fetch(`/api/status${since ? `?since=${since}` : ''}`, {
+            const res = await fetch(statusUrl, {
               headers: {
                 'Accept': 'application/json',
                 'Authorization': `Bearer ${taskSecret}`
@@ -2075,14 +2497,54 @@
             } else if (status === 'in_progress') {
               setTaskStatus('in_progress', 'Агент работает над задачей…');
             } else if (status === 'completed') {
-              const reply = extractReply(data);
               const failed = data.conclusion && !['success', 'neutral'].includes(data.conclusion);
+              const report = extractReportData(data);
+              const reply = report ? report.reply : extractReply(data);
+
+              if (failed) {
+                if (reply) {
+                  addMessage('error', reply, {
+                    id: requestId || undefined,
+                    report: true,
+                    mode: selectedMode,
+                    changedFiles: report ? report.changedFiles : [],
+                    runUrl: data.runUrl || '',
+                    durationMs: Number.isFinite(Number(data.durationMs)) ? Number(data.durationMs) : null
+                  });
+                } else {
+                  addMessage('error', `Задача завершилась с ошибкой (${data.conclusion}).`);
+                }
+                setTaskStatus('failed', 'Задача завершилась с ошибкой.');
+                return;
+              }
+
               if (reply) {
-                addMessage(failed ? 'error' : 'assistant', reply);
-              } else if (failed) {
-                addMessage('error', `Задача завершилась с ошибкой (${data.conclusion}).`);
+                const reportId = requestId || (report && report.id) || `report-${Date.now()}`;
+                const existing = history.find((m) => m && m.report && String(m.id || '') === String(reportId));
+                if (!existing) {
+                  const durationValue = report && report.durationMs != null
+                    ? report.durationMs
+                    : Number.isFinite(Number(data.durationMs))
+                      ? Number(data.durationMs)
+                      : dispatchedAt && Number.isFinite(Date.parse(dispatchedAt))
+                        ? Math.max(0, Date.now() - Date.parse(dispatchedAt))
+                        : null;
+                  addMessage('assistant', reply, {
+                    id: reportId,
+                    report: true,
+                    mode: (report && report.mode) || selectedMode,
+                    changedFiles: report ? report.changedFiles : [],
+                    note: report ? report.note : '',
+                    runUrl: (report && report.runUrl) || data.runUrl || '',
+                    durationMs: durationValue,
+                    isFallback: Boolean(data.isFallback || (report && report.isFallback)),
+                    deployState: selectedMode === 'edit' ? 'waiting' : '',
+                    ts: Date.now()
+                  });
+                }
+                if (selectedMode === 'edit') startDeployTracking(reportId, reportId);
               } else {
-                addMessage('assistant', 'Задача выполнена, но файл last_reply.json пуст или не найден.');
+                addMessage('assistant', 'Задача выполнена, но отчёт о результате не найден.');
               }
               setTaskStatus(failed ? 'failed' : 'completed', failed ? 'Задача завершилась с ошибкой.' : 'Задача выполнена.');
               return;
@@ -2108,6 +2570,152 @@
         pollTimer = setTimeout(poll, 1500);
       }
 
+      function isReportMessage(message) {
+        return Boolean(
+          message && (
+            message.report ||
+            message.id ||
+            message.mode ||
+            (Array.isArray(message.changedFiles) && message.changedFiles.length)
+          )
+        );
+      }
+
+      function renderMessage(message) {
+        const isReport = isReportMessage(message);
+        const item = document.createElement('div');
+        item.className = `history-item ${message.role}${isReport ? ' report' : ''}`;
+        if (message.id) item.dataset.messageId = String(message.id);
+
+        const copyBtn = makeCopyButton(message.text);
+
+        if (isReport) {
+          const head = document.createElement('div');
+          head.className = 'report-head';
+          const main = document.createElement('div');
+          main.className = 'report-head-main';
+
+          const mode = document.createElement('span');
+          mode.className = 'report-mode';
+          mode.textContent = message.mode === 'chat' ? 'Чат' : 'Редактирование';
+          main.append(mode);
+
+          const timeParts = [formatTime(message.ts), formatDuration(message.durationMs)].filter(Boolean);
+          if (timeParts.length) {
+            const time = document.createElement('span');
+            time.className = 'report-time';
+            time.textContent = timeParts.join(' · ');
+            main.append(time);
+          }
+
+          if (message.runUrl && /^https?:\/\//i.test(String(message.runUrl))) {
+            const link = document.createElement('a');
+            link.className = 'report-link';
+            link.href = String(message.runUrl);
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = 'Запуск в GitHub Actions';
+            main.append(link);
+          }
+
+          head.append(main, copyBtn);
+          item.append(head);
+        } else {
+          const meta = document.createElement('div');
+          meta.className = 'history-meta';
+          const author = document.createElement('span');
+          author.textContent = message.role === 'user' ? 'Вы' : message.role === 'error' ? 'Ошибка' : 'Агент';
+          const right = document.createElement('span');
+          right.className = 'history-meta-right';
+          const time = document.createElement('span');
+          time.textContent = formatTime(message.ts);
+          right.append(time, copyBtn);
+          meta.append(author, right);
+          item.append(meta);
+        }
+
+        const text = document.createElement('div');
+        if (isReport) {
+          text.className = 'history-text report-body markdown-body';
+          text.innerHTML = renderMarkdown(message.text);
+          text.querySelectorAll('a').forEach((link) => {
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+          });
+        } else {
+          text.className = 'history-text';
+          text.textContent = message.text;
+        }
+        item.append(text);
+
+        if (isReport) {
+          if (message.isFallback) {
+            const note = document.createElement('div');
+            note.className = 'report-note';
+            note.textContent = 'Отчёт сформирован автоматически по последнему коммиту.';
+            item.append(note);
+          }
+          if (message.note) {
+            const note = document.createElement('div');
+            note.className = 'report-note';
+            note.textContent = `Заметка: ${message.note}`;
+            item.append(note);
+          }
+
+          const files = Array.isArray(message.changedFiles) ? message.changedFiles.filter(Boolean) : [];
+          if (files.length) {
+            const details = document.createElement('details');
+            details.className = 'report-files';
+            const summary = document.createElement('summary');
+            summary.textContent = `Изменённые файлы (${files.length})`;
+            const list = document.createElement('ul');
+            files.forEach((file) => {
+              const li = document.createElement('li');
+              li.textContent = String(file);
+              list.append(li);
+            });
+            details.append(summary, list);
+            item.append(details);
+          }
+
+          if (message.deployState) {
+            const deploy = document.createElement('div');
+            deploy.className = `report-deploy ${message.deployState}`;
+            const main = document.createElement('span');
+            main.className = 'report-deploy-main';
+            const dot = document.createElement('span');
+            dot.className = 'report-deploy-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            const label = document.createElement('span');
+
+            if (message.deployState === 'done') {
+              label.textContent = 'Сайт обновлён';
+              main.append(dot, label);
+              const refresh = document.createElement('button');
+              refresh.type = 'button';
+              refresh.textContent = 'Обновить страницу';
+              refresh.addEventListener('click', () => window.location.reload());
+              deploy.append(main, refresh);
+            } else if (message.deployState === 'timeout') {
+              label.textContent = 'Публикация занимает больше времени. Обновите страницу позже.';
+              main.append(dot, label);
+              const refresh = document.createElement('button');
+              refresh.type = 'button';
+              refresh.textContent = 'Обновить страницу';
+              refresh.addEventListener('click', () => window.location.reload());
+              deploy.append(main, refresh);
+            } else {
+              label.textContent = 'Код обновлён, ждём публикацию сайта...';
+              main.append(dot, label);
+              deploy.append(main);
+            }
+            item.append(deploy);
+          }
+        }
+
+        return item;
+      }
+
       function renderHistory() {
         historyList.innerHTML = '';
         historyCount.textContent = `${history.length} ${plural(history.length, ['сообщение', 'сообщения', 'сообщений'])}`;
@@ -2120,24 +2728,8 @@
           return;
         }
 
-        history.forEach((m) => {
-          const item = document.createElement('div');
-          item.className = `history-item ${m.role}`;
-
-          const meta = document.createElement('div');
-          meta.className = 'history-meta';
-          const author = document.createElement('span');
-          author.textContent = m.role === 'user' ? 'Вы' : m.role === 'error' ? 'Ошибка' : 'Агент';
-          const time = document.createElement('span');
-          time.textContent = formatTime(m.ts);
-          meta.append(author, time);
-
-          const text = document.createElement('div');
-          text.className = 'history-text';
-          text.textContent = m.text;
-
-          item.append(meta, text);
-          historyList.append(item);
+        history.forEach((message) => {
+          historyList.append(renderMessage(message));
         });
 
         scrollHistoryToBottom();
@@ -2163,10 +2755,76 @@
         return `Контекст предыдущей переписки:\n${context}\n\nНовое сообщение пользователя:\n${prompt}`;
       }
 
-      function addMessage(role, text) {
-        history.push({ role, text, ts: Date.now() });
+      function addMessage(role, text, extra) {
+        const message = Object.assign({}, extra || {}, {
+          role,
+          text,
+          ts: extra && extra.ts != null ? extra.ts : Date.now()
+        });
+        history.push(message);
         saveHistory();
         renderHistory();
+        return message;
+      }
+
+      async function fetchStaticLatestReport() {
+        const res = await fetch(`/last_reply.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        if (!text || !text.trim()) throw new Error('Пустой last_reply.json');
+        return JSON.parse(text);
+      }
+
+      async function fetchApiLatestReport() {
+        if (!unlocked || !secret) return null;
+        const res = await fetch('/api/status?latest=1', {
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${secret}`
+          },
+          cache: 'no-store'
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!data) return null;
+        if (data.replyData != null) return data.replyData;
+        if (data.reply != null) return data.reply;
+        if (data.content != null) return data.content;
+        return null;
+      }
+
+      async function loadLatestReport(allowApiFallback) {
+        let raw = null;
+        try {
+          raw = await fetchStaticLatestReport();
+        } catch (e) {
+          if (!allowApiFallback) return;
+          try {
+            raw = await fetchApiLatestReport();
+          } catch (apiError) {
+            return;
+          }
+        }
+
+        const report = normalizeReport(raw);
+        if (!report || !report.id || !report.reply) return;
+
+        const exists = history.some((message) => String(message.id || message.requestId || '') === report.id);
+        if (exists) return;
+
+        addMessage('assistant', report.reply, {
+          id: report.id,
+          report: true,
+          mode: report.mode || 'edit',
+          changedFiles: report.changedFiles,
+          note: report.note,
+          runUrl: report.runUrl,
+          durationMs: report.durationMs,
+          ts: report.ts || Date.now(),
+          isFallback: report.isFallback,
+          deployState: ''
+        });
+        showToast('Показан отчёт о последнем обновлении');
       }
 
       function isPanelOpen() {
@@ -2261,6 +2919,9 @@
             callback(secret);
           } catch (e) {}
         });
+        setTimeout(() => {
+          loadLatestReport(true);
+        }, 0);
         return true;
       }
 
@@ -2383,6 +3044,7 @@
         }
 
         const selectedMode = agentMode;
+        const requestId = generateRequestId();
         const enrichedPrompt = buildPromptWithContext(history.slice(), prompt);
         addMessage('user', prompt);
         historyPrompt.value = '';
@@ -2398,7 +3060,7 @@
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${secret}`
             },
-            body: JSON.stringify({ prompt: enrichedPrompt, mode: selectedMode })
+            body: JSON.stringify({ prompt: enrichedPrompt, mode: selectedMode, requestId })
           });
 
           let data = {};
@@ -2412,7 +3074,11 @@
               : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.';
             historyStatus.textContent = reply;
             addMessage('assistant', reply);
-            startStatusPolling(secret, data.dispatchedAt || new Date().toISOString());
+            startStatusPolling(
+              secret,
+              data.dispatchedAt || new Date().toISOString(),
+              { requestId: data.requestId || requestId, mode: selectedMode }
+            );
           } else {
             let errorText = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
             if (res.status === 401) {
@@ -2445,6 +3111,15 @@
       });
 
       renderHistory();
+
+      window.addEventListener('load', () => {
+        renderHistory();
+      });
+
+      if (!latestReportRequested) {
+        latestReportRequested = true;
+        loadLatestReport(false);
+      }
     })();
   </script>
 
