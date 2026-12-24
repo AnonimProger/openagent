@@ -1,0 +1,151 @@
+{
+  "brandName": "FinAl",
+  "channelHandle": "@StonksFinAl",
+  "brandTagline": "FINTECH • РЫНОК • IT",
+  "coverMode": "card",
+  "coverTheme": "dark",
+  "maxPostChars": 940,
+  "lookbackHours": 36,
+  "defaultModel": "opencode/deepseek-v4.1-flash-free",
+  "fallbackModels": [
+    "opencode/mimo-v2.6-flash-free",
+    "opencode/flint-v1.1-free",
+    "opencode/nemotron-3.5-lightning-free",
+    "opencode/hy4-flash-free"
+  ],
+  "openrouterDefaultModel": "deepseek/deepseek-chat-v3-0324:free",
+  "rubrics": [
+    {
+      "id": "market_fintech",
+      "label": "ФИНТЕХ",
+      "weight": 35,
+      "description": "Банки, платёжные системы, отчётности, ставки, регуляторика, сделки."
+    },
+    {
+      "id": "it_hype",
+      "label": "IT-ТРЕНД",
+      "weight": 30,
+      "description": "Заметные релизы AI и софта, облака, инфраструктура, технологический хайп."
+    },
+    {
+      "id": "deep_signal",
+      "label": "РАЗБОР",
+      "weight": 25,
+      "description": "Важный тренд с цифрами и практическим выводом для рынка и разработчиков."
+    },
+    {
+      "id": "light_irony",
+      "label": "ИРОНИЯ",
+      "weight": 10,
+      "description": "Короткое ироничное наблюдение или профильная шутка на базе реального свежего события из IT или финансов."
+    }
+  ],
+  "sources": {
+    "rss": [
+      {
+        "url": "https://news.ycombinator.com/rss",
+        "name": "Hacker News",
+        "topic": "it"
+      },
+      {
+        "url": "https://techcrunch.com/category/fintech/feed/",
+        "name": "TechCrunch Fintech",
+        "topic": "fintech"
+      },
+      {
+        "url": "https://www.finextra.com/rss/headlines.aspx",
+        "name": "Finextra",
+        "topic": "fintech"
+      },
+      {
+        "url": "https://www.pymnts.com/feed/",
+        "name": "PYMNTS",
+        "topic": "fintech"
+      },
+      {
+        "url": "https://www.theverge.com/rss/index.xml",
+        "name": "The Verge",
+        "topic": "it"
+      },
+      {
+        "url": "https://feeds.arstechnica.com/arstechnica/index",
+        "name": "Ars Technica",
+        "topic": "it"
+      },
+      {
+        "url": "https://habr.com/ru/rss/news/?fl=ru",
+        "name": "Habr News",
+        "topic": "it"
+      },
+      {
+        "url": "https://www.cio.com/feed/",
+        "name": "CIO",
+        "topic": "it"
+      }
+    ],
+    "googleNewsQueries": [
+      {
+        "query": "финтех банки ИИ",
+        "hl": "ru",
+        "gl": "RU",
+        "ceid": "RU:ru",
+        "topic": "fintech"
+      },
+      {
+        "query": "ЦБ РФ платежи СБП",
+        "hl": "ru",
+        "gl": "RU",
+        "ceid": "RU:ru",
+        "topic": "fintech"
+      },
+      {
+        "query": "fintech AI payments",
+        "hl": "en-US",
+        "gl": "US",
+        "ceid": "US:en",
+        "topic": "fintech"
+      },
+      {
+        "query": "AI infrastructure tech startups",
+        "hl": "en-US",
+        "gl": "US",
+        "ceid": "US:en",
+        "topic": "it"
+      },
+      {
+        "query": "banks regulation rates digitization",
+        "hl": "en-US",
+        "gl": "US",
+        "ceid": "US:en",
+        "topic": "market"
+      }
+    ],
+    "telegramChannels": [
+      {
+        "username": "banksta",
+        "topic": "fintech"
+      },
+      {
+        "username": "markettwits",
+        "topic": "market"
+      },
+      {
+        "username": "addmeto",
+        "topic": "it"
+      },
+      {
+        "username": "data_secrets",
+        "topic": "it"
+      },
+      {
+        "username": "devby",
+        "topic": "it"
+      }
+    ]
+  },
+  "dedup": {
+    "maxStoredUrls": 400,
+    "maxStoredTopics": 40,
+    "titleSimilarityThreshold": 0.72
+  }
+}

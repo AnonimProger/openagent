@@ -63,7 +63,9 @@
 
 ## Ограничения облачного запуска
 
-Запрещено изменять и удалять защищённые файлы: `functions/`, `.github/workflows/ai-agent.yml`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json` и блок `#ai-chat` в `index.html`. Это ограничение действует и для агента в облачном запуске, и для задач, запущенных из интерфейса.
+Запрещено изменять и удалять защищённые файлы: `functions/`, `.github/workflows/ai-agent.yml`, `.github/workflows/fintech-autopost.yml`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json` и блок `#ai-chat` в `index.html`. Это ограничение действует и для агента в облачном запуске, и для задач, запущенных из интерфейса.
+
+Файлы `fintech_bot/config.json` и `fintech_bot/editorial_prompt.md` разрешено редактировать через чат OpenAgent только по прямому запросу пользователя.
 
 ## Расположение
 
