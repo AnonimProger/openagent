@@ -1,21 +1,9 @@
 {
-  "id": "",
-  "mode": "edit",
+  "id": "c2afff4a-5373-4f55-b3c1-1ee28d43afa3",
+  "mode": "chat",
   "status": "ok",
-  "reply": "Реализовано крупное обновление OpenAgent:\n- Добавлен раннер scripts/agent-runner.mjs с тёплой сессией через служебный GitHub issue, классификацией ошибок (rate_limit, timeout, no_reply, runtime_error), безопасным откатом изменений и записью структурированного отчёта в last_reply.json.\n- Workflow .github/workflows/ai-agent.yml переведён на 3 последовательные попытки на разных раннерах (attempt_1/2/3) с передачей payload и ошибок между попытками, включены permissions contents/issues/actions и ограничение защищённых файлов.\n- Обновлён и расширен API Cloudflare Pages: общий модуль _shared.js; agent.js маршрутизирует задачи в тёплый раннер или dispatch; status.js отдаёт состояние, попытку, шаги, тайминги, тёплую сессию, остаток лимита API и отчёт (включая ошибки); добавлены cancel.js (остановка запуска и усыпление раннера), files.js (список/загрузка/удаление файлов до 2 МБ), commits.js (последние 12 коммитов, diff и безопасный откат через агента).\n- В index.html добавлены: вкладка «Коммиты» с diff и подтверждением отката, бейдж тёплого раннера с таймером и кнопкой «Усыпить», кнопка остановки задачи, отображение попыток «Попытка N/3», авто-повтор при сбоях и watchdog тёплого раннера, восстановление активной задачи после перезагрузки, черновики по режимам, быстрые команды, переключатель контекста (до 20 сообщений), кнопки копирования кода, кнопка «Повторить» у ошибок/отмены, индикатор API-лимита; загрузка и удаление файлов переведены на /api/files с прогрессом и мгновенным обновлением списка.\n- Обновлены AGENTS.md (новый формат last_reply.json, поля status/errorType/attemptsUsed/runId, защищённые файлы) и README.md (новые возможности, API и права токенов).",
-  "changed_files": [
-    ".github/workflows/ai-agent.yml",
-    "AGENTS.md",
-    "README.md",
-    "functions/api/_shared.js",
-    "functions/api/agent.js",
-    "functions/api/cancel.js",
-    "functions/api/commits.js",
-    "functions/api/files.js",
-    "functions/api/status.js",
-    "index.html",
-    "last_reply.json",
-    "scripts/agent-runner.mjs"
-  ],
-  "note": "Проверьте в GitHub: права GITHUB_PAT (contents, issues, actions read/write) и permissions workflow; создайте/проверьте метку openagent-queue при первом запуске; вручную протестируйте тёплую сессию, отмену задачи, загрузку/удаление файлов и откат коммита."
+  "reply": "В `.github/workflows/ai-agent.yml` добавлена защита от падений агента в GitHub Actions — повторные попытки на свежих раннерах:\n\n1. **Три последовательных job'а: `attempt_1`, `attempt_2`, `attempt_3`** вместо одного запуска.\n2. **Автоматический retry между job'ами.** `attempt_1` отдаёт `outputs.result` (`success` / `retry` / `failed`), `retry_payload_b64` и `last_error`. Следующий job запускается только если `needs.attempt_1.outputs.result == 'retry'` (аналогично для `attempt_2` → `attempt_3`).\n3. **Свежий раннер и новый IP на каждую попытку.** Каждый attempt — отдельный `runs-on: ubuntu-latest`, то есть при rate limit/сетевом сбое агент перезапускается на другом раннере, а не в том же окружении.\n4. **Передача задачи и ошибки между попытками.** В `attempt_2`/`attempt_3` через env передаются `INITIAL_PAYLOAD_B64` из `retry_payload_b64` предыдущего job'а, `PREVIOUS_ERROR` из `last_error`, а также `ATTEMPT_NUM` (2/3) и `MAX_ATTEMPTS: 3`.\n5. **Лимиты времени.** `timeout-minutes: 15` на job, `OPENCODE_TIMEOUT_SEC: 240` на запуск `opencode`, чтобы зависший процесс не висел и не убивал весь workflow.\n6. **Concurrency-группа** `openagent-runner` с `cancel-in-progress: false` — параллельные запуски не конфликтуют друг с другом.\n7. **Кеширование OpenCode и зависимостей** (`actions/cache@v4` для `~/.opencode`, `~/.local/share/opencode`, `~/.cache/opencode`, `~/.npm`) и установка OpenCode только если его нет — быстрее и стабильнее старт на каждом новом раннере.\n8. **Права workflow**: `contents: write`, `issues: write`, `actions: read` — чтобы агент мог коммитить результат и работать с warm-очередью через issue.\n9. **Общий `AGENT_SYSTEM_SUFFIX`** с ограничением защищённых файлов продублирован в каждом attempt.\n10. **Финальный отчёт при провале** (уже в `scripts/agent-runner.mjs`): после 3 попыток записывается `last_reply.json` со `status: \"error\"`, `errorType` (`rate_limit`, `timeout`, `no_reply`, `runtime_error`), `attemptsUsed` и `runId`, чтобы пользователь видел причину, а не молчание.\n\nИтог: вместо одного хрупкого запуска теперь до 3 попыток на разных раннерах с сохранением задачи, ошибок и лимитов по времени, плюс кеш и понятный отчёт о финальной ошибке.\n\nДля полной картины: в `agent-runner.mjs` также добавлены классификация ошибок (включая rate limit по логу), пауза 6 секунд перед retry, `pushWithRetry` с `pull --rebase` и warm-сессия через служебный issue, чтобы несколько запросов подряд обслуживались без постоянного перезапуска.",
+  "attemptsUsed": 1,
+  "runId": 51578729132,
+  "completedAt": "2026-12-24T11:49:34.444Z"
 }
