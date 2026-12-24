@@ -1277,6 +1277,35 @@
     }
     .agent-foot-row button:hover { background: var(--inline-bg); color: var(--text); }
 
+    .agent-mode {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin-bottom: 12px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+    }
+    .agent-mode-btn {
+      min-height: 32px;
+      padding: 5px 8px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 560;
+      line-height: 1.25;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .agent-mode-btn:hover { color: var(--text); }
+    .agent-mode-btn[aria-checked="true"] {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
     #history-prompt {
       display: block;
       width: 100%;
@@ -1316,6 +1345,37 @@
       margin-top: 10px;
       color: var(--muted);
       font-size: 11.5px;
+    }
+    .task-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .task-status-dot {
+      flex: none;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--faint);
+    }
+    .task-status.queued .task-status-dot,
+    .task-status.in_progress .task-status-dot {
+      background: var(--accent);
+      animation: task-pulse 1.2s ease-in-out infinite;
+    }
+    .task-status.completed .task-status-dot { background: var(--success); }
+    .task-status.failed .task-status-dot { background: var(--danger); }
+    @keyframes task-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
     }
 
     /* Gate & confirm dialogs */
@@ -1815,11 +1875,19 @@
         <span id="history-count">0 сообщений</span>
         <button id="history-clear" type="button">Очистить историю</button>
       </div>
+      <div class="agent-mode" role="radiogroup" aria-label="Режим работы агента">
+        <button class="agent-mode-btn" type="button" role="radio" aria-checked="true" data-agent-mode="chat">Чат (только вопросы)</button>
+        <button class="agent-mode-btn" type="button" role="radio" aria-checked="false" data-agent-mode="edit">Редактирование</button>
+      </div>
       <label class="sr-only" for="history-prompt">Сообщение агенту</label>
-      <textarea id="history-prompt" rows="3" placeholder="Опишите, что нужно изменить…"></textarea>
+      <textarea id="history-prompt" rows="3" placeholder="Задайте вопрос агенту…"></textarea>
       <div class="agent-send-row">
         <span class="agent-send-hint">Ctrl + Enter — отправить</span>
         <button id="history-send" type="button">Отправить агенту</button>
+      </div>
+      <div id="task-status" class="task-status" role="status" aria-live="polite" hidden>
+        <span class="task-status-dot" aria-hidden="true"></span>
+        <span id="task-status-text"></span>
       </div>
       <div id="history-status" role="status" aria-live="polite"></div>
     </footer>
@@ -1846,6 +1914,9 @@
       const historyPrompt = document.getElementById('history-prompt');
       const historySend = document.getElementById('history-send');
       const historyStatus = document.getElementById('history-status');
+      const taskStatus = document.getElementById('task-status');
+      const taskStatusText = document.getElementById('task-status-text');
+      const modeButtons = Array.from(document.querySelectorAll('[data-agent-mode]'));
 
       const gate = document.getElementById('agent-gate');
       const gateForm = document.getElementById('agent-gate-form');
@@ -1859,6 +1930,13 @@
       let unlocked = false;
       let sending = false;
       let pendingUnlockCallbacks = [];
+      let agentMode = 'chat';
+      try {
+        const savedMode = localStorage.getItem('ai_agent_mode');
+        if (savedMode === 'chat' || savedMode === 'edit') agentMode = savedMode;
+      } catch (e) {}
+      let pollToken = 0;
+      let pollTimer = null;
 
       let history = [];
       try {
@@ -1899,6 +1977,135 @@
         requestAnimationFrame(() => {
           historyList.scrollTop = historyList.scrollHeight;
         });
+      }
+
+      function applyMode(mode) {
+        agentMode = mode === 'edit' ? 'edit' : 'chat';
+        modeButtons.forEach((button) => {
+          const active = button.dataset.agentMode === agentMode;
+          button.setAttribute('aria-checked', String(active));
+        });
+        historyPrompt.placeholder = agentMode === 'chat'
+          ? 'Задайте вопрос агенту…'
+          : 'Опишите, что нужно изменить…';
+        try {
+          localStorage.setItem('ai_agent_mode', agentMode);
+        } catch (e) {}
+      }
+
+      function setTaskStatus(state, text) {
+        taskStatus.hidden = !text;
+        taskStatus.className = `task-status${state ? ` ${state}` : ''}`;
+        taskStatusText.textContent = text || '';
+      }
+
+      function stopPolling() {
+        pollToken += 1;
+        if (pollTimer) {
+          clearTimeout(pollTimer);
+          pollTimer = null;
+        }
+      }
+
+      function extractReply(data) {
+        const rawValue = data && data.reply != null ? data.reply
+          : data && data.content != null ? data.content
+          : '';
+        if (rawValue == null) return '';
+        const raw = typeof rawValue === 'string' ? rawValue : JSON.stringify(rawValue);
+        const trimmed = raw.trim();
+        if (!trimmed) return '';
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (typeof parsed === 'string') return parsed.trim();
+          if (parsed && typeof parsed === 'object') {
+            const keys = ['reply', 'message', 'report', 'text', 'content', 'summary', 'answer'];
+            for (const key of keys) {
+              if (typeof parsed[key] === 'string' && parsed[key].trim()) return parsed[key].trim();
+            }
+          }
+        } catch (e) {}
+        return trimmed;
+      }
+
+      function startStatusPolling(taskSecret, dispatchedAt) {
+        stopPolling();
+        const token = pollToken;
+        let attempts = 0;
+        const maxAttempts = 150;
+        const since = dispatchedAt ? encodeURIComponent(dispatchedAt) : '';
+
+        setTaskStatus('queued', 'Задача поставлена в очередь…');
+
+        const poll = async () => {
+          if (token !== pollToken) return;
+          attempts += 1;
+          try {
+            const res = await fetch(`/api/status${since ? `?since=${since}` : ''}`, {
+              headers: {
+                'Accept': 'application/json',
+                'Authorization': `Bearer ${taskSecret}`
+              },
+              cache: 'no-store'
+            });
+            if (token !== pollToken) return;
+
+            if (res.status === 401 || res.status === 403) {
+              setTaskStatus('failed', 'Не удалось проверить статус: нужен пароль администратора.');
+              return;
+            }
+
+            let data = {};
+            try {
+              data = await res.json();
+            } catch (e) {}
+
+            if (!res.ok) {
+              if (attempts < 5) {
+                pollTimer = setTimeout(poll, 4000);
+              } else {
+                setTaskStatus('failed', `Ошибка проверки статуса: ${data.error || `HTTP ${res.status}`}`);
+              }
+              return;
+            }
+
+            const status = data.status || 'queued';
+            if (status === 'queued') {
+              setTaskStatus('queued', 'Задача в очереди…');
+            } else if (status === 'in_progress') {
+              setTaskStatus('in_progress', 'Агент работает над задачей…');
+            } else if (status === 'completed') {
+              const reply = extractReply(data);
+              const failed = data.conclusion && !['success', 'neutral'].includes(data.conclusion);
+              if (reply) {
+                addMessage(failed ? 'error' : 'assistant', reply);
+              } else if (failed) {
+                addMessage('error', `Задача завершилась с ошибкой (${data.conclusion}).`);
+              } else {
+                addMessage('assistant', 'Задача выполнена, но файл last_reply.json пуст или не найден.');
+              }
+              setTaskStatus(failed ? 'failed' : 'completed', failed ? 'Задача завершилась с ошибкой.' : 'Задача выполнена.');
+              return;
+            } else {
+              setTaskStatus('in_progress', `Статус: ${status}`);
+            }
+
+            if (attempts >= maxAttempts) {
+              setTaskStatus('failed', 'Превышено время ожидания ответа агента.');
+              return;
+            }
+            pollTimer = setTimeout(poll, 4000);
+          } catch (e) {
+            if (token !== pollToken) return;
+            if (attempts < maxAttempts) {
+              pollTimer = setTimeout(poll, 5000);
+            } else {
+              setTaskStatus('failed', 'Ошибка сети при проверке статуса.');
+            }
+          }
+        };
+
+        pollTimer = setTimeout(poll, 1500);
       }
 
       function renderHistory() {
@@ -2058,6 +2265,7 @@
       }
 
       function clearUnlockState() {
+        stopPolling();
         unlocked = false;
         secret = '';
         pendingUnlockCallbacks = [];
@@ -2082,6 +2290,14 @@
         lock: lockAccess,
         invalidate: invalidateSecret
       };
+
+      modeButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          applyMode(button.dataset.agentMode);
+          historyPrompt.focus();
+        });
+      });
+      applyMode(agentMode);
 
       launcher.addEventListener('click', () => {
         if (!unlocked) {
@@ -2166,6 +2382,7 @@
           return;
         }
 
+        const selectedMode = agentMode;
         const enrichedPrompt = buildPromptWithContext(history.slice(), prompt);
         addMessage('user', prompt);
         historyPrompt.value = '';
@@ -2181,7 +2398,7 @@
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${secret}`
             },
-            body: JSON.stringify({ prompt: enrichedPrompt })
+            body: JSON.stringify({ prompt: enrichedPrompt, mode: selectedMode })
           });
 
           let data = {};
@@ -2190,9 +2407,12 @@
           } catch (e) {}
 
           if (res.ok) {
-            const reply = 'Задача запущена. Агент обновит сайт в течение 1–2 минут.';
+            const reply = selectedMode === 'chat'
+              ? 'Вопрос отправлен агенту. Ответ появится в чате после завершения.'
+              : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.';
             historyStatus.textContent = reply;
             addMessage('assistant', reply);
+            startStatusPolling(secret, data.dispatchedAt || new Date().toISOString());
           } else {
             let errorText = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
             if (res.status === 401) {
@@ -2741,7 +2961,7 @@
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${secret}`
             },
-            body: JSON.stringify({ prompt: buildDeletePrompt(file) })
+            body: JSON.stringify({ prompt: buildDeletePrompt(file), mode: 'edit' })
           });
 
           let data = {};
@@ -2897,7 +3117,7 @@
               'Content-Type': 'application/json',
               'Authorization': `Bearer ${secret}`
             },
-            body: JSON.stringify({ prompt: buildUploadPrompt(items) })
+            body: JSON.stringify({ prompt: buildUploadPrompt(items), mode: 'edit' })
           });
 
           let data = {};
