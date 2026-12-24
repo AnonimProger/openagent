@@ -1,16 +1,9 @@
 {
-  "id": "",
-  "mode": "edit",
+  "id": "f7606f74-fc05-4047-a829-c92ea24dfbd7",
+  "mode": "chat",
   "status": "ok",
-  "reply": "Исправил механику тёплого раннера и убрал молчаливые дубли Actions.\n\nПочему создавался новый раннер при каждом вопросе:\n- После ответа раннер переходил в warm и ждал задачу в служебном issue, но Cloudflare-функция не могла передать ему комментарий и молча возвращала null, после чего делала repository_dispatch — новый запуск Actions.\n- В issue [OpenAgent Runtime Queue] не было ни одного комментария с задачей, то есть попытка записи/чтения очереди через GitHub Issues API не проходила (чаще всего не хватает прав GITHUB_PAT «Issues: Read and write» или «Actions: Read»).\n- concurrency в GitHub не подклеивает новый запуск к активному, а ставит его в очередь, поэтому каждый dispatch создавал отдельный runner.\n- Дополнительно мешали короткий TTL 180 секунд, гонка опроса комментариев в раннере и прежний watchdog, который мог форсировать новый запуск.\n\nЧто изменено в коде:\n- functions/api/agent.js: tryWarmRunner теперь различает отсутствие очереди, истёкшее окно и реальные ошибки GitHub API. При ошибке чтения очереди, проверки run или отправки комментария возвращается понятная ошибка 502 с подсказкой, какой право GITHUB_PAT нужно выдать; молчаливый dispatch в этом случае больше не делается.\n- functions/api/agent.js: состояние busy теперь тоже принимает задачу комментарием в тот же активный раннер (если run реально in_progress), а не запускает второй Actions.\n- functions/api/_shared.js: добавлена диагностика ошибок GitHub Issues API (getQueueIssueInfo / getRunnerStateDetailed).\n- scripts/agent-runner.mjs: раннер запоминает последний обработанный id комментария и опрашивает новые комментарии без потери задач на границе запуска; TTL тёплой сессии по умолчанию увеличен до 300 секунд; состояние busy держится с запасом на время выполнения задачи.\n- .github/workflows/ai-agent.yml: WARM_TTL_SEC увеличен с 180 до 300, timeout job'ов attempt_1/2/3 — до 20 минут.\n- index.html: если раннер busy, отправка сразу уходит в очередь того же запуска; для истекающей тёплой сессии ожидание сохранено.\n- README.md: обновлено описание тёплой сессии и диагностики.\n\nПроверки:\n- Синтаксис всех inline-скриптов index.html и scripts/agent-runner.mjs — OK; импорт всех Cloudflare Functions — OK.\n- Мок-тесты /api/agent: warm и busy уходят комментарием в тот же run без dispatch; ошибки Issues API 403 и комментирования дают 502 без создания нового запуска; idle/истёкшее окно/завершённый run корректно делают dispatch; forceNewRun обходит warm.\n- Мок-тесты раннера: новые комментарии обрабатываются, старые и повторные requestId игнорируются, sleep останавливает цикл, сохраняются состояния busy/warm/idle.\n\nВажно для работы после деплоя: в Cloudflare Pages у GITHUB_PAT должны быть права Issues: Read and write, Actions: Read и Contents: Read and write; после изменения прав обновите переменные окружения и передеплойте Functions. Если прав не хватает, чат теперь покажет точную ошибку GitHub API вместо создания нового раннера.",
-  "changed_files": [
-    ".github/workflows/ai-agent.yml",
-    "functions/api/_shared.js",
-    "functions/api/agent.js",
-    "index.html",
-    "scripts/agent-runner.mjs",
-    "README.md",
-    "last_reply.json"
-  ],
-  "note": "Проверьте в Cloudflare Pages права GITHUB_PAT: Issues Read and write, Actions Read, Contents Read and write, затем передеплойте Functions. После этого задайте два вопроса подряд: второй должен уйти в тот же run (via: warm_runner), а в issue [OpenAgent Runtime Queue] появится комментарий OPENAGENT_TASK."
+  "reply": "Привет! Проверка успешно пройдена: я на связи и готов отвечать на вопросы. Файлы проекта не изменялись.",
+  "attemptsUsed": 1,
+  "runId": 51594381264,
+  "completedAt": "2026-12-24T13:26:00.656Z"
 }
