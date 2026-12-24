@@ -23,6 +23,11 @@ import feedparser
 import requests
 from bs4 import BeautifulSoup
 
+try:
+    import clusterer
+except ImportError:  # pragma: no cover - executed when imported as package
+    from fintech_bot import clusterer  # type: ignore
+
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -478,9 +483,58 @@ def main() -> int:
     ]
     last_rubric = published_posts[-1].get("rubric") if published_posts else None
 
+    # Stage 1b: cross-source clustering + SignalScore gate (>= 50 to call LLM).
+    clusters_payload: List[Dict[str, Any]] = []
+    max_signal_score = 0
+    signal_gate_passed = True  # fail-open: if clusterer breaks, legacy flow continues
+    try:
+        candidates, clusters, signal_gate_passed = clusterer.enrich_candidates(
+            candidates, recent_topics, config
+        )
+        compact_clusters: List[Dict[str, Any]] = []
+        for cluster in clusters[:10]:
+            compact_items = []
+            for item in cluster.get("items") or []:
+                compact_items.append(
+                    {
+                        "title": item.get("title", ""),
+                        "url": item.get("url", ""),
+                        "canonical_url": item.get("canonical_url", ""),
+                        "source": item.get("source", ""),
+                        "source_type": item.get("source_type", ""),
+                        "topic": item.get("topic", ""),
+                        "published_at": item.get("published_at"),
+                        "summary": truncate_text(str(item.get("summary", "")), 300),
+                    }
+                )
+            compact_clusters.append(
+                {
+                    "cluster_id": cluster["cluster_id"],
+                    "title": cluster["title"],
+                    "summary": cluster["summary"],
+                    "topic": cluster["topic"],
+                    "entities": cluster["entities"],
+                    "sources": cluster["sources"],
+                    "source_count": cluster["source_count"],
+                    "urls": cluster["urls"],
+                    "published_at": cluster["published_at"],
+                    "signal_score": cluster["signal_score"],
+                    "signal": cluster["signal"],
+                    "combined_text": cluster["combined_text"],
+                    "items": compact_items,
+                }
+            )
+        clusters_payload = compact_clusters
+        max_signal_score = clusters[0]["signal_score"] if clusters else 0
+    except Exception as exc:  # noqa: BLE001 - signal scoring must never kill collection
+        log.warning("Clusterer failed (%s), continuing without SignalScore gate", type(exc).__name__)
+
     payload = {
         "collectedAt": datetime.now(timezone.utc).isoformat(),
         "candidates": candidates,
+        "clusters": clusters_payload,
+        "maxSignalScore": max_signal_score,
+        "signalGatePassed": signal_gate_passed,
         "recentlyPublishedTopics": recent_topics,
         "lastRubric": last_rubric,
         "newTelegramLastIds": new_telegram_last_ids,
@@ -504,6 +558,9 @@ def main() -> int:
                 "errors": telegram_errors,
             },
             "totalCandidates": len(candidates),
+            "clusters": len(clusters_payload),
+            "maxSignalScore": max_signal_score,
+            "signalGatePassed": signal_gate_passed,
         },
     }
 

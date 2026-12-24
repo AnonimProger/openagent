@@ -1,49 +1,59 @@
-# FinAl Autopost
+# FinAl Autopost v2
 
-Автономная система автопостинга для FinTech и IT Telegram-канала **FinAl** (`@StonksFinAl`). Бот-публикатор: `@openfinalbot`.
+Автономная система автопостинга для FinTech и IT Telegram-канала **FinAl** (`@StonksFinAl`), точка отстройки **«Деньги × Архитектура»**. Бот-публикатор: `@openfinalbot`.
 
-## Как это работает
+## Архитектура конвейера
 
-1. `collector.py` собирает свежие материалы из RSS, Google News RSS и публичных Telegram-каналов (`t.me/s/<username>`), дедуплицирует и ранжирует кандидатов.
-2. `generate_post.py` просит LLM выбрать лучшую тему и написать пост в Telegram HTML. Поддерживаются OpenAI-совместимый API (OpenRouter или любой `LLM_BASE_URL`) и OpenCode CLI с цепочкой fallback-моделей. Выход с кодом `42` означает, что GitHub Actions должен повторить попытку на свежем раннере.
-3. `cover_generator.py` рисует обложку 1200x675: модульную карточку (`card`) или AI-иллюстрацию (`ai_photo`) с откатом на карточку.
-4. `publisher.py` чистит HTML, отправляет пост в Telegram, а в боевом режиме атомарно обновляет `state.json`.
-5. `.github/workflows/fintech-autopost.yml` запускает пайплайн по расписанию (11:30 и 19:30 МСК) в три последовательных job (`attempt_1`..`attempt_3`).
+1. **Сбор и кластеризация** — `collector.py` собирает RSS, Google News и публичные Telegram-каналы (как индикатор резонанса, не для рерайта), дедуплицирует и вызывает `clusterer.py`: кросс-языковая кластеризация по алиасам сущностей и TF-IDF косинусу, затем `SignalScore` (0–100).
+   - `SignalScore < 50` — слот пропускается без вызова LLM (`should_post: false`).
+   - `SignalScore >= 70` — флагманский режим (`deep_signal`, полный текст + живой график).
+   - Компоненты: `S_cluster` (0–30), `S_source` (0–25), `S_quant` (0–20), `S_fit` (0–15), `S_novelty` (-30…+10).
+2. **Полный текст** — `extractor.py` (trafilatura с откатом на BeautifulSoup) извлекает 4–6 тыс. знаков первоисточников для топ-кластеров. Извлечённый текст — эталон для фактчекинга.
+3. **Рыночные данные и визуал** — `enricher.py` подтягивает реальные ряды из бесплатных API: MOEX ISS, ЦБ РФ, FRED CSV, SEC EDGAR XBRL, CoinGecko Demo, Finnhub Free. **yfinance/Yahoo Finance не используется** (блокирует облачные IP, HTTP 429). `visual_router.py` выбирает формат: анимированный MP4-график (matplotlib + ffmpeg, 4–6 сек), PNG-график, KPI-карточка, чистый текст или нативный опрос, соблюдая антимонотонность (не более двух одинаковых форматов подряд).
+4. **Генерация и верификация** — `generate_post.py` (OpenAI-совместимый API или OpenCode CLI с fallback-моделями) получает кандидатов, кластеры, полный текст и рыночные данные. `verifier.py` до публикации проверяет каждое число (regex + нормализация единиц: `12,4 млрд -> 1.24e10`), ИИ-штампы, Markdown-артефакты, баланс HTML, лимит длины и наличие ссылки. При ошибках — до 2 итераций самокоррекции с конкретным списком ошибок; при повторном провале публикация отменяется. Выход с кодом `42` — сигнал workflow повторить попытку на свежем раннере.
+5. **Премодерация** — `publisher.py` умеет отправлять готовый черновик в Cloudflare Worker (`MODERATION_ENABLED=true`, `MODERATION_WORKER_URL`, `MODERATION_SECRET`) для одного клика в `FinAlTesting`. Worker (`cloudflare/final_moderation_worker/`) проверяет `X-Telegram-Bot-Api-Secret-Token`, белый список `ADMIN_TG_USER_IDS`, отвечает на `answerCallbackQuery`, кэширует серверный `file_id`, публикует по нему без повторной загрузки, ведёт `chat_member`-атрибуцию по именным invite-ссылкам и по Cron раз в 15 минут применяет асимметричный таймаут: верифицированные посты `SignalScore >= 70` — автопубликация через 90 минут; `light_irony`, посты с предупреждениями верификатора или `SignalScore < 70` — автоотмена через 120 минут.
+6. **Память и самооптимизация** — `state.json` хранит `visualFormat`, `signalScore`, `verifier_passed`. `analytics_feedback.py` (Вс 22:00 МСК) парсит `t.me/s/StonksFinAl`, считает ERR48/ERV/R-индекс и обновляет веса рубрик в `config.json` через EMA (`alpha=0.25`), шаг ±4 п.п., порог холодного старта ≥5 постов на рубрику и полы исследования из `analytics.bounds`. `longread_draft.py` (Пт 18:00 МСК) готовит полуфабрикат лонгрида `fintech_bot/longreads/YYYY-WW.md` и 5 заголовков под Хабр, VC.ru и Smart-Lab — только для ручной редактуры.
 
 ## Секреты GitHub
 
-Добавьте в `Settings -> Secrets and variables -> Actions`:
-
 | Секрет | Назначение |
 | --- | --- |
-| `TG_BOT_TOKEN` | Токен бота-публикатора. Передаётся только в шаг `Publish to Telegram`. |
+| `TG_BOT_TOKEN` | Токен бота-публикатора. В `fintech-autopost.yml` передаётся только в шаг `Publish to Telegram`; в `final-analytics.yml` используется для `getChatMemberCount`. |
 | `TG_CHANNEL_ID` | ID или username боевого канала; если пусто, используется `@StonksFinAl`. |
 | `TG_TEST_CHANNEL_ID` | ID приватного тестового канала `FinAlTesting`. |
 | `OPENROUTER_API_KEY` | Опционально: ключ OpenRouter для обхода бесплатных лимитов OpenCode. |
-| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Опционально: любой OpenAI-совместимый API (например GitHub Models). Если ключ задан, сначала пробуется он, затем OpenCode CLI. |
+| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Опционально: любой OpenAI-совместимый API. |
+| `COINGECKO_API_KEY` | Опционально: Demo-ключ CoinGecko (10 000 вызовов/мес). |
+| `FINNHUB_API_KEY` | Опционально: Finnhub Free (котировки). |
+| `MODERATION_ENABLED`, `MODERATION_WORKER_URL`, `MODERATION_SECRET` | Включают отправку черновика в Worker. |
 
-Токены и приватный ID тестового канала не должны попадать в код, конфиг, логи или документацию. В workflow `TG_BOT_TOKEN` доступен только шагу публикации, а шаги сбора, генерации и обложек не получают Telegram-секретов.
+Токены и приватный ID тестового канала не должны попадать в код, конфиг, логи или документацию.
 
-## Настройка источников в `config.json`
+> Важно: `.github/workflows/fintech-autopost.yml` — защищённый файл, агент его не изменяет. Текущее расписание (08:30 и 16:30 UTC = 11:30 и 19:30 МСК) и отсутствие передачи `MODERATION_*` в шаг публикации нужно поправить владельцу репозитория вручную: целевые слоты 08:45 / 13:00 / 19:00 МСК, а в шаг `Publish to Telegram` добавить `MODERATION_ENABLED`, `MODERATION_WORKER_URL`, `MODERATION_SECRET`. Новые модули уже вызываются существующими шагами (`collector.py`, `generate_post.py`, `cover_generator.py`, `publisher.py`) без правки workflow.
 
-- RSS: добавьте или удалите объект в `sources.rss` вида `{"url": "https://...", "name": "Название", "topic": "fintech|it|market"}`.
-- Google News: редактируйте `sources.googleNewsQueries`: `{"query": "финтех банки ИИ", "hl": "ru", "gl": "RU", "ceid": "RU:ru", "topic": "fintech"}`. Запрос автоматически дополняется `when:2d`.
-- Telegram: добавьте публичный канал с включённым веб-превью в `sources.telegramChannels`: `{"username": "имя_без_собаки", "topic": "fintech|it|market"}`.
-- Лимиты дедупликации и хранения: блок `dedup` (`maxStoredUrls`, `maxStoredTopics`, `titleSimilarityThreshold`).
-- Окно свежести: `lookbackHours` (по умолчанию 36 часов).
+## Настройка `config.json`
 
-## Обложки
+- `signals` — порог `minSignalScore`, флагманский `flagshipScore`, параметры кластеризации.
+- `visual` — антимонотонность и параметры видео (4 fps, 5 сек, 1200×675).
+- `verifier` — `maxCorrections`, `failOpen` (по умолчанию `false`).
+- `moderation` — таймауты 90/120 минут, Cron 15 минут, до 3 попыток.
+- `analytics` — `alpha`, `maxStepPp`, `minPostsPerRubric`, `bounds`.
+- `contentPlan` — ритм 10–12 постов + 2 опроса + дайджест, пиковые слоты МСК и месячные фокусы.
+- `externalFunnels` — разрешённые площадки и запрещённые в РФ с 01.01.2027 инструменты (Telegram Ads, посевы Telega.in, ВП, бартер, розыгрыши).
+- `sources` — RSS (включая официальные ЦБ РФ, MOEX, OpenAI, DeepMind, Hugging Face), Google News-запросы (включая перехват анонсов Anthropic), Telegram-каналы только как индикатор резонанса (`telegramSignalOnly`).
 
-- `coverMode`: `"card"` (основной, минималистичная модульная карточка) или `"ai_photo"` (иллюстрация Pollinations с автоматическим откатом на карточку при ошибке).
-- `coverTheme`: `"dark"` (фон `#111418`) или `"light"` (белый фон), акцент `#D9533F`.
-- Свой кириллический шрифт можно положить в `fintech_bot/assets/fonts/` (Bold и Regular `.ttf`). Иначе используются DejaVu Sans / Liberation Sans на Linux и Segoe UI / Arial на Windows.
+## Обложки и форматы
+
+- `visual_format`: `video_chart` (MP4 `fintech_cover.mp4`), `image_chart`, `kpi_card`, `plain_text`, `poll`.
+- `light_irony` всегда публикуется чистым текстом без обложки.
+- `coverMode`: `"card"` или `"ai_photo"`; `coverTheme`: `"dark"` / `"light"`; шрифты в `fintech_bot/assets/fonts/`.
 
 ## Безопасная ручная проверка
 
-1. Откройте `Actions -> FinAl Autopost -> Run workflow`.
-2. Первый прогон: `target_channel = test`, `dry_run = true`. В artifact `final-preview-attempt-1` появятся `fintech_post.json` и `fintech_cover.png`, в логах шага публикации будет очищенный HTML и длина текста. Telegram и `state.json` не затрагиваются.
-3. Второй прогон: `target_channel = test`, `dry_run = false`. Пост с префиксом `[TEST]` уйдёт в тестовый канал, `state.json` не изменится.
-4. Только после успешной проверки запускайте `target_channel = main`. При расписании всегда используется боевой канал, а `state.json` обновляется только после ответа Telegram `"ok": true`.
+1. `Actions -> FinAl Autopost -> Run workflow`.
+2. `target_channel = test`, `dry_run = true`: artifact `final-preview-attempt-1` с `fintech_post.json` и обложкой; в логах — `signal_score`, `verifier_passed`, `visual_format`.
+3. `target_channel = test`, `dry_run = false`: пост с `[TEST]` уйдёт в тестовый канал, `state.json` не изменится.
+4. Только затем `target_channel = main`.
 
 ## Локальный запуск
 
@@ -51,6 +61,26 @@
 pip install -r fintech_bot/requirements.txt
 python fintech_bot/collector.py
 python fintech_bot/test_smoke.py
+python -m unittest fintech_bot/test_v2.py -v
 ```
 
-Переменные окружения для публикации: `TG_BOT_TOKEN`, `TARGET_CHANNEL` (`test`/`main`), `TG_TEST_CHANNEL_ID`, `TG_CHANNEL_ID`, `DRY_RUN` (`true`/`false`).
+Отдельные стадии можно запускать вручную:
+
+```bash
+python fintech_bot/clusterer.py --candidates /tmp/fintech_candidates.json --state fintech_bot/state.json
+python fintech_bot/extractor.py --candidates /tmp/fintech_candidates.json
+python fintech_bot/enricher.py --candidates /tmp/fintech_candidates.json
+python fintech_bot/verifier.py --post /tmp/fintech_post.json --sources /tmp/fintech_sources.json
+python fintech_bot/analytics_feedback.py --dry-run
+python fintech_bot/longread_draft.py --dry-run
+```
+
+Переменные окружения публикации: `TG_BOT_TOKEN`, `TARGET_CHANNEL` (`test`/`main`), `TG_TEST_CHANNEL_ID`, `TG_CHANNEL_ID`, `DRY_RUN` (`true`/`false`).
+
+## Правовой контур 2027
+
+С 1 января 2027 года в РФ запрещена реклама в Telegram (ч. 10.7 ст. 5 ФЗ № 38-ФЗ, штрафы по ч. 1 ст. 14.3 КоАП РФ для обеих сторон). Воронка роста FinAl в РФ строится только на органике: экспертный контент, нейтральный навигационный закреп, внешние текстовые площадки (Хабр, VC.ru, Smart-Lab, Дзен) через полуавтоматические лонгриды. Telegram Ads, посевы Telega.in, ВП, бартер, розыгрыши и партнёрские промокоды в российской юрисдикции не используются; их допустимо рассматривать только при таргетинге зарубежной аудитории.
+
+## Cloudflare Worker
+
+Инструкция по деплою, привязке KV, Cron и `setWebhook` с `allowed_updates: ["callback_query", "chat_member", "my_chat_member"]` — в `cloudflare/final_moderation_worker/wrangler.toml` и `cloudflare/final_moderation_worker/README.md`.

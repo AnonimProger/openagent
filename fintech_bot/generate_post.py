@@ -17,6 +17,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
+try:
+    import enricher
+    import extractor
+    import verifier
+    import visual_router
+except ImportError:  # pragma: no cover
+    from fintech_bot import enricher, extractor, verifier, visual_router  # type: ignore
+
 ANSI_RE = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
 RATE_LIMIT_MARKERS = (
     "free usage limit reached",
@@ -111,7 +119,14 @@ def validate_post(data: Any) -> Tuple[bool, str]:
             return False, "skip_reason must be non-empty string"
         return True, ""
     rubric = data.get("rubric")
-    if rubric not in ("market_fintech", "it_hype", "deep_signal", "light_irony"):
+    if rubric not in (
+        "market_fintech",
+        "it_hype",
+        "deep_signal",
+        "light_irony",
+        "poll_interactive",
+        "weekly_digest",
+    ):
         return False, "invalid rubric"
     if not isinstance(data.get("rubric_label"), str) or not data["rubric_label"].strip():
         return False, "rubric_label must be non-empty string"
@@ -124,6 +139,15 @@ def validate_post(data: Any) -> Tuple[bool, str]:
     if not isinstance(post_html, str) or not post_html.strip():
         return False, "post_html must be non-empty string"
     cover = data.get("cover")
+    if cover is None and rubric in ("poll_interactive", "weekly_digest"):
+        cover = {
+            "headline": str(data.get("topic_fingerprint") or "FinAl")[:80],
+            "subheadline": "",
+            "kpis": [],
+            "chart": {"enabled": False, "title": "", "labels": [], "values": []},
+            "image_prompt_en": "",
+        }
+        data["cover"] = cover
     if not isinstance(cover, dict):
         return False, "cover must be object"
     if not isinstance(cover.get("headline"), str) or not cover["headline"].strip():
@@ -165,6 +189,7 @@ def build_prompt(
     candidates_payload: Dict[str, Any],
     rubric_hint: str,
     output_path: Path,
+    extra_context: Optional[Dict[str, Any]] = None,
 ) -> str:
     compact_candidates = []
     for item in (candidates_payload.get("candidates") or [])[:35]:
@@ -177,14 +202,38 @@ def build_prompt(
                 "topic": item.get("topic", ""),
                 "published_at": item.get("published_at"),
                 "summary": str(item.get("summary", ""))[:300],
+                "signal_score": item.get("signal_score"),
+                "cluster_id": item.get("cluster_id"),
+            }
+        )
+    compact_clusters = []
+    for cluster in (candidates_payload.get("clusters") or [])[:5]:
+        compact_clusters.append(
+            {
+                "cluster_id": cluster.get("cluster_id"),
+                "title": cluster.get("title"),
+                "topic": cluster.get("topic"),
+                "entities": cluster.get("entities"),
+                "sources": cluster.get("sources"),
+                "source_count": cluster.get("source_count"),
+                "urls": cluster.get("urls"),
+                "signal_score": cluster.get("signal_score"),
+                "signal": cluster.get("signal"),
+                "summary": str(cluster.get("summary") or "")[:400],
             }
         )
     input_data = {
         "rubric_hint": None if rubric_hint in ("", "auto") else rubric_hint,
         "lastRubric": candidates_payload.get("lastRubric"),
         "recentlyPublishedTopics": candidates_payload.get("recentlyPublishedTopics", []),
+        "maxSignalScore": candidates_payload.get("maxSignalScore"),
         "candidates": compact_candidates,
+        "clusters": compact_clusters,
     }
+    if extra_context:
+        input_data["sourceFullText"] = extra_context.get("source_fulltext", "")
+        input_data["marketData"] = extra_context.get("enrichment", {})
+        input_data["visualHistory"] = extra_context.get("recent_visual_formats", [])
     instructions = (
         "\n\n## Дополнительные технические инструкции\n"
         f"- Целевой файл для JSON: {output_path}\n"
@@ -192,6 +241,9 @@ def build_prompt(
         "- Разрешено только записать итоговый JSON-объект в целевой файл или вывести его в stdout.\n"
         "- Ответ должен быть ровно одним валидным JSON-объектом без markdown-обёртки и без пояснений.\n"
         f"- Длина post_html от 350 до 920 символов, лимит конфига maxPostChars.\n"
+        "- Используй только числа из sourceFullText, candidates или marketData: любое число будет программно сверено с первоисточником.\n"
+        "- Если в marketData есть ряд (series) с 3+ точками, заполни cover.chart (3-6 точек) по реальным значениям ряда и укажи источник в тексте.\n"
+        "- Никаких Markdown-артефактов (** , ### , ```), только Telegram HTML (<b>, <i>, <a href>, <code>).\n"
         "\n## Входные данные (JSON)\n"
         + json.dumps(input_data, ensure_ascii=False, indent=2)
     )
@@ -332,6 +384,87 @@ def write_output(output_path: Path, data: Dict[str, Any]) -> None:
         json.dump(data, fh, ensure_ascii=False, indent=2)
 
 
+def build_live_context(
+    candidates_payload: Dict[str, Any], config: Dict[str, Any], state: Dict[str, Any], online: bool = True
+) -> Tuple[Dict[str, Any], str, Optional[Dict[str, Any]]]:
+    """Extract full text for top clusters and fetch live market series.
+
+    Returns (extra_context, source_text, enrichment). Never raises.
+    """
+    clusters = candidates_payload.get("clusters") or []
+    ranked = sorted(clusters, key=lambda c: int(c.get("signal_score") or 0), reverse=True)[:3]
+    history = []
+    for post in (state.get("publishedPosts") or [])[-5:]:
+        history.append(post.get("visualFormat") or "kpi_card")
+
+    source_parts: List[str] = []
+    enrichment: Dict[str, Any] = {"series": [], "facts": {}, "errors": []}
+    if online:
+        cluster_ids = [c.get("cluster_id") for c in ranked if c.get("cluster_id")][:2]
+        if cluster_ids:
+            try:
+                extracted = extractor.extract_clusters(candidates_payload, cluster_ids, max_urls=2)
+                for cluster in extracted.get("clusters") or []:
+                    if cluster.get("combined_text"):
+                        source_parts.append(str(cluster["combined_text"]))
+                        candidates_payload.setdefault("_sources_meta", {})[cluster.get("cluster_id")] = cluster.get("urls") or []
+            except Exception as exc:  # noqa: BLE001
+                log.warning("Full-text extraction failed: %s", type(exc).__name__)
+    if not source_parts:
+        for cluster in ranked[:3]:
+            text = str(cluster.get("combined_text") or cluster.get("summary") or "")
+            if text:
+                source_parts.append(text)
+    combined_text = "\n\n".join(source_parts)
+    if online and combined_text:
+        try:
+            enrichment = enricher.enrich(combined_text, config, fetch=True)
+            # source_text for verification includes facts pulled from APIs
+            combined_text += "\n" + json.dumps(enrichment, ensure_ascii=False)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Market enrichment failed: %s", type(exc).__name__)
+
+    extra = {
+        "source_fulltext": combined_text[:9000],
+        "enrichment": enrichment,
+        "recent_visual_formats": history,
+    }
+    return extra, combined_text, enrichment
+
+
+def generate_with_backend(
+    backend: str,
+    prompt: str,
+    args: argparse.Namespace,
+    config: Dict[str, Any],
+    redact,
+    output_path: Path,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], str]:
+    if backend == "openai_compat":
+        data, model_used, reason = try_openai_compat(prompt, config, redact)
+        if data is None:
+            return None, None, reason
+        data["modelUsed"] = model_used
+        return data, model_used, ""
+    primary = args.model
+    if not primary or primary.strip().lower() == "auto":
+        primary = config.get("defaultModel")
+    models: List[str] = []
+    for model in [primary] + list(config.get("fallbackModels") or []):
+        if model and model not in models:
+            models.append(model)
+    last_reason = "no_models"
+    for model in models:
+        log.info("Trying OpenCode model %s", model)
+        data, reason = run_opencode_model(model, prompt, output_path, args.standalone, redact)
+        if data is not None:
+            data["modelUsed"] = model
+            return data, model, ""
+        last_reason = reason
+        log.warning("Model %s failed: %s", model, reason)
+    return None, None, last_reason
+
+
 def main() -> int:
     script_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description="Generate FinAl post JSON")
@@ -342,21 +475,30 @@ def main() -> int:
         "--output", default=str(Path(tempfile.gettempdir()) / "fintech_post.json")
     )
     parser.add_argument("--config", default=str(script_dir / "config.json"))
+    parser.add_argument("--state", default=str(script_dir / "state.json"))
     parser.add_argument("--model", default=None)
     parser.add_argument("--rubric-hint", default="auto")
     parser.add_argument(
         "--provider", default="auto", choices=("auto", "opencode", "openai_compat")
     )
     parser.add_argument("--standalone", action="store_true")
+    parser.add_argument("--offline-context", action="store_true", help="Skip network extraction/enrichment")
     args = parser.parse_args()
 
     output_path = Path(args.output)
     candidates_path = Path(args.candidates)
     config_path = Path(args.config)
+    state_path = Path(args.state)
     redact = build_redactor()
 
     with config_path.open("r", encoding="utf-8") as fh:
         config = json.load(fh)
+    state: Dict[str, Any] = {}
+    if state_path.exists():
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            state = {}
 
     candidates_payload: Dict[str, Any] = {}
     if candidates_path.exists():
@@ -378,57 +520,127 @@ def main() -> int:
         log.info("No candidates, skipping post")
         return 0
 
+    # SignalScore gate: weak news day -> skip without spending an LLM call.
+    if candidates_payload.get("signalGatePassed") is False:
+        max_score = candidates_payload.get("maxSignalScore", 0)
+        threshold = int((config.get("signals") or {}).get("minSignalScore", 50))
+        skip = {
+            "should_post": False,
+            "skip_reason": f"signal_gate_below_threshold: max SignalScore {max_score} < {threshold}",
+            "maxSignalScore": max_score,
+            "modelUsed": None,
+        }
+        write_output(output_path, skip)
+        log.info("SignalScore gate blocked publication (max=%s < %s)", max_score, threshold)
+        return 0
+
+    extra_context, source_text, enrichment = build_live_context(
+        candidates_payload, config, state, online=not args.offline_context
+    )
     prompt = build_prompt(
         load_editorial_prompt(),
         candidates_payload,
         args.rubric_hint,
         output_path,
+        extra_context,
     )
 
     provider = args.provider
-    if provider == "auto":
-        if os.environ.get("LLM_API_KEY") or os.environ.get("OPENROUTER_API_KEY"):
-            data, model_used, reason = try_openai_compat(prompt, config, redact)
-            if data is not None:
-                data["modelUsed"] = model_used
-                write_output(output_path, data)
-                log.info("Generated post via %s", model_used)
-                return 0
-            log.warning("openai_compat unavailable (%s), falling back to OpenCode", reason)
-        provider = "opencode"
+    backends: List[str] = []
+    if provider in ("auto", "openai_compat") and (
+        os.environ.get("LLM_API_KEY") or os.environ.get("OPENROUTER_API_KEY")
+    ):
+        backends.append("openai_compat")
+    if provider in ("auto", "opencode"):
+        backends.append("opencode")
+    if provider == "openai_compat" and "openai_compat" not in backends:
+        backends = ["openai_compat"]
+    if not backends:
+        log.error("No generation backend configured")
+        return EXIT_RETRY
 
-    if provider == "openai_compat":
-        data, model_used, reason = try_openai_compat(prompt, config, redact)
-        if data is None:
-            log.error("openai_compat failed: %s", redact(reason)[:200])
-            return EXIT_RETRY
-        data["modelUsed"] = model_used
-        write_output(output_path, data)
-        log.info("Generated post via %s", model_used)
-        return 0
-
-    primary = args.model
-    if not primary or primary.strip().lower() == "auto":
-        primary = config.get("defaultModel")
-    models: List[str] = []
-    for model in [primary] + list(config.get("fallbackModels") or []):
-        if model and model not in models:
-            models.append(model)
-
-    for model in models:
-        log.info("Trying OpenCode model %s", model)
-        data, reason = run_opencode_model(
-            model, prompt, output_path, args.standalone, redact
+    data: Optional[Dict[str, Any]] = None
+    model_used: Optional[str] = None
+    last_reason = "not_started"
+    for backend in backends:
+        data, model_used, last_reason = generate_with_backend(
+            backend, prompt, args, config, redact, output_path
         )
         if data is not None:
-            data["modelUsed"] = model
-            write_output(output_path, data)
-            log.info("Generated post via %s", model)
-            return 0
-        log.warning("Model %s failed: %s", model, reason)
+            break
+        log.warning("Backend %s failed (%s)", backend, redact(last_reason)[:200])
+    if data is None:
+        log.error("All generation models/backends failed")
+        return EXIT_RETRY
 
-    log.error("All generation models/backends failed")
-    return EXIT_RETRY
+    data["modelUsed"] = model_used
+    verifier_cfg = config.get("verifier") or {}
+    max_attempts = int(verifier_cfg.get("maxCorrections", 2))
+    verification: Dict[str, Any] = {"passed": True, "errors": [], "warnings": []}
+    accepted_backend = backends[-1] if data is not None else backends[0]
+    # determine which backend actually returned the valid result
+    if model_used and "(openai_compat)" in str(model_used):
+        accepted_backend = "openai_compat"
+    else:
+        accepted_backend = "opencode"
+
+    for attempt in range(max_attempts + 1):
+        verification = verifier.verify_post(data, source_text, enrichment, config)
+        if verification.get("passed"):
+            break
+        log.warning(
+            "Verifier attempt %d failed: %s",
+            attempt + 1,
+            "; ".join(e.get("code", "") for e in verification.get("errors", [])),
+        )
+        if attempt >= max_attempts:
+            break
+        feedback = verifier.format_feedback(verification)
+        correction_prompt = (
+            prompt
+            + "\n\n## Итерация самокоррекции "
+            + str(attempt + 1)
+            + "\nПредыдущий отклонённый черновик (JSON):\n"
+            + json.dumps({k: data.get(k) for k in ("rubric", "post_html", "cover", "source_urls")}, ensure_ascii=False)
+            + "\n\n"
+            + feedback
+        )
+        corrected, corrected_model, reason = generate_with_backend(
+            accepted_backend, correction_prompt, args, config, redact, output_path
+        )
+        if corrected is None:
+            log.warning("Correction attempt failed: %s", redact(reason)[:200])
+            break
+        corrected["modelUsed"] = corrected_model or model_used
+        data = corrected
+        model_used = corrected.get("modelUsed")
+
+    data["verifier_passed"] = bool(verification.get("passed"))
+    data["verifier_errors"] = [
+        f"{e.get('code')}: {e.get('message')}" for e in verification.get("errors", [])
+    ][:12]
+    if not verification.get("passed"):
+        fail_open = bool(verifier_cfg.get("failOpen", False))
+        if fail_open:
+            log.warning("Verifier failed but failOpen enabled; publishing with warnings")
+        else:
+            data = {
+                "should_post": False,
+                "skip_reason": "verification_failed: " + "; ".join(e.get("code", "") for e in verification.get("errors", [])[:4]),
+                "verifier_passed": False,
+                "verifier_errors": data.get("verifier_errors"),
+                "modelUsed": data.get("modelUsed"),
+            }
+            write_output(output_path, data)
+            log.warning("Verification failed after corrections, skipping publication")
+            return 0
+
+    if data.get("should_post", False):
+        data = visual_router.finalize_visual_format(data, config, state, enrichment)
+
+    write_output(output_path, data)
+    log.info("Generated post via %s (verifier_passed=%s)", data.get("modelUsed"), data.get("verifier_passed"))
+    return 0
 
 
 if __name__ == "__main__":

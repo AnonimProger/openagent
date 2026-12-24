@@ -17,6 +17,11 @@ from urllib.parse import quote
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
+try:
+    import visual_router
+except ImportError:  # pragma: no cover
+    from fintech_bot import visual_router  # type: ignore
+
 ACCENT = "#D9533F"
 WIDTH = 1200
 HEIGHT = 675
@@ -620,6 +625,32 @@ def main() -> int:
     if not post.get("should_post", False):
         log.info("should_post is false, no cover generated")
         return 0
+
+    visual_format = str(post.get("visual_format") or "").strip()
+    if visual_format in ("plain_text", "poll"):
+        log.info("visual_format=%s, cover is intentionally not generated", visual_format)
+        return 0
+
+    if visual_format == "video_chart":
+        series = post.get("market_series") if isinstance(post.get("market_series"), dict) else None
+        if not series:
+            cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
+            chart = cover.get("chart") if isinstance(cover.get("chart"), dict) else {}
+            if chart.get("enabled") and len(chart.get("values") or []) >= 3:
+                series = {
+                    "labels": chart.get("labels"),
+                    "values": chart.get("values"),
+                    "title": chart.get("title"),
+                    "source": "FinAl",
+                }
+        mp4_path = output_path.with_suffix(".mp4")
+        headline = ""
+        cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
+        headline = str(cover.get("headline") or post.get("topic_fingerprint") or "")
+        if series and visual_router.render_video_chart(series, mp4_path, config, headline):
+            log.info("Animated video chart saved to %s", mp4_path)
+            return 0
+        log.warning("MP4 chart unavailable, falling back to static PNG cover")
 
     generate_cover(post, config, output_path)
     log.info("Cover saved to %s", output_path)

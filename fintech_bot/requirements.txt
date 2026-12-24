@@ -4,3 +4,5 @@ feedparser
 Pillow
 matplotlib
 PyYAML
+trafilatura>=1.12,<3
+lxml

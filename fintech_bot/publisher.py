@@ -261,6 +261,8 @@ def update_state(
                 "headline": headline,
                 "urls": normalized_urls,
                 "modelUsed": post.get("modelUsed"),
+                "visualFormat": post.get("visual_format") or "kpi_card",
+                "signalScore": post.get("signal_score"),
             }
         )
         state["publishedPosts"] = posts[-max_topics:] if max_topics > 0 else []
@@ -328,6 +330,65 @@ def send_message(token: str, chat_id: str, text: str) -> Tuple[bool, str]:
     )
 
 
+def send_video(
+    token: str, chat_id: str, video_path: Path, caption: str
+) -> Tuple[bool, str]:
+    try:
+        with video_path.open("rb") as video:
+            return telegram_call(
+                token,
+                "sendVideo",
+                data={
+                    "chat_id": chat_id,
+                    "caption": caption,
+                    "parse_mode": "HTML",
+                    "supports_streaming": "true",
+                    "width": "1200",
+                    "height": "676",
+                },
+                files={"video": (video_path.name, video, "video/mp4")},
+                timeout=90,
+            )
+    except OSError as exc:
+        return False, sanitize_error_text(f"file error: {type(exc).__name__}", token)
+
+
+def send_poll(
+    token: str, chat_id: str, poll: Dict[str, Any]
+) -> Tuple[bool, str]:
+    """Send a native anonymous channel poll (Telegram Bot API constraints enforced)."""
+    import json as _json
+
+    raw_options = poll.get("options") or []
+    options: List[str] = []
+    for option in raw_options:
+        if isinstance(option, dict):
+            text = str(option.get("text") or "")
+        else:
+            text = str(option)
+        text = re.sub(r"<[^>]+>", "", text).strip()
+        if not text:
+            continue
+        options.append(text[:100])
+    if len(options) < 2:
+        options = ["Вариант 1", "Вариант 2"]
+    options = options[:12]
+    question = re.sub(r"<[^>]+>", "", str(poll.get("question") or "Ваш выбор")).strip()[:300]
+    data: Dict[str, Any] = {
+        "chat_id": chat_id,
+        "question": question,
+        "options": _json.dumps(options, ensure_ascii=False),
+        "is_anonymous": "true",
+        "allows_multiple_answers": "true" if poll.get("allows_multiple_answers") else "false",
+    }
+    if poll.get("hide_results_until_closes"):
+        data["hide_results_until_closes"] = "true"
+    open_period = poll.get("open_period")
+    if isinstance(open_period, int) and 5 <= open_period <= 2592000:
+        data["open_period"] = str(open_period)
+    return telegram_call(token, "sendPoll", data=data, timeout=30)
+
+
 def publish_to_telegram(
     token: str,
     chat_id: str,
@@ -335,6 +396,39 @@ def publish_to_telegram(
     clean_html: str,
     cover_path: Path,
 ) -> Tuple[bool, str]:
+    visual_format = str(post.get("visual_format") or "").strip()
+    if visual_format == "plain_text":
+        return send_message(token, chat_id, clean_html)
+    if visual_format == "poll":
+        poll = post.get("poll") if isinstance(post.get("poll"), dict) else {}
+        ok, err = send_poll(token, chat_id, poll)
+        if not ok:
+            return False, err
+        plain_len = len(re.sub(r"<[^>]+>", "", clean_html))
+        if plain_len > 40:
+            # optional short context message before/after the poll
+            ok_text, err_text = send_message(token, chat_id, clean_html)
+            if not ok_text:
+                log.warning("Poll context message failed: %s", err_text)
+        return True, ""
+    if visual_format == "video_chart":
+        mp4_path = cover_path.with_suffix(".mp4")
+        plain = re.sub(r"<[^>]+>", "", clean_html).strip()
+        cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
+        headline = html.escape(str(cover.get("headline") or post.get("topic_fingerprint") or "FinAl")[:200])
+        if mp4_path.is_file():
+            if len(clean_html) <= 1000:
+                ok, err = send_video(token, chat_id, mp4_path, clean_html)
+                if ok:
+                    return True, ""
+                log.warning("sendVideo failed: %s; falling back to text", err)
+            else:
+                ok, err = send_video(token, chat_id, mp4_path, f"<b>{headline}</b>\n@StonksFinAl")
+                if ok:
+                    return send_message(token, chat_id, clean_html)
+                log.warning("sendVideo failed: %s; falling back to text", err)
+        return send_message(token, chat_id, clean_html)
+
     has_cover = cover_path.is_file()
     if has_cover and len(clean_html) <= PHOTO_TEXT_LIMIT:
         ok, err = send_photo(token, chat_id, cover_path, clean_html)
@@ -356,6 +450,51 @@ def publish_to_telegram(
         return send_message(token, chat_id, clean_html)
 
     return send_message(token, chat_id, clean_html)
+
+
+def submit_for_moderation(
+    worker_url: str,
+    secret: str,
+    post: Dict[str, Any],
+    clean_html: str,
+    cover_path: Path,
+) -> Tuple[bool, str]:
+    """Send a ready draft to the Cloudflare Worker for one-click approval."""
+    import base64
+
+    payload: Dict[str, Any] = {"post": post, "clean_html": clean_html}
+    for path in (cover_path, cover_path.with_suffix(".mp4")):
+        if path.is_file():
+            try:
+                if path.stat().st_size > 45 * 1024 * 1024:
+                    continue
+                payload["media_name"] = path.name
+                payload["media_mime"] = "video/mp4" if path.suffix == ".mp4" else "image/png"
+                payload["media_base64"] = base64.b64encode(path.read_bytes()).decode("ascii")
+                if path.suffix == ".mp4":
+                    payload["media_name"] = path.name
+                    break
+            except OSError:
+                continue
+    try:
+        response = requests.post(
+            worker_url.rstrip("/") + "/draft",
+            json=payload,
+            headers={"Authorization": f"Bearer {secret}"},
+            timeout=45,
+        )
+    except requests.RequestException as exc:
+        return False, sanitize_error_text(f"worker network error: {type(exc).__name__}")
+    if response.status_code != 200:
+        return False, sanitize_error_text(f"worker HTTP {response.status_code}: {response.text[:150]}")
+    try:
+        body = response.json()
+    except ValueError:
+        return False, "worker invalid JSON"
+    if not body.get("ok"):
+        return False, sanitize_error_text(str(body.get("error") or "worker rejected draft"))
+    log.info("Draft submitted for moderation: id=%s", body.get("id"))
+    return True, str(body.get("id") or "")
 
 
 def main() -> int:
@@ -408,10 +547,26 @@ def main() -> int:
     if dry_run:
         print(f"modelUsed: {post.get('modelUsed')}")
         print(f"rubric: {post.get('rubric')}")
+        print(f"visual_format: {post.get('visual_format') or 'kpi_card'}")
+        print(f"verifier_passed: {post.get('verifier_passed')}")
         print(f"post_html length: {len(clean_html)}")
         print(f"cover exists: {cover_path.is_file()}")
         print("---")
         print(clean_html)
+        return 0
+
+    # Optional one-click moderation via Cloudflare Worker (FinAlTesting -> FinAl).
+    moderation_enabled = os.environ.get("MODERATION_ENABLED", "false").strip().lower() == "true"
+    worker_url = os.environ.get("MODERATION_WORKER_URL", "").strip()
+    moderation_secret = os.environ.get("MODERATION_SECRET", "").strip()
+    if moderation_enabled and worker_url and target == "main":
+        ok, result = submit_for_moderation(
+            worker_url, moderation_secret, post, clean_html, cover_path
+        )
+        if not ok:
+            log.error("Moderation submission failed: %s", result)
+            return 1
+        log.info("Submitted to moderation worker, awaiting approval (id=%s)", result)
         return 0
 
     token = os.environ.get("TG_BOT_TOKEN", "")

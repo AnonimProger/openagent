@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""Offline tests for FinAl v2 modules (no network, no Telegram calls)."""
+
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent
+BOT_DIR = ROOT / "fintech_bot"
+sys.path.insert(0, str(BOT_DIR))
+
+import analytics_feedback  # noqa: E402
+import clusterer  # noqa: E402
+import enricher  # noqa: E402
+import longread_draft  # noqa: E402
+import verifier  # noqa: E402
+import visual_router  # noqa: E402
+import generate_post  # noqa: E402
+
+
+def load_config():
+    return json.loads((BOT_DIR / "config.json").read_text(encoding="utf-8"))
+
+
+class ClustererTests(unittest.TestCase):
+    def test_same_event_clusters_and_aliases(self):
+        candidates = [
+            {
+                "title": "ЦБ РФ сохранил ключевую ставку на уровне 14%",
+                "summary": "Банк России 24 декабря 2026 года сохранил ключевую ставку 14,00% годовых.",
+                "url": "https://cbr.ru/press/1",
+                "source": "ЦБ РФ пресс-релизы",
+                "source_type": "rss",
+                "topic": "fintech",
+                "published_at": "2026-12-24T10:00:00+00:00",
+                "score": 0,
+            },
+            {
+                "title": "Bank of Russia keeps key rate at 14 percent",
+                "summary": "CBR Board of Directors decided to keep the key rate at 14.00% per annum.",
+                "url": "https://example.com/cbr-rate",
+                "source": "Finextra",
+                "source_type": "rss",
+                "topic": "fintech",
+                "published_at": "2026-12-24T11:00:00+00:00",
+            },
+            {
+                "title": "OpenAI выпустила новую модель GPT-5 для разработчиков",
+                "summary": "Компания OpenAI анонсировала релиз модели GPT-5 с новым API для разработчиков.",
+                "url": "https://openai.com/news/gpt5",
+                "source": "OpenAI News",
+                "source_type": "rss",
+                "topic": "it",
+                "published_at": "2026-12-24T12:00:00+00:00",
+            },
+        ]
+        clusters = clusterer.rank_clusters(candidates)
+        self.assertEqual(len(clusters), 2)
+        cbr_cluster = next(c for c in clusters if "14" in c["title"] or "rate" in c["title"].lower() or "ставку" in c["title"].lower())
+        self.assertEqual(cbr_cluster["source_count"], 2)
+        self.assertIn("cbr", cbr_cluster["entities"])
+        self.assertGreaterEqual(cbr_cluster["signal_score"], 50)
+
+    def test_signal_score_components_and_repeat_penalty(self):
+        cluster = {
+            "title": "OpenAI GPT-5: выручка 12 млрд и CapEx 40 млрд",
+            "combined_text": "OpenAI GPT-5 выручка 12 млрд долларов, CapEx 40 млрд, 35% роста, 2026 год",
+            "summary": "OpenAI",
+            "source_count": 3,
+            "sources": ["OpenAI News", "TechCrunch", "Hacker News"],
+            "urls": ["https://openai.com/news/1", "https://techcrunch.com/1", "https://news.ycombinator.com/1"],
+            "entities": ["openai"],
+            "items": [
+                {"url": "https://openai.com/news/1", "source_type": "rss", "source": "OpenAI News"},
+                {"url": "https://techcrunch.com/1", "source_type": "rss", "source": "TechCrunch"},
+            ],
+        }
+        score = clusterer.compute_signal_score(cluster)
+        self.assertEqual(score["S_cluster"], 30)
+        self.assertEqual(score["S_source"], 25)
+        self.assertEqual(score["S_quant"], 20)
+        self.assertEqual(score["S_fit"], 15)
+        self.assertEqual(score["S_novelty"], 10)
+        self.assertEqual(score["total"], 100)
+
+        recent = [{"headline": "OpenAI GPT-5: выручка 12 млрд и CapEx 40 млрд", "topic_fingerprint": "OpenAI GPT-5 выручка 12 млрд CapEx 40 млрд"}]
+        repeat = clusterer.compute_signal_score(cluster, recent_topics=recent)
+        self.assertEqual(repeat["S_novelty"], -30)
+        self.assertLess(repeat["total"], 80)
+
+    def test_telegram_only_source_capped(self):
+        cluster = {
+            "title": "Слух из телеграма",
+            "combined_text": "Какой-то слух без цифр",
+            "source_count": 1,
+            "sources": ["@banksta"],
+            "urls": ["https://t.me/banksta/1"],
+            "entities": [],
+            "items": [{"url": "https://t.me/banksta/1", "source_type": "telegram", "source": "@banksta"}],
+        }
+        score = clusterer.compute_signal_score(cluster)
+        self.assertEqual(score["S_source"], 5)
+        self.assertEqual(score["S_quant"], 0)
+        self.assertLess(score["total"], 50)
+
+    def test_minimal_telegram_only_never_passes_gate(self):
+        candidates = [
+            {"title": "Слух", "summary": "Что-то случилось", "url": "https://t.me/banksta/1", "source": "@banksta", "source_type": "telegram", "topic": "it"},
+        ]
+        annotated, clusters, passed = clusterer.enrich_candidates(candidates, [], load_config())
+        self.assertFalse(passed)
+        self.assertEqual(len(clusters), 1)
+        self.assertLess(annotated[0]["signal_score"], 50)
+
+
+class VerifierTests(unittest.TestCase):
+    def setUp(self):
+        self.source = "Банк России сохранил ключевую ставку на уровне 14,00% годовых. Выручка выросла до 12,4 млрд рублей. Всего 3 квартала подряд."
+
+    def test_normalize_units(self):
+        a = verifier.normalize_number("12,4", "млрд")
+        self.assertAlmostEqual(a["value"], 12.4e9)
+        b = verifier.normalize_number("12 400", "млн")
+        self.assertAlmostEqual(b["value"], 12.4e9)
+        c = verifier.normalize_number("14,00", "%")
+        self.assertAlmostEqual(c["value"], 14.0)
+        self.assertTrue(c["percent"])
+
+    def test_grounded_post_passes(self):
+        post = {
+            "should_post": True,
+            "rubric": "market_fintech",
+            "source_urls": ["https://cbr.ru/press/1"],
+            "post_html": '<b>Ставка 14%</b>\n\nЦБ сохранил ключевую ставку на уровне 14,00% годовых. Выручка выросла до 12,4 млрд рублей.\n\n<a href="https://cbr.ru/press/1">Источник</a> #Финтех @StonksFinAl',
+            "cover": {
+                "headline": "Ставка 14%",
+                "subheadline": "ЦБ сохранил ставку",
+                "kpis": [{"value": "14,00%", "label": "ключевая ставка"}],
+                "chart": {"enabled": False, "title": "", "labels": [], "values": []},
+            },
+        }
+        result = verifier.verify_post(post, self.source, None, load_config())
+        self.assertTrue(result["passed"], result["errors"])
+
+    def test_ungrounded_number_blocks(self):
+        post = {
+            "should_post": True,
+            "rubric": "market_fintech",
+            "source_urls": ["https://cbr.ru/press/1"],
+            "post_html": '<b>Ставка 14%</b>\n\nЦБ сохранил ставку 14,00%, а выручка выросла до 99,9 млрд рублей.\n\n<a href="https://cbr.ru/press/1">Источник</a>',
+            "cover": {"headline": "Ставка", "subheadline": "", "kpis": [], "chart": {"enabled": False, "title": "", "labels": [], "values": []}},
+        }
+        result = verifier.verify_post(post, self.source, None, load_config())
+        self.assertFalse(result["passed"])
+        codes = [e["code"] for e in result["errors"]]
+        self.assertIn("UNGROUNDED_NUMBER", codes)
+
+    def test_slop_and_markdown_blocked(self):
+        post = {
+            "should_post": True,
+            "rubric": "it_hype",
+            "source_urls": ["https://example.com"],
+            "post_html": "<b>Заголовок</b>\n\nВ современном мире **GPT-5** играет ключевую роль, ставка 14%.\n\n<a href=\"https://example.com\">Источник</a>",
+            "cover": {"headline": "Заголовок", "subheadline": "", "kpis": [], "chart": {"enabled": False, "title": "", "labels": [], "values": []}},
+        }
+        result = verifier.verify_post(post, self.source, None, load_config())
+        codes = [e["code"] for e in result["errors"]]
+        self.assertIn("SLOP_PHRASE", codes)
+        self.assertIn("MARKDOWN_ARTIFACT", codes)
+
+    def test_feedback_contains_errors(self):
+        result = {"passed": False, "errors": [{"code": "UNGROUNDED_NUMBER", "message": "Число 99.9"}]}
+        feedback = verifier.format_feedback(result)
+        self.assertIn("UNGROUNDED_NUMBER", feedback)
+        self.assertIn("99.9", feedback)
+
+    def test_skip_post_always_passes(self):
+        result = verifier.verify_post({"should_post": False}, "", None, {})
+        self.assertTrue(result["passed"])
+
+
+class EnricherParserTests(unittest.TestCase):
+    def test_moex_candles(self):
+        payload = {"candles": {"columns": ["open", "close", "begin"], "data": [[1, 100.5, "2026-12-01"], [2, 101.5, "2026-12-02"], [3, 102.0, "2026-12-03"]]}}
+        labels, values = enricher.parse_moex_candles(payload)
+        self.assertEqual(values, [100.5, 101.5, 102.0])
+        self.assertEqual(labels, ["01.12", "02.12", "03.12"])
+
+    def test_fred_csv_skips_gaps(self):
+        csv_text = "observation_date,DGS10\n2026-12-01,4.10\n2026-12-02,.\n2026-12-03,4.20\n2026-12-04,4.25\n"
+        labels, values = enricher.parse_fred_csv(csv_text)
+        self.assertEqual(values, [4.1, 4.2, 4.25])
+        self.assertEqual(labels, ["01.12", "03.12", "04.12"])
+
+    def test_cbr_xml_nominal_and_comma(self):
+        xml = """<ValCurs><Valute><CharCode>USD</CharCode><Nominal>1</Nominal><Value>78,1234</Value></Valute>
+        <Valute><CharCode>CNY</CharCode><Nominal>10</Nominal><Value>108,5000</Value></Valute></ValCurs>"""
+        rates = enricher.parse_cbr_xml(xml)
+        self.assertAlmostEqual(rates["USD"], 78.1234)
+        self.assertAlmostEqual(rates["CNY"], 10.85)
+
+    def test_sec_companyfacts_dedup_latest_filed(self):
+        payload = {
+            "facts": {
+                "us-gaap": {
+                    "Revenues": {
+                        "units": {
+                            "USD": [
+                                {"form": "10-Q", "fy": 2026, "fp": "Q1", "start": "2026-01-01", "end": "2026-03-31", "val": 100, "filed": "2026-05-01"},
+                                {"form": "10-Q", "fy": 2026, "fp": "Q1", "start": "2026-01-01", "end": "2026-03-31", "val": 110, "filed": "2026-07-01"},
+                                {"form": "10-Q", "fy": 2026, "fp": "Q2", "start": "2026-04-01", "end": "2026-06-30", "val": 120, "filed": "2026-08-01"},
+                            ]
+                        }
+                    }
+                }
+            }
+        }
+        labels, values = enricher.parse_sec_companyfacts(payload)
+        self.assertEqual(labels, ["2026-03-31", "2026-06-30"])
+        self.assertAlmostEqual(values[0], 110 / 1e9)
+        self.assertAlmostEqual(values[1], 120 / 1e9)
+
+    def test_coingecko_market_chart(self):
+        payload = {"prices": [[1766534400000 + i * 3600000, 100 + i] for i in range(20)]}
+        labels, values = enricher.parse_coingecko_market_chart(payload)
+        self.assertEqual(len(values), enricher.MAX_SERIES_POINTS)
+        self.assertEqual(len(labels), len(values))
+
+    def test_detect_entities(self):
+        found = enricher.detect_market_entities("Bitcoin вырос, ЦБ РФ сохранил ключевую ставку, NVIDIA отчиталась")
+        self.assertIn("bitcoin", found)
+        self.assertIn("cbr", found)
+        self.assertIn("nvda", found)
+
+
+class AnalyticsTests(unittest.TestCase):
+    def test_parse_views_suffixes(self):
+        self.assertEqual(analytics_feedback.parse_views("2.1K"), 2100)
+        self.assertEqual(analytics_feedback.parse_views("1,2K"), 1200)
+        self.assertEqual(analytics_feedback.parse_views("345"), 345)
+        self.assertEqual(analytics_feedback.parse_views("1.5M"), 1500000)
+
+    def test_parse_preview_and_metrics(self):
+        html = """
+        <div class="tgme_widget_message_wrap">
+          <div data-post="StonksFinAl/10">
+            <time datetime="2026-12-20T10:00:00+00:00"></time>
+            <div class="tgme_widget_message_views">2.1K</div>
+            <div class="tgme_widget_message_reactions">
+              <span class="tgme_reaction">👍 21</span>
+            </div>
+          </div>
+        </div>
+        """
+        posts = analytics_feedback.parse_telegram_preview(html)
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0]["views"], 2100)
+        self.assertEqual(posts[0]["reactions"], 21)
+        now = datetime.fromisoformat("2026-12-24T10:00:00+00:00")
+        state_posts = [{"date": "2026-12-20T10:05:00+00:00", "rubric": "deep_signal"}]
+        rows = analytics_feedback.compute_post_metrics(posts, state_posts, 21000, None, now=now)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["rubric"], "deep_signal")
+        self.assertAlmostEqual(rows[0]["err"], 0.1)
+
+    def test_cold_start_keeps_weights(self):
+        config = load_config()
+        stats = {"market_fintech": {"count": 2, "mean_R": 5.0}}
+        before, after, diag = analytics_feedback.update_weights(config, stats)
+        self.assertFalse(diag["changed"])
+        self.assertTrue(diag["coldStartFrozen"])
+        self.assertEqual(before, after)
+
+    def test_weight_update_respects_step_and_bounds(self):
+        config = load_config()
+        stats = {
+            "market_fintech": {"count": 10, "mean_R": 3.0},
+            "deep_signal": {"count": 10, "mean_R": 0.2},
+            "it_hype": {"count": 10, "mean_R": 0.5},
+            "light_irony": {"count": 10, "mean_R": 0.1},
+        }
+        before, after, diag = analytics_feedback.update_weights(config, stats)
+        self.assertTrue(diag["changed"])
+        self.assertAlmostEqual(sum(after.values()), sum(before.values()), places=1)
+        for rubric in config["rubrics"]:
+            rid = rubric["id"]
+            low, high = config["analytics"]["bounds"][rid]
+            self.assertGreaterEqual(after[rid], low)
+            self.assertLessEqual(after[rid], high)
+            self.assertLessEqual(abs(after[rid] - before[rid]), config["analytics"]["maxStepPp"] + 1e-6)
+
+
+class VisualRouterTests(unittest.TestCase):
+    def _post(self, rubric, cover=None):
+        return {
+            "should_post": True,
+            "rubric": rubric,
+            "topic_fingerprint": "Тема недели",
+            "cover": cover or {"headline": "Тема", "subheadline": "", "kpis": [{"value": "1", "label": "x"}], "chart": {"enabled": False, "title": "", "labels": [], "values": []}},
+        }
+
+    def test_irony_is_always_plain_text(self):
+        fmt, reason = visual_router.choose_format(self._post("light_irony"), {}, load_config())
+        self.assertEqual(fmt, "plain_text")
+
+    def test_anti_monotony_blocks_third_image_chart(self):
+        state = {"publishedPosts": [{"visualFormat": "image_chart"}, {"visualFormat": "image_chart"}]}
+        post = self._post("market_fintech")
+        post["cover"]["chart"] = {"enabled": True, "title": "x", "labels": ["a", "b", "c"], "values": [1, 2, 3]}
+        fmt, reason = visual_router.choose_format(post, state, load_config())
+        self.assertNotEqual(fmt, "image_chart")
+
+    @mock.patch("visual_router.ffmpeg_available", return_value=True)
+    def test_deep_signal_prefers_video_with_long_series(self, _ff):
+        self.assertEqual(visual_router.FPS, 4)
+        enrichment = {"series": [{"source": "fran", "symbol": "DGS10", "title": "Yield", "unit": "%", "labels": [str(i) for i in range(12)], "values": [float(i) for i in range(12)]}]}
+        fmt, reason = visual_router.choose_format(self._post("deep_signal"), {}, load_config(), enrichment)
+        self.assertEqual(fmt, "video_chart")
+
+    def test_finalize_sets_chart_from_series(self):
+        enrichment = {"series": [{"source": "moex_iss", "symbol": "IMOEX", "title": "IMOEX", "unit": "points", "labels": [f"d{i}" for i in range(12)], "values": [100 + i for i in range(12)]}]}
+        post = self._post("market_fintech")
+        result = visual_router.finalize_visual_format(post, load_config(), {}, enrichment)
+        self.assertTrue(result["cover"]["chart"]["enabled"])
+        self.assertEqual(len(result["cover"]["chart"]["values"]), 6)
+        self.assertEqual(len(result["market_series"]["values"]), 12)
+
+
+class LongreadTests(unittest.TestCase):
+    def test_five_headlines_and_sections(self):
+        post = {"date": "2026-12-23T10:00:00+00:00", "rubric": "deep_signal", "headline": "Экономика инференса LLM", "topic_fingerprint": "Экономика инференса LLM", "urls": ["https://habr.com/ru/articles/1/"]}
+        headlines = longread_draft.build_headlines(post)
+        self.assertEqual(len(headlines), 5)
+        platforms = {h["platform"] for h in headlines}
+        self.assertEqual(platforms, {"Habr", "VC.ru", "Smart-Lab"})
+        draft = longread_draft.build_draft(post, load_config(), {"series": [{"title": "IMOEX", "source": "moex_iss", "symbol": "IMOEX", "labels": ["01.12", "02.12"], "values": [1, 2]}]})
+        for marker in ("5 заголовков", "Рыночные данные", "Python", "https://t.me/StonksFinAl"):
+            self.assertIn(marker, draft)
+
+
+class ConfigV2Tests(unittest.TestCase):
+    def test_v2_config_blocks(self):
+        config = load_config()
+        self.assertEqual(config["signals"]["minSignalScore"], 50)
+        self.assertEqual(config["signals"]["flagshipScore"], 70)
+        self.assertEqual(config["visual"]["video"]["fps"], 4)
+        self.assertEqual(config["visual"]["video"]["seconds"], 5)
+        self.assertEqual(config["verifier"]["maxCorrections"], 2)
+        self.assertEqual(config["moderation"]["cronMinutes"], 15)
+        self.assertEqual(config["moderation"]["autoPublishMinutes"], 90)
+        self.assertEqual(config["moderation"]["autoCancelMinutes"], 120)
+        self.assertEqual(config["analytics"]["alpha"], 0.25)
+        self.assertEqual(config["analytics"]["maxStepPp"], 4)
+        self.assertIn("poll_interactive", [r["id"] for r in config["contentPlan"]["extraRubrics"]])
+        self.assertIn("telegram_ads", config["externalFunnels"]["disallowedInRfFrom2027"])
+        weights = {r["id"]: r["weight"] for r in config["rubrics"]}
+        self.assertEqual(weights, {"market_fintech": 30, "it_hype": 25, "deep_signal": 25, "light_irony": 10})
+
+    def test_prompt_includes_live_context(self):
+        config = load_config()
+        prompt = generate_post.build_prompt(
+            "editorial",
+            {"candidates": [{"title": "T", "url": "https://x.com", "signal_score": 80}], "clusters": [{"cluster_id": "c1", "title": "T", "signal_score": 80}], "maxSignalScore": 80},
+            "auto",
+            Path("/tmp/out.json"),
+            {"source_fulltext": "Выручка 12,4 млрд", "enrichment": {"series": [{"title": "IMOEX"}]}, "recent_visual_formats": ["image_chart"]},
+        )
+        self.assertIn("sourceFullText", prompt)
+        self.assertIn("marketData", prompt)
+        self.assertIn("12,4 млрд", prompt)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

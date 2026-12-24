@@ -2,6 +2,7 @@
   "brandName": "FinAl",
   "channelHandle": "@StonksFinAl",
   "brandTagline": "FINTECH • РЫНОК • IT",
+  "positioning": "Деньги × Архитектура",
   "coverMode": "card",
   "coverTheme": "dark",
   "maxPostChars": 940,
@@ -18,13 +19,13 @@
     {
       "id": "market_fintech",
       "label": "ФИНТЕХ",
-      "weight": 35,
+      "weight": 30,
       "description": "Банки, платёжные системы, отчётности, ставки, регуляторика, сделки."
     },
     {
       "id": "it_hype",
       "label": "IT-ТРЕНД",
-      "weight": 30,
+      "weight": 25,
       "description": "Заметные релизы AI и софта, облака, инфраструктура, технологический хайп."
     },
     {
@@ -40,50 +41,150 @@
       "description": "Короткое ироничное наблюдение или профильная шутка на базе реального свежего события из IT или финансов."
     }
   ],
+  "contentPlan": {
+    "weeklyCadence": "10-12 основных постов + 2 нативных опроса + 1 воскресный дайджест",
+    "extraRubrics": [
+      {
+        "id": "poll_interactive",
+        "label": "ОПРОС",
+        "weight": 5,
+        "tasksPerWeek": 2,
+        "format": "sendPoll",
+        "description": "Профессиональная дилемма с компромиссом, 4-6 коротких опций, is_anonymous=true."
+      },
+      {
+        "id": "weekly_digest",
+        "label": "ДАЙДЖЕСТ",
+        "weight": 5,
+        "tasksPerWeek": 1,
+        "format": "plain_text",
+        "description": "Воскресный дайджест: ровно 5 буллитов со ссылками на лучшие посты недели."
+      }
+    ],
+    "dailyLimit": 3,
+    "monthlyFocuses": [
+      "Неделя 1 — макро и стоимость капитала",
+      "Неделя 2 — отчётности и юнит-экономика",
+      "Неделя 3 — экономика ИИ и инфраструктуры",
+      "Неделя 4 — синтез месяца"
+    ],
+    "peakSlotsMsk": ["08:45", "13:00", "19:00"],
+    "pollSlotsMsk": ["Сб 12:00", "Ср 19:00"],
+    "digestSlotMsk": "Вс 19:00"
+  },
+  "signals": {
+    "minSignalScore": 50,
+    "flagshipScore": 70,
+    "titleSimilarityThreshold": 0.3,
+    "summarySimilarityThreshold": 0.42,
+    "sharedEntityThreshold": 0.08,
+    "weights": {
+      "cluster": 30,
+      "source": 25,
+      "quant": 20,
+      "fit": 15,
+      "novelty": 10
+    }
+  },
+  "visual": {
+    "antiMonotonyMaxRepeat": 2,
+    "video": {
+      "fps": 4,
+      "seconds": 5,
+      "width": 1200,
+      "height": 675
+    },
+    "chartMinPoints": 3,
+    "videoMinPoints": 10,
+    "plainTextRubrics": ["light_irony"]
+  },
+  "verifier": {
+    "maxCorrections": 2,
+    "failOpen": false
+  },
+  "moderation": {
+    "enabled": false,
+    "cronMinutes": 15,
+    "maxAttempts": 3,
+    "autoPublishMinutes": 90,
+    "autoCancelMinutes": 120
+  },
+  "analytics": {
+    "alpha": 0.25,
+    "maxStepPp": 4,
+    "minPostsPerRubric": 5,
+    "stabilizationHours": 48,
+    "bounds": {
+      "market_fintech": [15, 40],
+      "deep_signal": [15, 40],
+      "it_hype": [12, 35],
+      "light_irony": [8, 20]
+    }
+  },
+  "externalFunnels": {
+    "channels": ["habr", "vc.ru", "smart-lab", "dzen"],
+    "inviteLinkPrefix": "final",
+    "disallowedInRfFrom2027": ["telegram_ads", "telega_in_seeds", "mutual_pr", "barter", "giveaways"]
+  },
   "sources": {
     "rss": [
       {
-        "url": "https://news.ycombinator.com/rss",
-        "name": "Hacker News",
-        "topic": "it"
+        "url": "https://www.cbr.ru/rss/RssPress",
+        "name": "ЦБ РФ пресс-релизы",
+        "topic": "fintech",
+        "tier": "official"
+      },
+      {
+        "url": "https://moex.com/export/news.aspx?cat=201",
+        "name": "Московская биржа",
+        "topic": "market",
+        "tier": "official"
+      },
+      {
+        "url": "https://openai.com/news/rss.xml",
+        "name": "OpenAI News",
+        "topic": "it",
+        "tier": "official"
+      },
+      {
+        "url": "https://deepmind.google/blog/rss.xml",
+        "name": "Google DeepMind",
+        "topic": "it",
+        "tier": "official"
+      },
+      {
+        "url": "https://huggingface.co/blog/feed.xml",
+        "name": "Hugging Face Blog",
+        "topic": "it",
+        "tier": "official"
       },
       {
         "url": "https://techcrunch.com/category/fintech/feed/",
         "name": "TechCrunch Fintech",
-        "topic": "fintech"
+        "topic": "fintech",
+        "tier": "media"
       },
       {
         "url": "https://www.finextra.com/rss/headlines.aspx",
         "name": "Finextra",
-        "topic": "fintech"
+        "topic": "fintech",
+        "tier": "media"
       },
       {
-        "url": "https://www.pymnts.com/feed/",
-        "name": "PYMNTS",
-        "topic": "fintech"
-      },
-      {
-        "url": "https://www.theverge.com/rss/index.xml",
-        "name": "The Verge",
-        "topic": "it"
-      },
-      {
-        "url": "https://feeds.arstechnica.com/arstechnica/index",
-        "name": "Ars Technica",
-        "topic": "it"
-      },
-      {
-        "url": "https://habr.com/ru/rss/news/?fl=ru",
-        "name": "Habr News",
-        "topic": "it"
-      },
-      {
-        "url": "https://www.cio.com/feed/",
-        "name": "CIO",
-        "topic": "it"
+        "url": "https://news.ycombinator.com/rss",
+        "name": "Hacker News",
+        "topic": "it",
+        "tier": "community"
       }
     ],
     "googleNewsQueries": [
+      {
+        "query": "Anthropic Claude релиз",
+        "hl": "ru",
+        "gl": "RU",
+        "ceid": "RU:ru",
+        "topic": "it"
+      },
       {
         "query": "финтех банки ИИ",
         "hl": "ru",
@@ -99,21 +200,14 @@
         "topic": "fintech"
       },
       {
-        "query": "fintech AI payments",
-        "hl": "en-US",
-        "gl": "US",
-        "ceid": "US:en",
-        "topic": "fintech"
-      },
-      {
-        "query": "AI infrastructure tech startups",
+        "query": "AI datacenter capex inference",
         "hl": "en-US",
         "gl": "US",
         "ceid": "US:en",
         "topic": "it"
       },
       {
-        "query": "banks regulation rates digitization",
+        "query": "banks regulation rates earnings",
         "hl": "en-US",
         "gl": "US",
         "ceid": "US:en",
@@ -130,18 +224,19 @@
         "topic": "market"
       },
       {
+        "username": "smartlab",
+        "topic": "market"
+      },
+      {
+        "username": "mmi",
+        "topic": "market"
+      },
+      {
         "username": "addmeto",
         "topic": "it"
-      },
-      {
-        "username": "data_secrets",
-        "topic": "it"
-      },
-      {
-        "username": "devby",
-        "topic": "it"
       }
-    ]
+    ],
+    "telegramSignalOnly": true
   },
   "dedup": {
     "maxStoredUrls": 400,
