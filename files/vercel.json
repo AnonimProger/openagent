@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "https://ваш-проект.pages.dev/$1"
+    }
+  ]
+}
