@@ -2032,8 +2032,8 @@
         <button id="history-clear" type="button">Очистить историю</button>
       </div>
       <div class="agent-mode" role="radiogroup" aria-label="Режим работы агента">
-        <button class="agent-mode-btn" type="button" role="radio" aria-checked="true" data-agent-mode="chat">Чат (только вопросы)</button>
-        <button class="agent-mode-btn" type="button" role="radio" aria-checked="false" data-agent-mode="edit">Редактирование</button>
+        <button class="agent-mode-btn" type="button" role="radio" aria-checked="true" data-agent-mode="chat">Чат</button>
+        <button class="agent-mode-btn" type="button" role="radio" aria-checked="false" data-agent-mode="edit">Задача</button>
       </div>
       <label class="sr-only" for="history-prompt">Сообщение агенту</label>
       <textarea id="history-prompt" rows="3" placeholder="Задайте вопрос агенту…"></textarea>
@@ -2057,7 +2057,10 @@
 
   <script>
     (() => {
-      const HISTORY_KEY = 'ai_chat_history_v1';
+      const HISTORY_KEYS = {
+        chat: 'ai_chat_history_v1',
+        edit: 'ai_task_history_v1'
+      };
       const MAX_HISTORY = 100;
       const MAX_CONTEXT_MESSAGES = 20;
 
@@ -2097,14 +2100,32 @@
       let toastTimer = null;
       const deployTrackers = new Map();
 
-      let history = [];
-      try {
-        const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-        if (Array.isArray(parsed)) {
-          history = parsed.filter((m) => m && typeof m.text === 'string' && ['user', 'assistant', 'error'].includes(m.role));
-        }
-      } catch (e) {
-        history = [];
+      function normalizeMode(mode) {
+        return mode === 'edit' ? 'edit' : 'chat';
+      }
+
+      function loadHistoryForMode(mode) {
+        const key = HISTORY_KEYS[normalizeMode(mode)];
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(parsed)) {
+            return parsed.filter((m) => m && typeof m.text === 'string' && ['user', 'assistant', 'error'].includes(m.role));
+          }
+        } catch (e) {}
+        return [];
+      }
+
+      const histories = {
+        chat: loadHistoryForMode('chat'),
+        edit: loadHistoryForMode('edit')
+      };
+
+      function getHistory(mode) {
+        return histories[normalizeMode(mode || agentMode)];
+      }
+
+      function getAllHistories() {
+        return histories.chat.concat(histories.edit);
       }
 
       function plural(n, forms) {
@@ -2115,10 +2136,11 @@
         return forms[2];
       }
 
-      function saveHistory() {
-        history = history.slice(-MAX_HISTORY);
+      function saveHistory(mode) {
+        const targetMode = normalizeMode(mode || agentMode);
+        histories[targetMode] = histories[targetMode].slice(-MAX_HISTORY);
         try {
-          localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+          localStorage.setItem(HISTORY_KEYS[targetMode], JSON.stringify(histories[targetMode]));
         } catch (e) {}
       }
 
@@ -2268,6 +2290,7 @@
         try {
           localStorage.setItem('ai_agent_mode', agentMode);
         } catch (e) {}
+        if (typeof renderHistory === 'function') renderHistory();
       }
 
       function setTaskStatus(state, text) {
@@ -2384,11 +2407,16 @@
       }
 
       function updateDeployState(messageId, state) {
-        const message = history.find((item) => item && String(item.id || '') === String(messageId));
-        if (!message) return;
-        message.deployState = state;
-        saveHistory();
-        renderHistory();
+        let changed = false;
+        ['chat', 'edit'].forEach((mode) => {
+          const list = histories[mode];
+          const message = list.find((item) => item && String(item.id || '') === String(messageId));
+          if (!message) return;
+          message.deployState = state;
+          saveHistory(mode);
+          changed = true;
+        });
+        if (changed) renderHistory();
       }
 
       function startDeployTracking(requestId, messageId) {
@@ -2510,9 +2538,9 @@
                     changedFiles: report ? report.changedFiles : [],
                     runUrl: data.runUrl || '',
                     durationMs: Number.isFinite(Number(data.durationMs)) ? Number(data.durationMs) : null
-                  });
+                  }, selectedMode);
                 } else {
-                  addMessage('error', `Задача завершилась с ошибкой (${data.conclusion}).`);
+                  addMessage('error', `Задача завершилась с ошибкой (${data.conclusion}).`, null, selectedMode);
                 }
                 setTaskStatus('failed', 'Задача завершилась с ошибкой.');
                 return;
@@ -2520,7 +2548,7 @@
 
               if (reply) {
                 const reportId = requestId || (report && report.id) || `report-${Date.now()}`;
-                const existing = history.find((m) => m && m.report && String(m.id || '') === String(reportId));
+                const existing = getHistory(selectedMode).find((m) => m && m.report && String(m.id || '') === String(reportId));
                 if (!existing) {
                   const durationValue = report && report.durationMs != null
                     ? report.durationMs
@@ -2540,11 +2568,11 @@
                     isFallback: Boolean(data.isFallback || (report && report.isFallback)),
                     deployState: selectedMode === 'edit' ? 'waiting' : '',
                     ts: Date.now()
-                  });
+                  }, selectedMode);
                 }
                 if (selectedMode === 'edit') startDeployTracking(reportId, reportId);
               } else {
-                addMessage('assistant', 'Задача выполнена, но отчёт о результате не найден.');
+                addMessage('assistant', 'Задача выполнена, но отчёт о результате не найден.', null, selectedMode);
               }
               setTaskStatus(failed ? 'failed' : 'completed', failed ? 'Задача завершилась с ошибкой.' : 'Задача выполнена.');
               return;
@@ -2597,7 +2625,7 @@
 
           const mode = document.createElement('span');
           mode.className = 'report-mode';
-          mode.textContent = message.mode === 'chat' ? 'Чат' : 'Редактирование';
+          mode.textContent = message.mode === 'chat' ? 'Чат' : 'Задача';
           main.append(mode);
 
           const timeParts = [formatTime(message.ts), formatDuration(message.durationMs)].filter(Boolean);
@@ -2717,18 +2745,21 @@
       }
 
       function renderHistory() {
+        const list = getHistory(agentMode);
         historyList.innerHTML = '';
-        historyCount.textContent = `${history.length} ${plural(history.length, ['сообщение', 'сообщения', 'сообщений'])}`;
+        historyCount.textContent = `${list.length} ${plural(list.length, ['сообщение', 'сообщения', 'сообщений'])}`;
 
-        if (!history.length) {
+        if (!list.length) {
           const empty = document.createElement('div');
           empty.className = 'history-empty';
-          empty.textContent = 'История переписки пуста. Отправьте первую задачу — она появится здесь, а агент будет учитывать её в следующих запросах.';
+          empty.textContent = agentMode === 'chat'
+            ? 'История чата пуста. Задайте первый вопрос — история чата и задач хранится раздельно.'
+            : 'История задач пуста. Опишите первое изменение — история чата и задач хранится раздельно.';
           historyList.append(empty);
           return;
         }
 
-        history.forEach((message) => {
+        list.forEach((message) => {
           historyList.append(renderMessage(message));
         });
 
@@ -2755,15 +2786,16 @@
         return `Контекст предыдущей переписки:\n${context}\n\nНовое сообщение пользователя:\n${prompt}`;
       }
 
-      function addMessage(role, text, extra) {
+      function addMessage(role, text, extra, mode) {
+        const targetMode = normalizeMode(mode || agentMode);
         const message = Object.assign({}, extra || {}, {
           role,
           text,
           ts: extra && extra.ts != null ? extra.ts : Date.now()
         });
-        history.push(message);
-        saveHistory();
-        renderHistory();
+        histories[targetMode].push(message);
+        saveHistory(targetMode);
+        if (targetMode === agentMode) renderHistory();
         return message;
       }
 
@@ -2809,13 +2841,14 @@
         const report = normalizeReport(raw);
         if (!report || !report.id || !report.reply) return;
 
-        const exists = history.some((message) => String(message.id || message.requestId || '') === report.id);
+        const exists = getAllHistories().some((message) => String(message.id || message.requestId || '') === report.id);
         if (exists) return;
 
+        const reportMode = normalizeMode(report.mode || 'edit');
         addMessage('assistant', report.reply, {
           id: report.id,
           report: true,
-          mode: report.mode || 'edit',
+          mode: reportMode,
           changedFiles: report.changedFiles,
           note: report.note,
           runUrl: report.runUrl,
@@ -2823,7 +2856,7 @@
           ts: report.ts || Date.now(),
           isFallback: report.isFallback,
           deployState: ''
-        });
+        }, reportMode);
         showToast('Показан отчёт о последнем обновлении');
       }
 
@@ -3022,10 +3055,10 @@
       });
 
       historyClear.addEventListener('click', () => {
-        history = [];
-        saveHistory();
+        histories[agentMode] = [];
+        saveHistory(agentMode);
         renderHistory();
-        historyStatus.textContent = 'История очищена.';
+        historyStatus.textContent = agentMode === 'chat' ? 'История чата очищена.' : 'История задач очищена.';
         historyPrompt.focus();
       });
 
@@ -3045,8 +3078,8 @@
 
         const selectedMode = agentMode;
         const requestId = generateRequestId();
-        const enrichedPrompt = buildPromptWithContext(history.slice(), prompt);
-        addMessage('user', prompt);
+        const enrichedPrompt = buildPromptWithContext(getHistory(selectedMode).slice(), prompt);
+        addMessage('user', prompt, null, selectedMode);
         historyPrompt.value = '';
         historyStatus.textContent = 'Отправка задачи…';
         sending = true;
@@ -3073,7 +3106,7 @@
               ? 'Вопрос отправлен агенту. Ответ появится в чате после завершения.'
               : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.';
             historyStatus.textContent = reply;
-            addMessage('assistant', reply);
+            addMessage('assistant', reply, null, selectedMode);
             startStatusPolling(
               secret,
               data.dispatchedAt || new Date().toISOString(),
@@ -3086,11 +3119,11 @@
               authFailed = true;
             }
             historyStatus.textContent = `Ошибка: ${errorText}`;
-            addMessage('error', `Не удалось отправить задачу: ${errorText}`);
+            addMessage('error', `Не удалось отправить задачу: ${errorText}`, null, selectedMode);
           }
         } catch (e) {
           historyStatus.textContent = 'Ошибка сети.';
-          addMessage('error', 'Не удалось отправить задачу: ошибка сети.');
+          addMessage('error', 'Не удалось отправить задачу: ошибка сети.', null, selectedMode);
         } finally {
           sending = false;
           historySend.disabled = false;
