@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       prompt:
-        description: "Текст задачи для агента"
-        required: true
+        description: "Текст задачи для агента (оставьте пустым с forceUpgrade для ручной синхронизации каталога)"
+        required: false
         type: string
       mode:
         description: "Режим работы (chat или edit)"
@@ -21,6 +21,19 @@ on:
         description: "Необязательный requestId для отчёта"
         required: false
         type: string
+      model:
+        description: "Модель OpenCode в формате provider/model#variant"
+        required: false
+        type: string
+      agent:
+        description: "Агент OpenCode (например, build или plan)"
+        required: false
+        type: string
+      forceUpgrade:
+        description: "Обновить OpenCode CLI перед синхронизацией каталога"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -40,7 +53,7 @@ jobs:
       retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
       last_error: ${{ steps.run.outputs.last_error }}
     env:
-      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
+      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json, файл opencode_catalog.json и блок чат-виджета (#ai-chat) в index.html."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -80,28 +93,66 @@ jobs:
           INPUT_PROMPT: ${{ inputs.prompt }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_REQUEST_ID: ${{ inputs.requestId }}
+          INPUT_MODEL: ${{ inputs.model }}
+          INPUT_AGENT: ${{ inputs.agent }}
+          INPUT_FORCE_UPGRADE: ${{ inputs.forceUpgrade }}
         run: |
           node -e '
           const fs = require("node:fs");
           let payload = {};
           try { payload = JSON.parse(process.env.CLIENT_PAYLOAD || "{}"); } catch (e) {}
-          let task;
-          if (payload && payload.prompt) {
-            task = {
-              prompt: String(payload.prompt),
-              mode: payload.mode === "chat" ? "chat" : "edit",
-              requestId: String(payload.requestId || ("dispatch-" + Date.now())),
-              dispatchedAt: String(payload.dispatchedAt || new Date().toISOString())
-            };
+          let task = null;
+          const fromPayload = payload && typeof payload === "object" && (payload.prompt || payload.mode === "sync_models");
+          if (fromPayload) {
+            const dispatchedAt = String(payload.dispatchedAt || new Date().toISOString());
+            if (payload.mode === "sync_models") {
+              const syncId = String(payload.syncId || payload.requestId || ("sync-" + Date.now())).trim();
+              task = {
+                mode: "sync_models",
+                requestId: String(payload.requestId || syncId).trim(),
+                syncId,
+                forceUpgrade: Boolean(payload.forceUpgrade),
+                dispatchedAt
+              };
+            } else {
+              task = {
+                prompt: String(payload.prompt),
+                mode: payload.mode === "chat" ? "chat" : "edit",
+                requestId: String(payload.requestId || ("dispatch-" + Date.now())),
+                dispatchedAt
+              };
+              if (payload.forceUpgrade) task.forceUpgrade = true;
+              if (payload.syncId) task.syncId = String(payload.syncId);
+            }
+            if (payload.model) task.model = String(payload.model);
+            if (payload.agent) task.agent = String(payload.agent);
           } else {
             const prompt = String(process.env.INPUT_PROMPT || "").trim();
-            if (!prompt) { console.error("prompt is required"); process.exit(1); }
-            task = {
-              prompt,
-              mode: process.env.INPUT_MODE === "chat" ? "chat" : "edit",
-              requestId: String(process.env.INPUT_REQUEST_ID || "").trim() || ("manual-" + Date.now()),
-              dispatchedAt: new Date().toISOString()
-            };
+            const forceUpgrade = String(process.env.INPUT_FORCE_UPGRADE || "").toLowerCase() === "true";
+            const inputRequestId = String(process.env.INPUT_REQUEST_ID || "").trim();
+            if (!prompt && forceUpgrade) {
+              const syncId = inputRequestId || ("manual-sync-" + Date.now());
+              task = {
+                mode: "sync_models",
+                requestId: syncId,
+                syncId,
+                forceUpgrade: true,
+                dispatchedAt: new Date().toISOString()
+              };
+            } else {
+              if (!prompt) { console.error("prompt is required"); process.exit(1); }
+              task = {
+                prompt,
+                mode: process.env.INPUT_MODE === "chat" ? "chat" : "edit",
+                requestId: inputRequestId || ("manual-" + Date.now()),
+                dispatchedAt: new Date().toISOString()
+              };
+              const inputModel = String(process.env.INPUT_MODEL || "").trim();
+              const inputAgent = String(process.env.INPUT_AGENT || "").trim();
+              if (inputModel) task.model = inputModel;
+              if (inputAgent) task.agent = inputAgent;
+              if (forceUpgrade) task.forceUpgrade = true;
+            }
           }
           const b64 = Buffer.from(JSON.stringify(task), "utf8").toString("base64");
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "payload_b64=" + b64 + "\n");
@@ -119,6 +170,7 @@ jobs:
           WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
+          OPENCODE_AGENT: "build"
         run: node scripts/agent-runner.mjs
 
   attempt_2:
@@ -131,7 +183,7 @@ jobs:
       retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
       last_error: ${{ steps.run.outputs.last_error }}
     env:
-      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
+      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json, файл opencode_catalog.json и блок чат-виджета (#ai-chat) в index.html."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -177,6 +229,7 @@ jobs:
           WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
+          OPENCODE_AGENT: "build"
         run: node scripts/agent-runner.mjs
 
   attempt_3:
@@ -189,7 +242,7 @@ jobs:
       retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
       last_error: ${{ steps.run.outputs.last_error }}
     env:
-      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json и блок чат-виджета (#ai-chat) в index.html."
+      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json, файл opencode_catalog.json и блок чат-виджета (#ai-chat) в index.html."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -235,4 +288,5 @@ jobs:
           WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
+          OPENCODE_AGENT: "build"
         run: node scripts/agent-runner.mjs

@@ -88,9 +88,14 @@ async function handleLatest(env) {
   try {
     const content = await fetchLastReply(env);
     const parsed = normalizeReplyData(parseReplyContent(content));
+    const latestStatus = parsed && parsed.status === 'cancelled'
+      ? 'cancelled'
+      : parsed && parsed.status === 'error'
+        ? 'failed'
+        : 'completed';
     return json({
-      status: 'completed',
-      conclusion: parsed ? 'success' : null,
+      status: latestStatus,
+      conclusion: parsed ? (latestStatus === 'cancelled' ? 'cancelled' : latestStatus === 'failed' ? 'failure' : 'success') : null,
       replyReady: Boolean(parsed),
       replyData: parsed,
       reply: content,
@@ -107,7 +112,7 @@ async function readWarmSession(env, knownRun) {
   try {
     const runner = await getRunnerState(env);
     const state = runner && runner.state ? runner.state : null;
-    if (!state) return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null };
+    if (!state) return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null, syncStatus: null };
     const warmUntilMs = state.warmUntil ? Date.parse(state.warmUntil) : NaN;
     let active = state.state === 'warm' && Number.isFinite(warmUntilMs) && warmUntilMs > Date.now();
     if (active && state.runId != null) {
@@ -131,10 +136,11 @@ async function readWarmSession(env, knownRun) {
       warmUntil: state.warmUntil || null,
       runId: state.runId != null ? state.runId : null,
       state: state.state || '',
-      activeRequestId: state.activeRequestId != null ? state.activeRequestId : null
+      activeRequestId: state.activeRequestId != null ? state.activeRequestId : null,
+      syncStatus: state.syncStatus && typeof state.syncStatus === 'object' ? state.syncStatus : null
     };
   } catch (e) {
-    return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null };
+    return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null, syncStatus: null };
   }
 }
 
@@ -237,6 +243,7 @@ async function handleStatus({ request, env }) {
         state: warmSession.state || '',
         activeRequestId: warmSession.activeRequestId || null
       },
+      syncStatus: warmSession.syncStatus || null,
       rateLimitRemaining,
       replyReady: false,
       replyData: null,
@@ -280,6 +287,7 @@ async function handleStatus({ request, env }) {
       currentStep: null,
       steps: [],
       warmSession,
+      syncStatus: warmSession.syncStatus || null,
       rateLimitRemaining,
       replyReady: false,
       replyData: null,
@@ -370,6 +378,8 @@ async function handleStatus({ request, env }) {
     },
     requestId: requestId || null,
     mode: requestedMode,
+    model: null,
+    agent: null,
     attempt: {
       current: attemptCurrent,
       max: MAX_ATTEMPTS,
@@ -378,6 +388,7 @@ async function handleStatus({ request, env }) {
     currentStep,
     steps,
     warmSession,
+    syncStatus: warmSession.syncStatus || null,
     rateLimitRemaining,
     replyReady: false,
     replyData: null,
@@ -408,19 +419,28 @@ async function handleStatus({ request, env }) {
 
   if (parsed && matchesRequest) {
     const isErrorReport = parsed.status === 'error';
+    const isCancelledReport = parsed.status === 'cancelled';
     const responseState = isErrorReport
       ? 'failed'
-      : state === 'cancelled'
+      : (isCancelledReport || state === 'cancelled')
         ? 'cancelled'
         : 'completed';
     return json({
       ...base,
       serverTime: new Date().toISOString(),
       state: responseState,
-      status: responseState === 'completed' ? 'completed' : (run.status || responseState),
+      status: responseState === 'completed'
+        ? 'completed'
+        : responseState === 'cancelled'
+          ? 'cancelled'
+          : (run.status || responseState),
       conclusion: isErrorReport
         ? (run.conclusion || 'failure')
-        : base.conclusion,
+        : isCancelledReport
+          ? 'cancelled'
+          : base.conclusion,
+      model: parsed.model != null ? String(parsed.model) : null,
+      agent: parsed.agent != null ? String(parsed.agent) : null,
       reply: content,
       content,
       replyData: parsed,

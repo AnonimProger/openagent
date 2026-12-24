@@ -46,6 +46,58 @@ export function requireAuth(request, env) {
   return null;
 }
 
+export const MODEL_RE = /^[A-Za-z0-9._:/-]+$/;
+export const AGENT_RE = /^[A-Za-z0-9._-]+$/;
+
+export function validateModel(value) {
+  if (value == null || String(value).trim() === '') return { ok: true, value: '' };
+  const entered = String(value).trim();
+  if (entered.length < 2 || entered.length > 120 || entered.startsWith('-') || !MODEL_RE.test(entered)) {
+    return { ok: false, value: entered };
+  }
+  return { ok: true, value: entered };
+}
+
+export function validateAgent(value) {
+  if (value == null || String(value).trim() === '') return { ok: true, value: '' };
+  const entered = String(value).trim();
+  if (entered.length < 1 || entered.length > 64 || entered.startsWith('-') || !AGENT_RE.test(entered)) {
+    return { ok: false, value: entered };
+  }
+  return { ok: true, value: entered };
+}
+
+export function escapeMarkerJson(value) {
+  return JSON.stringify(value)
+    .replace(/<!--/g, '\\u003C!--')
+    .replace(/-->/g, '--\\u003E');
+}
+
+export async function fetchCatalog(env) {
+  const ref = branch(env);
+  const res = await fetch(
+    `${repoApi(env)}/contents/opencode_catalog.json?ref=${encodeURIComponent(ref)}`,
+    { headers: githubHeaders(env) }
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const error = await res.text();
+    throw new Error(`GitHub contents API ${res.status}: ${error}`);
+  }
+  const data = await res.json();
+  let text = '';
+  if (data && typeof data.content === 'string') {
+    text = data.encoding === 'base64' ? decodeBase64(data.content) : data.content;
+  }
+  if (!text.trim()) return null;
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 export function normalizeMode(mode) {
   const value = String(mode || '').trim().toLowerCase();
   if (['chat', 'readonly', 'read-only', 'question', 'questions', 'вопросы', 'чат'].includes(value)) {

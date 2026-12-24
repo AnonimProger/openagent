@@ -8,6 +8,8 @@ import {
   randomRequestId,
   readJsonBody,
   getRunnerStateDetailed,
+  validateModel,
+  validateAgent,
   snippet
 } from './_shared.js';
 
@@ -116,6 +118,15 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'Пустой запрос' }, 400);
   }
 
+  const modelCheck = validateModel(body.model);
+  if (!modelCheck.ok) {
+    return json({ error: 'Некорректная модель: допустимы латиница, цифры, . _ : / - (2–120 символов, не с дефиса)' }, 400);
+  }
+  const agentCheck = validateAgent(body.agent);
+  if (!agentCheck.ok) {
+    return json({ error: 'Некорректный агент: допустимы латиница, цифры, . _ - (1–64 символа, не с дефиса)' }, 400);
+  }
+
   const selectedMode = normalizeMode(body.mode);
   const rawRequestId = body.requestId != null ? String(body.requestId).trim() : '';
   const selectedRequestId = rawRequestId || randomRequestId();
@@ -130,6 +141,8 @@ export async function onRequestPost({ request, env }) {
     requestId: selectedRequestId,
     dispatchedAt
   };
+  if (modelCheck.value) payload.model = modelCheck.value;
+  if (agentCheck.value) payload.agent = agentCheck.value;
 
   let warmFallbackReason = '';
   if (!forceNewRun) {
@@ -143,7 +156,9 @@ export async function onRequestPost({ request, env }) {
         runId: warm.runId,
         mode: selectedMode,
         requestId: selectedRequestId,
-        dispatchedAt
+        dispatchedAt,
+        model: modelCheck.value || null,
+        agent: agentCheck.value || null
       });
     }
     if (!warm.safeFallback) {
@@ -183,6 +198,8 @@ export async function onRequestPost({ request, env }) {
     mode: selectedMode,
     requestId: selectedRequestId,
     dispatchedAt,
+    model: modelCheck.value || null,
+    agent: agentCheck.value || null,
     warmFallbackReason
   });
 }

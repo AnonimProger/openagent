@@ -1936,6 +1936,266 @@
       white-space: nowrap;
     }
 
+    /* ---------- Редактирование сообщений и выбор модели ---------- */
+    .report-model {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--inline-bg);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.4;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    .message-editor {
+      margin-top: 8px;
+      padding: 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .message-editor textarea {
+      width: 100%;
+      min-height: 78px;
+      resize: vertical;
+      padding: 8px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-2, var(--surface));
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.5;
+      box-sizing: border-box;
+    }
+    .message-editor textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.14); }
+    .edit-warning {
+      margin-top: 7px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .edit-warning + .edit-warning { margin-top: 5px; }
+    .edit-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 9px;
+    }
+    .edit-actions button {
+      min-height: 30px;
+      padding: 0 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .edit-actions button:hover { background: var(--inline-bg); }
+    .edit-actions .edit-save {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .edit-actions .edit-save:hover { filter: brightness(0.96); }
+    .edit-actions button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .model-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 7px;
+      min-width: 0;
+    }
+    .model-picker-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--inline-bg);
+      color: var(--text);
+      font-size: 11px;
+      text-align: left;
+    }
+    .model-picker-btn:hover { border-color: var(--border-strong); }
+    .model-picker-btn .mp-label { color: var(--faint); flex: none; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .model-picker-btn .mp-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 10.5px; }
+    .model-icon-btn {
+      flex: none;
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1;
+    }
+    .model-icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .model-icon-btn:disabled { opacity: 0.5; }
+    .favorite-chips {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 7px;
+    }
+    .favorite-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 100%;
+      padding: 3px 8px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 10.5px;
+    }
+    .favorite-chip:hover { color: var(--text); border-color: var(--border-strong); }
+    .favorite-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .favorite-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .model-warning {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 7px;
+      padding: 6px 8px;
+      border: 1px solid rgba(var(--danger-rgb), 0.3);
+      border-radius: 8px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .model-warning button {
+      margin-left: auto;
+      padding: 2px 7px;
+      border: 1px solid rgba(var(--danger-rgb), 0.35);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--danger);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .model-picker {
+      margin-bottom: 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .model-picker-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px;
+      border-bottom: 1px solid var(--border);
+    }
+    .model-search { flex: 1 1 auto; min-width: 0; }
+    .model-search input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface-2, var(--surface));
+      color: var(--text);
+      font-size: 11px;
+    }
+    .model-picker-head button {
+      flex: none;
+      padding: 5px 7px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--inline-bg);
+      color: var(--text);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .model-picker-head button:hover { border-color: var(--border-strong); }
+    .model-picker-head button:disabled { opacity: 0.5; }
+    .model-tabs { display: flex; gap: 4px; padding: 6px 7px 0; }
+    .model-tabs button {
+      padding: 4px 8px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .model-tabs button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .provider-status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 6px 8px 0;
+      color: var(--faint);
+      font-size: 10px;
+      line-height: 1.4;
+    }
+    .provider-pill { padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; }
+    .provider-pill.on { color: var(--success); border-color: rgba(0, 128, 80, 0.25); }
+    .provider-pill.off { color: var(--muted); }
+    .model-list, .agent-list { max-height: 190px; overflow-y: auto; padding: 6px; }
+    .model-empty { padding: 12px 8px; color: var(--faint); font-size: 11px; text-align: center; }
+    .model-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      padding: 6px 7px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+    }
+    .model-row:hover { background: var(--inline-bg); }
+    .model-row.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .model-row-main { flex: 1 1 auto; min-width: 0; }
+    .model-row-title { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 11.5px; font-weight: 600; }
+    .model-row-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .model-row-sub { margin-top: 2px; color: var(--faint); font-size: 10px; overflow-wrap: anywhere; }
+    .model-row-sub.warn { color: var(--danger); }
+    .model-badge { flex: none; padding: 1px 5px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 9px; font-weight: 600; }
+    .model-badge.free { border-color: rgba(var(--accent-rgb), 0.3); background: var(--accent-soft); color: var(--accent); }
+    .model-star {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--faint);
+      font-size: 15px;
+      line-height: 1;
+    }
+    .model-star:hover { background: var(--inline-bg); color: var(--accent); }
+    .model-star.on { color: var(--accent); }
+    .model-section-title { padding: 5px 10px 0; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+    .models-sync-status { padding: 0 9px 7px; color: var(--faint); font-size: 10px; line-height: 1.4; }
+    .models-sync-status.error { color: var(--danger); }
+    .task-status.cancelled { border-color: rgba(var(--danger-rgb), 0.25); background: var(--danger-soft); }
+    .task-status.cancelled .task-status-dot { background: var(--danger); }
+
     /* ---------- Responsive ---------- */
     @media (max-width: 960px) {
       .hero-grid { grid-template-columns: 1fr; gap: 40px; }
@@ -2405,6 +2665,39 @@
           <button id="history-clear" type="button">Очистить</button>
         </div>
       </div>
+      <div class="model-bar">
+        <button id="model-picker-toggle" class="model-picker-btn" type="button" aria-expanded="false" aria-controls="model-picker">
+          <span class="mp-label">Модель</span>
+          <span class="mp-value" id="model-picker-current">opencode/deepseek-v4.1-flash-free · build</span>
+        </button>
+        <button id="models-refresh-btn" class="model-icon-btn" type="button" title="Обновить каталог моделей" aria-label="Обновить каталог моделей">↻</button>
+      </div>
+      <div id="favorite-chips" class="favorite-chips" hidden></div>
+      <div id="model-warning" class="model-warning" hidden>
+        <span id="model-warning-text"></span>
+        <button id="model-reset-btn" type="button">Сбросить</button>
+      </div>
+      <div id="model-picker" class="model-picker" hidden>
+        <div class="model-picker-head">
+          <label class="model-search">
+            <span class="sr-only">Поиск моделей и агентов</span>
+            <input id="model-search-input" type="search" placeholder="Поиск моделей и агентов…" autocomplete="off">
+          </label>
+          <button id="models-sync-btn" type="button" title="Синхронизировать каталог через раннер">Обновить</button>
+          <button id="models-upgrade-btn" type="button" title="Обновить OpenCode CLI и синхронизировать каталог">CLI ↑</button>
+          <button id="model-picker-close" type="button" aria-label="Закрыть выбор модели">×</button>
+        </div>
+        <div class="model-tabs" role="tablist" aria-label="Фильтр моделей">
+          <button type="button" role="tab" data-model-tab="favorites" aria-selected="false">Избранные</button>
+          <button type="button" role="tab" data-model-tab="free" aria-selected="true" class="active">Бесплатные</button>
+          <button type="button" role="tab" data-model-tab="all" aria-selected="false">Все</button>
+        </div>
+        <div class="provider-status" id="provider-status"></div>
+        <div class="model-list" id="model-list"></div>
+        <div class="model-section-title">Агенты</div>
+        <div class="agent-list" id="agent-list"></div>
+        <div class="models-sync-status" id="models-sync-status"></div>
+      </div>
       <label class="sr-only" for="history-prompt">Сообщение агенту</label>
       <textarea id="history-prompt" rows="2" placeholder="Задайте вопрос агенту…"></textarea>
       <div class="agent-tools-row">
@@ -2445,6 +2738,20 @@
       const MAX_CONTEXT_MESSAGES = 20;
       const ACTIVE_TASK_TTL_MS = 12 * 60 * 1000;
       const MAX_CLIENT_RETRIES = 2;
+      const FAVORITE_MODELS_KEY = 'ai_favorite_models_v1';
+      const FAVORITE_AGENTS_KEY = 'ai_favorite_agents_v1';
+      const SELECTED_MODEL_KEYS = {
+        chat: 'ai_selected_model_chat',
+        edit: 'ai_selected_model_task'
+      };
+      const SELECTED_AGENT_KEYS = {
+        chat: 'ai_selected_agent_chat',
+        edit: 'ai_selected_agent_task'
+      };
+      const MODELS_CACHE_KEY = 'ai_models_cache_v1';
+      const DEFAULT_MODEL = 'opencode/deepseek-v4.1-flash-free';
+      const DEFAULT_AGENT = 'build';
+      const CANCEL_HARD_FALLBACK_MS = 14000;
 
       const panel = document.getElementById('chat-history');
       const backdrop = document.getElementById('agent-backdrop');
@@ -2466,6 +2773,23 @@
       const contextToggle = document.getElementById('history-context-toggle');
       const contextLabel = document.getElementById('history-context-label');
       const apiRateLimit = document.getElementById('api-rate-limit');
+      const modelPickerToggle = document.getElementById('model-picker-toggle');
+      const modelPickerCurrent = document.getElementById('model-picker-current');
+      const modelsRefreshBtn = document.getElementById('models-refresh-btn');
+      const favoriteChips = document.getElementById('favorite-chips');
+      const modelWarning = document.getElementById('model-warning');
+      const modelWarningText = document.getElementById('model-warning-text');
+      const modelResetBtn = document.getElementById('model-reset-btn');
+      const modelPicker = document.getElementById('model-picker');
+      const modelSearchInput = document.getElementById('model-search-input');
+      const modelsSyncBtn = document.getElementById('models-sync-btn');
+      const modelsUpgradeBtn = document.getElementById('models-upgrade-btn');
+      const modelPickerClose = document.getElementById('model-picker-close');
+      const modelTabs = Array.from(document.querySelectorAll('[data-model-tab]'));
+      const providerStatus = document.getElementById('provider-status');
+      const modelList = document.getElementById('model-list');
+      const agentList = document.getElementById('agent-list');
+      const modelsSyncStatusEl = document.getElementById('models-sync-status');
       const commitsLock = document.getElementById('commits-lock');
       const commitsContent = document.getElementById('commits-content');
       const commitsLockBtn = document.getElementById('commits-lock-btn');
@@ -2500,8 +2824,9 @@
         if (savedMode === 'chat' || savedMode === 'edit') agentMode = savedMode;
       } catch (e) {}
 
-      let pollToken = 0;
+      let activePollGen = 0;
       let pollTimer = null;
+      let cancelFallbackTimer = null;
       let latestReportRequested = false;
       let toastTimer = null;
       const deployTrackers = new Map();
@@ -2511,6 +2836,28 @@
       let warmPollBusy = false;
       let activeTask = null;
       let restoredTask = null;
+
+      let modelsCatalog = null;
+      let modelsSyncStatus = null;
+      let modelPickerOpen = false;
+      let modelTab = 'free';
+      let modelSearch = '';
+      let modelsSyncing = false;
+      let syncPollTimer = null;
+      let syncPollGen = 0;
+      let syncAbortController = null;
+      let selectedModels = {
+        chat: readStoredValue(SELECTED_MODEL_KEYS.chat),
+        edit: readStoredValue(SELECTED_MODEL_KEYS.edit)
+      };
+      let selectedAgents = {
+        chat: readStoredValue(SELECTED_AGENT_KEYS.chat),
+        edit: readStoredValue(SELECTED_AGENT_KEYS.edit)
+      };
+      let favoriteModels = readStoredArray(FAVORITE_MODELS_KEY);
+      let favoriteAgents = readStoredArray(FAVORITE_AGENTS_KEY);
+      let editingState = null;
+      let editFlowGen = 0;
       let commitsData = [];
       let commitsLoading = false;
       let expandedCommitSha = null;
@@ -2523,6 +2870,36 @@
         return mode === 'edit' ? 'edit' : 'chat';
       }
 
+      function readStoredValue(key) {
+        try {
+          return localStorage.getItem(key) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function readStoredArray(key) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+          return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string' && item.trim()) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function writeStoredArray(key, values) {
+        try {
+          localStorage.setItem(key, JSON.stringify(Array.from(new Set(values.filter(Boolean)))));
+        } catch (e) {}
+      }
+
+      function generateUid() {
+        try {
+          if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+        } catch (e) {}
+        return `uid-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      }
+
       function nowServer() {
         return Date.now() + serverOffset;
       }
@@ -2532,7 +2909,12 @@
         try {
           const parsed = JSON.parse(localStorage.getItem(key) || '[]');
           if (Array.isArray(parsed)) {
-            return parsed.filter((m) => m && typeof m.text === 'string' && ['user', 'assistant', 'error'].includes(m.role));
+            return parsed
+              .filter((m) => m && typeof m.text === 'string' && ['user', 'assistant', 'error'].includes(m.role))
+              .map((m) => {
+                if (!m.uid) m.uid = generateUid();
+                return m;
+              });
           }
         } catch (e) {}
         return [];
@@ -2608,6 +2990,565 @@
           if (value) localStorage.setItem(key, value);
           else localStorage.removeItem(key);
         } catch (e) {}
+      }
+
+      function normalizeCatalog(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        const models = (Array.isArray(raw.models) ? raw.models : [])
+          .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const id = String(item.id || '').trim();
+            if (!id) return null;
+            const provider = String(item.provider || id.split('/')[0] || '').trim();
+            const name = String(item.name || id.slice(id.indexOf('/') + 1) || id).trim();
+            return {
+              id,
+              provider,
+              name,
+              isFree: Boolean(item.isFree),
+              providerConfigured: Boolean(item.providerConfigured)
+            };
+          })
+          .filter(Boolean);
+        const agents = (Array.isArray(raw.agents) ? raw.agents : [])
+          .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const id = String(item.id || '').trim();
+            if (!id) return null;
+            return {
+              id,
+              name: String(item.name || id).trim() || id,
+              description: String(item.description || '').trim()
+            };
+          })
+          .filter(Boolean);
+        const configuredProviders = (Array.isArray(raw.configuredProviders) ? raw.configuredProviders : [])
+          .map((item) => String(item || '').trim())
+          .filter(Boolean);
+        return {
+          version: Number(raw.version) || 1,
+          syncId: raw.syncId != null ? String(raw.syncId) : '',
+          updatedAt: raw.updatedAt != null ? String(raw.updatedAt) : '',
+          cliVersion: raw.cliVersion != null ? String(raw.cliVersion) : '',
+          defaultModel: raw.defaultModel != null && String(raw.defaultModel).trim() ? String(raw.defaultModel).trim() : DEFAULT_MODEL,
+          defaultAgent: raw.defaultAgent != null && String(raw.defaultAgent).trim() ? String(raw.defaultAgent).trim() : DEFAULT_AGENT,
+          configuredProviders,
+          models,
+          agents,
+          lastSyncError: raw.lastSyncError ? String(raw.lastSyncError) : null
+        };
+      }
+
+      function normalizeSyncStatus(raw) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+        const status = String(raw.status || '').trim().toLowerCase();
+        if (!status) return null;
+        return {
+          status: status === 'ok' ? 'ok' : 'error',
+          syncId: raw.syncId != null ? String(raw.syncId) : '',
+          updatedAt: raw.updatedAt != null ? String(raw.updatedAt) : '',
+          cliVersion: raw.cliVersion != null ? String(raw.cliVersion) : '',
+          modelCount: Number.isFinite(Number(raw.modelCount)) ? Number(raw.modelCount) : 0,
+          error: raw.error ? String(raw.error) : null
+        };
+      }
+
+      function loadModelsCache() {
+        try {
+          const raw = localStorage.getItem(MODELS_CACHE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return;
+          const catalogSource = parsed.catalog != null ? parsed.catalog : (Array.isArray(parsed.models) ? parsed : null);
+          const catalog = normalizeCatalog(catalogSource);
+          if (catalog) modelsCatalog = catalog;
+          const sync = normalizeSyncStatus(parsed.syncStatus || (catalogSource && catalogSource.syncStatus));
+          if (sync) modelsSyncStatus = sync;
+        } catch (e) {}
+      }
+
+      function saveModelsCache() {
+        try {
+          localStorage.setItem(MODELS_CACHE_KEY, JSON.stringify({
+            catalog: modelsCatalog,
+            syncStatus: modelsSyncStatus,
+            savedAt: Date.now()
+          }));
+        } catch (e) {}
+      }
+
+      function getSelectedModel(mode) {
+        const target = normalizeMode(mode || agentMode);
+        return selectedModels[target]
+          || (modelsCatalog && modelsCatalog.defaultModel)
+          || DEFAULT_MODEL;
+      }
+
+      function getSelectedAgent(mode) {
+        const target = normalizeMode(mode || agentMode);
+        return selectedAgents[target]
+          || (modelsCatalog && modelsCatalog.defaultAgent)
+          || DEFAULT_AGENT;
+      }
+
+      function setSelectedModel(mode, modelId) {
+        const target = normalizeMode(mode || agentMode);
+        selectedModels[target] = String(modelId || '').trim();
+        try {
+          if (selectedModels[target]) localStorage.setItem(SELECTED_MODEL_KEYS[target], selectedModels[target]);
+          else localStorage.removeItem(SELECTED_MODEL_KEYS[target]);
+        } catch (e) {}
+        renderModelUI();
+      }
+
+      function setSelectedAgent(mode, agentId) {
+        const target = normalizeMode(mode || agentMode);
+        selectedAgents[target] = String(agentId || '').trim();
+        try {
+          if (selectedAgents[target]) localStorage.setItem(SELECTED_AGENT_KEYS[target], selectedAgents[target]);
+          else localStorage.removeItem(SELECTED_AGENT_KEYS[target]);
+        } catch (e) {}
+        renderModelUI();
+      }
+
+      function toggleFavoriteModel(modelId) {
+        const id = String(modelId || '').trim();
+        if (!id) return;
+        const set = new Set(favoriteModels);
+        if (set.has(id)) set.delete(id);
+        else set.add(id);
+        favoriteModels = Array.from(set);
+        writeStoredArray(FAVORITE_MODELS_KEY, favoriteModels);
+        renderModelUI();
+      }
+
+      function toggleFavoriteAgent(agentId) {
+        const id = String(agentId || '').trim();
+        if (!id) return;
+        const set = new Set(favoriteAgents);
+        if (set.has(id)) set.delete(id);
+        else set.add(id);
+        favoriteAgents = Array.from(set);
+        writeStoredArray(FAVORITE_AGENTS_KEY, favoriteAgents);
+        renderModelUI();
+      }
+
+      function getMissingSelectionInfo(mode) {
+        if (!modelsCatalog) return null;
+        const target = normalizeMode(mode || agentMode);
+        const savedModel = selectedModels[target];
+        const savedAgent = selectedAgents[target];
+        const missingModel = savedModel && !modelsCatalog.models.some((m) => m.id === savedModel) ? savedModel : '';
+        const missingAgent = savedAgent && !modelsCatalog.agents.some((a) => a.id === savedAgent) ? savedAgent : '';
+        if (!missingModel && !missingAgent) return null;
+        const parts = [];
+        if (missingModel) parts.push(`модель ${missingModel}`);
+        if (missingAgent) parts.push(`агент ${missingAgent}`);
+        return { missingModel, missingAgent, text: `Выбранные ${parts.join(' и ')} отсутствуют в каталоге.` };
+      }
+
+      function renderModelBar() {
+        if (!modelPickerToggle) return;
+        const model = getSelectedModel(agentMode);
+        const agent = getSelectedAgent(agentMode);
+        modelPickerCurrent.textContent = `${model} · ${agent}`;
+        modelPickerToggle.setAttribute('aria-expanded', String(modelPickerOpen));
+        if (modelPicker) modelPicker.hidden = !modelPickerOpen;
+        if (modelsRefreshBtn) modelsRefreshBtn.disabled = modelsSyncing || !unlocked;
+        if (modelsSyncBtn) modelsSyncBtn.disabled = modelsSyncing || !unlocked;
+        if (modelsUpgradeBtn) modelsUpgradeBtn.disabled = modelsSyncing || !unlocked;
+      }
+
+      function renderFavoriteChips() {
+        if (!favoriteChips) return;
+        favoriteChips.innerHTML = '';
+        const items = [];
+        favoriteModels.forEach((id) => items.push({ type: 'model', id, label: id, active: id === getSelectedModel(agentMode) }));
+        favoriteAgents.forEach((id) => items.push({ type: 'agent', id, label: `@${id}`, active: id === getSelectedAgent(agentMode) }));
+        if (!items.length) {
+          favoriteChips.hidden = true;
+          return;
+        }
+        favoriteChips.hidden = false;
+        items.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `favorite-chip${item.active ? ' active' : ''}`;
+          btn.title = item.type === 'model' ? 'Выбрать избранную модель' : 'Выбрать избранного агента';
+          btn.innerHTML = '<span aria-hidden="true">★</span>';
+          const label = document.createElement('span');
+          label.textContent = item.label;
+          btn.append(label);
+          btn.addEventListener('click', () => {
+            if (item.type === 'model') setSelectedModel(agentMode, item.id);
+            else setSelectedAgent(agentMode, item.id);
+          });
+          favoriteChips.append(btn);
+        });
+      }
+
+      function renderModelWarning() {
+        if (!modelWarning) return;
+        const info = getMissingSelectionInfo(agentMode);
+        if (!info) {
+          modelWarning.hidden = true;
+          modelWarningText.textContent = '';
+          return;
+        }
+        modelWarning.hidden = false;
+        modelWarningText.textContent = `${info.text} Выбор сброшен на модель по умолчанию или выберите другую.`;
+      }
+
+      function renderProviderStatus() {
+        if (!providerStatus) return;
+        providerStatus.innerHTML = '';
+        if (!modelsCatalog) {
+          const span = document.createElement('span');
+          span.textContent = 'Каталог моделей ещё не загружен.';
+          providerStatus.append(span);
+          return;
+        }
+        const configured = new Set(modelsCatalog.configuredProviders || []);
+        const providers = new Set(configured);
+        modelsCatalog.models.forEach((m) => { if (m.provider) providers.add(m.provider); });
+        if (!providers.size) {
+          const span = document.createElement('span');
+          span.textContent = 'Провайдеры не определены.';
+          providerStatus.append(span);
+          return;
+        }
+        const maxShow = 8;
+        Array.from(providers).slice(0, maxShow).forEach((provider) => {
+          const on = configured.has(provider);
+          const pill = document.createElement('span');
+          pill.className = `provider-pill ${on ? 'on' : 'off'}`;
+          pill.textContent = `${provider}: ${on ? 'ключ найден' : 'не настроен'}`;
+          pill.title = on ? 'Переменная окружения провайдера присутствует в раннере' : 'Переменная окружения провайдера не найдена';
+          providerStatus.append(pill);
+        });
+        if (providers.size > maxShow) {
+          const more = document.createElement('span');
+          more.className = 'provider-pill off';
+          more.textContent = `+${providers.size - maxShow}`;
+          providerStatus.append(more);
+        }
+      }
+
+      function renderModelPicker() {
+        if (!modelPickerOpen) return;
+        renderProviderStatus();
+        if (!modelList || !agentList) return;
+        modelList.innerHTML = '';
+        agentList.innerHTML = '';
+        const query = modelSearch.trim().toLowerCase();
+        const allModels = modelsCatalog ? modelsCatalog.models : [];
+        const filteredModels = allModels.filter((model) => {
+          if (modelTab === 'favorites' && !favoriteModels.includes(model.id)) return false;
+          if (modelTab === 'free' && !model.isFree) return false;
+          if (!query) return true;
+          return `${model.id} ${model.provider} ${model.name}`.toLowerCase().includes(query);
+        });
+
+        if (!filteredModels.length) {
+          const empty = document.createElement('div');
+          empty.className = 'model-empty';
+          empty.textContent = modelsCatalog
+            ? (modelTab === 'favorites' ? 'В избранном пока нет моделей — отметьте ★ в списке «Все» или «Бесплатные».' : 'Модели не найдены.')
+            : 'Каталог моделей не загружен. Нажмите «Обновить» после входа.';
+          modelList.append(empty);
+        } else {
+          const current = getSelectedModel(agentMode);
+          filteredModels.forEach((model) => {
+            const row = document.createElement('div');
+            row.className = `model-row${model.id === current ? ' selected' : ''}`;
+            row.setAttribute('role', 'button');
+            row.tabIndex = 0;
+            const main = document.createElement('div');
+            main.className = 'model-row-main';
+            const title = document.createElement('div');
+            title.className = 'model-row-title';
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = model.name || model.id;
+            title.append(nameSpan);
+            if (model.isFree) {
+              const badge = document.createElement('span');
+              badge.className = 'model-badge free';
+              badge.textContent = 'FREE';
+              title.append(badge);
+            }
+            const sub = document.createElement('div');
+            sub.className = `model-row-sub${model.providerConfigured ? '' : ' warn'}`;
+            sub.textContent = `${model.id} · ${model.providerConfigured ? 'провайдер настроен' : 'провайдер не настроен'}`;
+            main.append(title, sub);
+            const star = document.createElement('button');
+            star.type = 'button';
+            const isFav = favoriteModels.includes(model.id);
+            star.className = `model-star${isFav ? ' on' : ''}`;
+            star.textContent = isFav ? '★' : '☆';
+            star.title = isFav ? 'Убрать из избранного' : 'Добавить в избранное';
+            star.setAttribute('aria-label', star.title);
+            star.addEventListener('click', (event) => {
+              event.stopPropagation();
+              toggleFavoriteModel(model.id);
+            });
+            row.append(main, star);
+            const select = () => setSelectedModel(agentMode, model.id);
+            row.addEventListener('click', select);
+            row.addEventListener('keydown', (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                select();
+              }
+            });
+            modelList.append(row);
+          });
+        }
+
+        const allAgents = modelsCatalog ? modelsCatalog.agents : [];
+        const filteredAgents = allAgents.filter((agent) => {
+          if (!query) return true;
+          return `${agent.id} ${agent.name} ${agent.description}`.toLowerCase().includes(query);
+        });
+        if (!filteredAgents.length) {
+          const empty = document.createElement('div');
+          empty.className = 'model-empty';
+          empty.textContent = modelsCatalog ? 'Агенты не найдены.' : 'Каталог агентов не загружен.';
+          agentList.append(empty);
+        } else {
+          const currentAgent = getSelectedAgent(agentMode);
+          filteredAgents.forEach((agent) => {
+            const row = document.createElement('div');
+            row.className = `model-row${agent.id === currentAgent ? ' selected' : ''}`;
+            row.setAttribute('role', 'button');
+            row.tabIndex = 0;
+            const main = document.createElement('div');
+            main.className = 'model-row-main';
+            const title = document.createElement('div');
+            title.className = 'model-row-title';
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = `${agent.name} · ${agent.id}`;
+            title.append(nameSpan);
+            const sub = document.createElement('div');
+            sub.className = 'model-row-sub';
+            sub.textContent = agent.description || 'Без описания';
+            main.append(title, sub);
+            const star = document.createElement('button');
+            star.type = 'button';
+            const isFav = favoriteAgents.includes(agent.id);
+            star.className = `model-star${isFav ? ' on' : ''}`;
+            star.textContent = isFav ? '★' : '☆';
+            star.title = isFav ? 'Убрать агента из избранного' : 'Добавить агента в избранное';
+            star.setAttribute('aria-label', star.title);
+            star.addEventListener('click', (event) => {
+              event.stopPropagation();
+              toggleFavoriteAgent(agent.id);
+            });
+            row.append(main, star);
+            const select = () => setSelectedAgent(agentMode, agent.id);
+            row.addEventListener('click', select);
+            row.addEventListener('keydown', (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                select();
+              }
+            });
+            agentList.append(row);
+          });
+        }
+
+        modelTabs.forEach((tab) => {
+          const active = tab.dataset.modelTab === modelTab;
+          tab.classList.toggle('active', active);
+          tab.setAttribute('aria-selected', String(active));
+        });
+
+        if (modelsSyncStatusEl) {
+          if (modelsSyncing) {
+            modelsSyncStatusEl.className = 'models-sync-status';
+            modelsSyncStatusEl.textContent = 'Синхронизация каталога через раннер…';
+          } else if (modelsSyncStatus) {
+            const isError = modelsSyncStatus.status === 'error';
+            modelsSyncStatusEl.className = `models-sync-status${isError ? ' error' : ''}`;
+            const parts = [];
+            if (isError) parts.push(`Ошибка синхронизации: ${modelsSyncStatus.error || 'неизвестная ошибка'}`);
+            else parts.push(`Каталог обновлён: ${formatTime(modelsSyncStatus.updatedAt || Date.now())} · моделей: ${modelsSyncStatus.modelCount || (modelsCatalog ? modelsCatalog.models.length : 0)}`);
+            if (modelsCatalog && modelsCatalog.cliVersion) parts.push(`CLI ${modelsCatalog.cliVersion}`);
+            modelsSyncStatusEl.textContent = parts.join(' · ');
+          } else {
+            modelsSyncStatusEl.className = 'models-sync-status';
+            modelsSyncStatusEl.textContent = modelsCatalog
+              ? `В каталоге ${modelsCatalog.models.length} моделей · CLI ${modelsCatalog.cliVersion || '—'}`
+              : '';
+          }
+        }
+      }
+
+      function renderModelUI() {
+        renderModelBar();
+        renderFavoriteChips();
+        renderModelWarning();
+        if (modelPickerOpen) renderModelPicker();
+      }
+
+      async function fetchModelsCatalog(showToastOnError) {
+        if (!unlocked || !secret) return;
+        try {
+          const res = await fetch('/api/models', {
+            headers: {
+              Accept: 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            cache: 'no-store'
+          });
+          if (res.status === 401 || res.status === 403) {
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          const catalogSource = Object.prototype.hasOwnProperty.call(data, 'catalog') ? data.catalog : data;
+          const catalog = catalogSource ? normalizeCatalog(catalogSource) : null;
+          modelsCatalog = catalog || null;
+          const sync = normalizeSyncStatus(data.syncStatus);
+          if (sync) modelsSyncStatus = sync;
+          saveModelsCache();
+          renderModelUI();
+        } catch (e) {
+          if (showToastOnError) showToast(`Не удалось загрузить каталог моделей: ${e && e.message ? e.message : 'ошибка сети'}`);
+          renderModelUI();
+        }
+      }
+
+      function stopModelsSyncPolling() {
+        syncPollGen += 1;
+        if (syncPollTimer) {
+          clearTimeout(syncPollTimer);
+          syncPollTimer = null;
+        }
+        if (syncAbortController) {
+          try { syncAbortController.abort(); } catch (e) {}
+          syncAbortController = null;
+        }
+        modelsSyncing = false;
+      }
+
+      function finishModelsSync(status, message) {
+        modelsSyncStatus = status;
+        modelsSyncing = false;
+        saveModelsCache();
+        renderModelUI();
+        if (message) showToast(message);
+      }
+
+      function startModelsSyncPolling(syncId, forceUpgrade, startedAt) {
+        stopModelsSyncPolling();
+        const gen = syncPollGen;
+        const deadline = Date.now() + (forceUpgrade ? 180000 : 100000);
+        modelsSyncing = true;
+        renderModelUI();
+
+        const poll = async () => {
+          if (gen !== syncPollGen) return;
+          if (Date.now() > deadline) {
+            finishModelsSync({ status: 'error', syncId, updatedAt: new Date().toISOString(), modelCount: 0, error: 'Превышено время ожидания синхронизации' }, 'Синхронизация каталога не завершилась вовремя.');
+            return;
+          }
+          try {
+            const res = await fetch('/api/models', {
+              headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${secret}`
+              },
+              cache: 'no-store'
+            });
+            if (gen !== syncPollGen) return;
+            if (res.status === 401 || res.status === 403) {
+              stopModelsSyncPolling();
+              invalidateSecret('Неверный пароль. Введите пароль заново.');
+              return;
+            }
+            if (res.ok) {
+              let data = {};
+              try { data = await res.json(); } catch (e) {}
+              const catalogSource = Object.prototype.hasOwnProperty.call(data, 'catalog') ? data.catalog : data;
+              const catalog = catalogSource ? normalizeCatalog(catalogSource) : null;
+              modelsCatalog = catalog || null;
+              saveModelsCache();
+              renderModelUI();
+              const sync = normalizeSyncStatus(data.syncStatus);
+              if (sync && sync.syncId === syncId && (sync.status === 'ok' || sync.status === 'error')) {
+                finishModelsSync(
+                  sync,
+                  sync.status === 'ok'
+                    ? `Каталог моделей обновлён: ${sync.modelCount || (catalog ? catalog.models.length : 0)} моделей.`
+                    : `Ошибка синхронизации каталога: ${sync.error || 'неизвестная ошибка'}`
+                );
+                return;
+              }
+              if (catalog && catalog.syncId === syncId && catalog.updatedAt && Date.parse(catalog.updatedAt) >= startedAt - 5000) {
+                const status = catalog.lastSyncError
+                  ? { status: 'error', syncId, updatedAt: catalog.updatedAt, cliVersion: catalog.cliVersion, modelCount: catalog.models.length, error: catalog.lastSyncError }
+                  : { status: 'ok', syncId, updatedAt: catalog.updatedAt, cliVersion: catalog.cliVersion, modelCount: catalog.models.length, error: null };
+                finishModelsSync(
+                  status,
+                  status.status === 'ok'
+                    ? `Каталог моделей обновлён: ${status.modelCount} моделей.`
+                    : `Ошибка синхронизации каталога: ${status.error}`
+                );
+                return;
+              }
+            }
+          } catch (e) {
+            if (gen !== syncPollGen) return;
+          }
+          if (gen !== syncPollGen) return;
+          syncPollTimer = setTimeout(poll, 2500);
+        };
+
+        syncPollTimer = setTimeout(poll, 1800);
+      }
+
+      async function requestModelsSync(forceUpgrade) {
+        if (modelsSyncing || !unlocked || !secret) return;
+        modelsSyncing = true;
+        renderModelUI();
+        const startedAt = Date.now();
+        try {
+          const res = await fetch('/api/models', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${secret}`
+            },
+            body: JSON.stringify({ forceUpgrade: Boolean(forceUpgrade) })
+          });
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (res.status === 401 || res.status === 403) {
+            stopModelsSyncPolling();
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return;
+          }
+          if (res.status === 409) {
+            modelsSyncing = false;
+            renderModelUI();
+            showToast(data.error || 'Раннер занят — синхронизация невозможна.');
+            return;
+          }
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          const syncId = data.syncId || data.requestId || '';
+          showToast(forceUpgrade ? 'Обновление CLI и синхронизация каталога запущены' : 'Синхронизация каталога запущена');
+          startModelsSyncPolling(syncId, Boolean(forceUpgrade), startedAt);
+        } catch (e) {
+          modelsSyncing = false;
+          renderModelUI();
+          showToast(`Не удалось запустить синхронизацию: ${e && e.message ? e.message : 'ошибка сети'}`);
+        }
       }
 
       function generateRequestId() {
@@ -2870,6 +3811,8 @@
         const errorType = typeof data.errorType === 'string' ? data.errorType.trim() : '';
         const attemptsUsed = Number.isFinite(Number(data.attemptsUsed)) ? Number(data.attemptsUsed) : null;
         const runId = data.runId != null && Number.isFinite(Number(data.runId)) ? Number(data.runId) : null;
+        const reportModel = data.model != null ? String(data.model).trim() : '';
+        const reportAgent = data.agent != null ? String(data.agent).trim() : '';
 
         return {
           id,
@@ -2884,7 +3827,9 @@
           status,
           errorType,
           attemptsUsed,
-          runId
+          runId,
+          model: reportModel,
+          agent: reportAgent
         };
       }
 
@@ -2969,6 +3914,250 @@
         deployTrackers.set(key, tracker);
       }
 
+      function isMessageOfActiveTask(message) {
+        if (!activeTask || !message) return false;
+        if (message.uid && activeTask.userMessageUid && String(message.uid) === String(activeTask.userMessageUid)) return true;
+        if (message.requestId && String(message.requestId) === String(activeTask.requestId)) return true;
+        return false;
+      }
+
+      function startEditingMessage(message) {
+        if (!message || message.role !== 'user' || message.serviceAction) return;
+        if (!message.uid) {
+          message.uid = generateUid();
+          saveHistory(agentMode);
+          renderHistory();
+        }
+        const isActiveEdit = Boolean(activeTask && isMessageOfActiveTask(message));
+        if (activeTask && !isActiveEdit) {
+          editingState = {
+            messageUid: message.uid,
+            mode: agentMode,
+            draft: String(message.text || ''),
+            saving: false,
+            awaitingCancel: false,
+            activeEdit: false,
+            blocked: true,
+            error: 'Сейчас выполняется другая задача. Дождитесь её завершения или остановите её, затем повторите редактирование.',
+            needsFocus: true
+          };
+        } else {
+          editingState = {
+            messageUid: message.uid,
+            mode: agentMode,
+            draft: String(message.text || ''),
+            saving: false,
+            awaitingCancel: false,
+            activeEdit: isActiveEdit,
+            blocked: false,
+            error: '',
+            needsFocus: true
+          };
+        }
+        renderHistory();
+      }
+
+      async function saveMessageEdit() {
+        const state = editingState;
+        if (!state || state.saving || state.blocked) return;
+        const draft = String(state.draft || '').trim();
+        if (!draft) {
+          state.error = 'Введите текст сообщения.';
+          renderHistory();
+          return;
+        }
+        if (!unlocked || !secret) {
+          openGate('Введите пароль, чтобы отправить изменённое сообщение.');
+          return;
+        }
+        const mode = normalizeMode(state.mode);
+        const list = getHistory(mode);
+        const index = list.findIndex((m) => m && String(m.uid) === String(state.messageUid));
+        if (index < 0) {
+          state.error = 'Сообщение не найдено в истории.';
+          renderHistory();
+          return;
+        }
+
+        if (activeTask) {
+          const targetMessage = list[index];
+          if (!isMessageOfActiveTask(targetMessage)) {
+            state.blocked = true;
+            state.error = 'Сейчас выполняется другая задача. Дождитесь её завершения или остановите её.';
+            renderHistory();
+            return;
+          }
+          state.saving = true;
+          state.awaitingCancel = true;
+          state.error = '';
+          state.cancelObserved = false;
+          state.cancelledResend = false;
+          renderHistory();
+
+          const cancelResult = await cancelActiveTask({ mode: 'soft' });
+          if (!cancelResult || !cancelResult.ok) {
+            if (editingState === state) {
+              state.saving = false;
+              state.awaitingCancel = false;
+              state.error = 'Не удалось остановить текущую задачу.';
+              renderHistory();
+            }
+            return;
+          }
+
+          const deadline = Date.now() + 38000;
+          while (activeTask && Date.now() < deadline && editingState === state && !state.cancelObserved && !state.cancelledResend) {
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+          if (editingState !== state) return;
+          if (state.cancelledResend) {
+            state.saving = false;
+            state.awaitingCancel = false;
+            renderHistory();
+            return;
+          }
+          if (activeTask) {
+            state.saving = false;
+            state.awaitingCancel = false;
+            state.error = 'Отмена текущей задачи ещё не подтверждена. Дождитесь остановки и попробуйте снова.';
+            renderHistory();
+            return;
+          }
+        } else {
+          state.saving = true;
+          state.error = '';
+          renderHistory();
+        }
+
+        if (mode !== agentMode) {
+          applyMode(mode);
+        }
+
+        const snapshot = getHistory(mode).map((m) => Object.assign({}, m));
+        const currentList = getHistory(mode);
+        let currentIndex = currentList.findIndex((m) => m && String(m.uid) === String(state.messageUid));
+        if (currentIndex < 0) currentIndex = index;
+        histories[mode] = currentList.slice(0, currentIndex);
+        saveHistory(mode);
+        if (mode === agentMode) renderHistory();
+
+        const result = await submitPrompt(draft, {
+          mode,
+          addUserMessage: true,
+          forceNewRun: false,
+          useContext: true,
+          preserveDraft: true,
+          userMessageUid: generateUid(),
+          model: getSelectedModel(mode),
+          agent: getSelectedAgent(mode)
+        });
+
+        if (result && result.ok) {
+          if (editingState === state) editingState = null;
+          if (mode === agentMode) renderHistory();
+          showToast('Сообщение изменено и отправлено.');
+        } else {
+          histories[mode] = snapshot;
+          saveHistory(mode);
+          state.saving = false;
+          state.awaitingCancel = false;
+          state.error = `Не удалось отправить изменённое сообщение: ${result && result.error ? result.error : 'ошибка сети'}`;
+          if (mode === agentMode) renderHistory();
+        }
+      }
+
+      function cancelMessageEdit() {
+        const state = editingState;
+        if (!state) return;
+        if (state.awaitingCancel) {
+          state.cancelledResend = true;
+          state.awaitingCancel = false;
+          state.saving = false;
+          state.error = 'Переотправка отменена.';
+          showToast('Переотправка отменена.');
+          renderHistory();
+          return;
+        }
+        if (state.saving) return;
+        editingState = null;
+        renderHistory();
+      }
+
+      function renderMessageEditor(message) {
+        const state = editingState;
+        const box = document.createElement('div');
+        box.className = 'message-editor';
+        const area = document.createElement('textarea');
+        area.value = state.draft;
+        area.setAttribute('aria-label', 'Редактирование сообщения');
+        area.addEventListener('input', () => {
+          if (editingState === state) editingState.draft = area.value;
+        });
+        area.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            saveMessageEdit();
+          }
+        });
+        box.append(area);
+
+        const list = getHistory(state.mode);
+        const index = list.findIndex((item) => item && String(item.uid) === String(state.messageUid));
+        const warnings = [];
+        if (index >= 0 && index < list.length - 1) {
+          warnings.push('Все сообщения после редактируемого будут заменены новым запросом и ответом.');
+        }
+        if (normalizeMode(state.mode) === 'edit') {
+          warnings.push('Уже сделанные агентом коммиты в Git не откатятся автоматически — изменения в репозитории останутся.');
+        }
+        if (state.activeEdit) {
+          warnings.push('Текущая задача будет мягко остановлена, после чего изменённый запрос отправится заново с новым requestId.');
+        }
+        warnings.forEach((warningText) => {
+          const warning = document.createElement('div');
+          warning.className = 'edit-warning';
+          warning.textContent = warningText;
+          box.append(warning);
+        });
+
+        const actions = document.createElement('div');
+        actions.className = 'edit-actions';
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'edit-save';
+        save.textContent = state.saving
+          ? (state.awaitingCancel ? 'Останавливаю задачу…' : 'Отправляю…')
+          : 'Сохранить и отправить';
+        save.disabled = Boolean(state.saving || state.blocked);
+        save.addEventListener('click', saveMessageEdit);
+        const cancel = document.createElement('button');
+        cancel.type = 'button';
+        cancel.className = 'edit-cancel';
+        cancel.textContent = state.awaitingCancel ? 'Отменить переотправку' : 'Отмена';
+        cancel.disabled = Boolean(state.saving && !state.awaitingCancel);
+        cancel.addEventListener('click', cancelMessageEdit);
+        actions.append(save, cancel);
+        box.append(actions);
+
+        if (state.error) {
+          const error = document.createElement('div');
+          error.className = 'edit-warning';
+          error.textContent = state.error;
+          box.append(error);
+        }
+
+        if (state.needsFocus) {
+          state.needsFocus = false;
+          setTimeout(() => {
+            if (editingState === state && area.isConnected) {
+              area.focus();
+              try { area.setSelectionRange(area.value.length, area.value.length); } catch (e) {}
+            }
+          }, 0);
+        }
+        return box;
+      }
+
       function renderMessage(message) {
         const isReport = Boolean(
           message && (
@@ -2980,6 +4169,7 @@
         );
         const isErrorCard = message.role === 'error' || message.status === 'error';
         const isCancelled = message.status === 'cancelled';
+        const isEditingMessage = Boolean(editingState && message && message.role === 'user' && String(editingState.messageUid) === String(message.uid));
         const item = document.createElement('div');
         item.className = `history-item ${isErrorCard ? 'error' : message.role}${isReport ? ' report' : ''}${isCancelled ? ' cancelled' : ''}`;
         if (message.id) item.dataset.messageId = String(message.id);
@@ -2998,6 +4188,13 @@
           const statusSuffix = message.status === 'error' ? ' · Ошибка' : message.status === 'cancelled' ? ' · Отменено' : '';
           mode.textContent = modeLabel + statusSuffix;
           main.append(mode);
+          if (message.model || message.agent) {
+            const modelBadge = document.createElement('span');
+            modelBadge.className = 'report-model';
+            modelBadge.textContent = [message.model, message.agent].filter(Boolean).join(' · ');
+            modelBadge.title = 'Модель и агент, выполнившие запрос';
+            main.append(modelBadge);
+          }
 
           const timeParts = [formatTime(message.ts), formatDuration(message.durationMs)].filter(Boolean);
           if (timeParts.length) {
@@ -3028,7 +4225,22 @@
           right.className = 'history-meta-right';
           const time = document.createElement('span');
           time.textContent = formatTime(message.ts);
-          right.append(time, copyBtn);
+          right.append(time);
+          if (message.role === 'user' && !message.serviceAction && !isEditingMessage) {
+            if (!message.uid) message.uid = generateUid();
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'history-copy history-edit';
+            editBtn.title = 'Редактировать сообщение';
+            editBtn.setAttribute('aria-label', 'Редактировать сообщение');
+            editBtn.textContent = 'Изменить';
+            editBtn.addEventListener('click', (event) => {
+              event.stopPropagation();
+              startEditingMessage(message);
+            });
+            right.append(editBtn);
+          }
+          right.append(copyBtn);
           meta.append(author, right);
           item.append(meta);
         }
@@ -3046,7 +4258,12 @@
           text.className = 'history-text';
           text.textContent = message.text;
         }
-        item.append(text);
+        if (isEditingMessage) {
+          text.hidden = true;
+          item.append(text, renderMessageEditor(message));
+        } else {
+          item.append(text);
+        }
 
         if (isReport) {
           if (message.isFallback) {
@@ -3201,6 +4418,7 @@
 
         const reportMode = normalizeMode(report.mode || 'edit');
         const isError = report.status === 'error';
+        const isCancelled = report.status === 'cancelled';
         const extra = {
           id: report.id,
           report: true,
@@ -3211,13 +4429,17 @@
           note: report.note,
           runUrl: report.runUrl,
           durationMs: report.durationMs,
+          model: report.model || '',
+          agent: report.agent || '',
           ts: report.ts || Date.now(),
           isFallback: report.isFallback,
-          deployState: isError ? '' : ''
+          deployState: isError || isCancelled ? '' : ''
         };
         if (isError) {
           extra.retryMode = reportMode;
           extra.retryPrompt = findLastUserPrompt(reportMode);
+          addMessage('error', report.reply, extra, reportMode);
+        } else if (isCancelled) {
           addMessage('error', report.reply, extra, reportMode);
         } else {
           addMessage('assistant', report.reply, extra, reportMode);
@@ -3236,7 +4458,10 @@
         backdrop.classList.add('open');
         document.body.classList.add('agent-open');
         launcher.setAttribute('aria-expanded', 'true');
-        if (unlocked && secret) refreshWarmSession();
+        if (unlocked && secret) {
+          refreshWarmSession();
+          if (!modelsCatalog) fetchModelsCatalog(false);
+        }
         setTimeout(() => {
           if (isPanelOpen()) historyPrompt.focus();
         }, 380);
@@ -3323,12 +4548,17 @@
           loadLatestReport(true);
           refreshWarmSession();
           restoreActiveTaskAfterUnlock();
+          fetchModelsCatalog(false);
         }, 0);
+        renderModelUI();
         return true;
       }
 
       function clearUnlockState() {
         stopPolling();
+        stopModelsSyncPolling();
+        modelPickerOpen = false;
+        stopCancelFallback();
         if (activeTask) {
           saveActiveTask();
           restoredTask = Object.assign({}, activeTask);
@@ -3342,6 +4572,7 @@
         secret = '';
         pendingUnlockCallbacks = [];
         updateWarmSession({ active: false, warmUntil: null, runId: null });
+        renderModelUI();
         notifyLocked();
       }
 
@@ -3392,6 +4623,7 @@
           localStorage.setItem('ai_agent_mode', agentMode);
         } catch (e) {}
         updateContextLabel();
+        renderModelUI();
         renderHistory();
       }
 
@@ -3447,8 +4679,11 @@
         taskStatus.className = `task-status ${visualState}`;
         taskStatusText.textContent = text;
         taskStatusStop.hidden = false;
-        taskStatusStop.disabled = !task.runId || Boolean(task.cancelling);
-        taskStatusStop.title = !task.runId ? 'Запуск ещё не получил runId' : 'Остановить задачу';
+        taskStatusStop.disabled = Boolean(task.cancelling);
+        taskStatusStop.textContent = task.cancelling ? 'Останавливаю…' : 'Остановить';
+        taskStatusStop.title = task.cancelling
+          ? 'Запрос на остановку отправлен'
+          : (task.runId ? 'Остановить задачу' : 'Отменить задачу до запуска');
       }
 
       function saveActiveTask() {
@@ -3460,7 +4695,10 @@
           dispatchedAt: activeTask.dispatchedAt,
           runId: activeTask.runId || null,
           via: activeTask.via || 'dispatch',
-          clientRetryCount: Number(activeTask.clientRetryCount || 0)
+          clientRetryCount: Number(activeTask.clientRetryCount || 0),
+          model: activeTask.model || '',
+          agent: activeTask.agent || '',
+          userMessageUid: activeTask.userMessageUid || ''
         };
         try {
           localStorage.setItem(ACTIVE_TASK_KEY, JSON.stringify(stored));
@@ -3488,7 +4726,10 @@
             dispatchedAt: String(parsed.dispatchedAt),
             runId: parsed.runId != null ? parsed.runId : null,
             via: parsed.via === 'warm_runner' ? 'warm_runner' : 'dispatch',
-            clientRetryCount: Number(parsed.clientRetryCount || 0)
+            clientRetryCount: Number(parsed.clientRetryCount || 0),
+            model: parsed.model ? String(parsed.model) : '',
+            agent: parsed.agent ? String(parsed.agent) : '',
+            userMessageUid: parsed.userMessageUid ? String(parsed.userMessageUid) : ''
           };
         } catch (e) {
           return null;
@@ -3501,14 +4742,22 @@
           localStorage.removeItem(ACTIVE_TASK_KEY);
         } catch (e) {}
         stopPolling();
+        stopCancelFallback();
         if (!keepStatus) clearTaskStatus();
       }
 
       function stopPolling() {
-        pollToken += 1;
+        activePollGen += 1;
         if (pollTimer) {
           clearTimeout(pollTimer);
           pollTimer = null;
+        }
+      }
+
+      function stopCancelFallback() {
+        if (cancelFallbackTimer) {
+          clearTimeout(cancelFallbackTimer);
+          cancelFallbackTimer = null;
         }
       }
 
@@ -3551,6 +4800,20 @@
           if (Number.isFinite(value)) apiRateLimit.textContent = `API: ${value}`;
         }
         if (data.warmSession) updateWarmSession(data.warmSession);
+        const nextSync = normalizeSyncStatus(data.syncStatus);
+        if (nextSync) {
+          const prev = modelsSyncStatus;
+          const changed = !prev
+            || prev.status !== nextSync.status
+            || prev.syncId !== nextSync.syncId
+            || prev.updatedAt !== nextSync.updatedAt
+            || prev.error !== nextSync.error;
+          if (changed) {
+            modelsSyncStatus = nextSync;
+            saveModelsCache();
+            renderModelUI();
+          }
+        }
       }
 
       async function refreshWarmSession() {
@@ -3620,19 +4883,22 @@
         }
       }
 
-      async function postAgentTask(mode, prompt, requestId, forceNewRun, taskSecret) {
+      async function postAgentTask(mode, prompt, requestId, forceNewRun, taskSecret, model, agent) {
+        const body = {
+          prompt,
+          mode,
+          requestId,
+          forceNewRun: Boolean(forceNewRun)
+        };
+        if (model) body.model = model;
+        if (agent) body.agent = agent;
         const res = await fetch('/api/agent', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${taskSecret}`
           },
-          body: JSON.stringify({
-            prompt,
-            mode,
-            requestId,
-            forceNewRun: Boolean(forceNewRun)
-          })
+          body: JSON.stringify(body)
         });
         let data = {};
         try {
@@ -3646,8 +4912,11 @@
         const reportMode = normalizeMode(report.mode || selectedMode);
         const reportId = requestId || report.id || `report-${Date.now()}`;
         const explicitError = report.status === 'error';
-        const failed = explicitError || (data.conclusion && !['success', 'neutral'].includes(data.conclusion));
+        const isCancelledReport = report.status === 'cancelled' || data.conclusion === 'cancelled';
+        const failed = !isCancelledReport && (explicitError || (data.conclusion && !['success', 'neutral'].includes(data.conclusion)));
         const existing = getHistory(reportMode).find((m) => m && m.report && String(m.id || '') === String(reportId));
+        const reportModel = report.model || (task && task.model) || '';
+        const reportAgent = report.agent || (task && task.agent) || '';
 
         const durationValue = report.durationMs != null
           ? report.durationMs
@@ -3656,6 +4925,32 @@
             : dispatchedAt && Number.isFinite(Date.parse(dispatchedAt))
               ? Math.max(0, Date.now() - Date.parse(dispatchedAt))
               : null;
+
+        if (isCancelledReport) {
+          if (!existing) {
+            addMessage('error', report.reply || 'Задача отменена пользователем.', {
+              id: reportId,
+              report: true,
+              mode: reportMode,
+              status: 'cancelled',
+              errorType: report.errorType || '',
+              changedFiles: report.changedFiles,
+              note: report.note,
+              runUrl: report.runUrl || data.runUrl || '',
+              durationMs: durationValue,
+              model: reportModel,
+              agent: reportAgent,
+              ts: Date.now()
+            }, reportMode);
+          }
+          historyStatus.textContent = 'Задача отменена пользователем.';
+          showStaticTaskStatus('cancelled', 'Задача отменена пользователем.');
+          clearActiveTask(true);
+          stopPolling();
+          refreshWarmSession();
+          onActiveTaskCancelledForEdit();
+          return;
+        }
 
         if (failed) {
           if (!existing) {
@@ -3670,6 +4965,8 @@
               runUrl: report.runUrl || data.runUrl || '',
               durationMs: durationValue,
               isFallback: Boolean(data.isFallback || report.isFallback),
+              model: reportModel,
+              agent: reportAgent,
               retryPrompt: task.prompt || findLastUserPrompt(reportMode),
               retryMode: reportMode,
               ts: Date.now()
@@ -3693,6 +4990,8 @@
             runUrl: report.runUrl || data.runUrl || '',
             durationMs: durationValue,
             isFallback: Boolean(data.isFallback || report.isFallback),
+            model: reportModel,
+            agent: reportAgent,
             deployState: reportMode === 'edit' ? 'waiting' : '',
             ts: Date.now()
           }, reportMode);
@@ -3729,7 +5028,7 @@
         historySend.disabled = true;
 
         try {
-          const { res, data } = await postAgentTask(selectedMode, rawPrompt, requestId, Boolean(forceNewRun), secret);
+          const { res, data } = await postAgentTask(selectedMode, rawPrompt, requestId, Boolean(forceNewRun), secret, task.model || getSelectedModel(selectedMode), task.agent || getSelectedAgent(selectedMode));
           if (res.ok) {
             const via = data.via || 'dispatch';
             const newTask = {
@@ -3749,8 +5048,18 @@
               manualUntil: Date.now() + 9000,
               cancelling: false,
               warmWatchdogUsed: Boolean(task.warmWatchdogUsed),
-              autoRetrying: false
+              autoRetrying: false,
+              model: task.model || getSelectedModel(selectedMode),
+              agent: task.agent || getSelectedAgent(selectedMode),
+              userMessageUid: task.userMessageUid || ''
             };
+            if (newTask.userMessageUid) {
+              const linked = getHistory(selectedMode).find((m) => m && m.role === 'user' && String(m.uid) === String(newTask.userMessageUid));
+              if (linked) {
+                linked.requestId = newTask.requestId;
+                saveHistory(selectedMode);
+              }
+            }
             activeTask = newTask;
             saveActiveTask();
             renderLiveTask();
@@ -3796,7 +5105,7 @@
 
       async function maybeAutoRetry(data, taskState, selectedMode, allowWarmWatchdog) {
         if (!activeTask) return false;
-        if (activeTask.cancelling) return false;
+        if (activeTask.cancelling || activeTask.cancelRequested || activeTask.cancelledByUser) return false;
         const retries = Number(activeTask.clientRetryCount || 0);
         if (retries >= MAX_CLIENT_RETRIES) return false;
 
@@ -3828,7 +5137,7 @@
 
       function startStatusPolling(taskSecret, dispatchedAt, taskOptions) {
         stopPolling();
-        const token = pollToken;
+        const token = activePollGen;
         let attempts = 0;
         const maxAttempts = 200;
         const requestId = taskOptions && taskOptions.requestId
@@ -3839,7 +5148,7 @@
         if (activeTask) renderLiveTask();
 
         const poll = async () => {
-          if (token !== pollToken) return;
+          if (token !== activePollGen) return;
           attempts += 1;
           const params = new URLSearchParams();
           if (dispatchedAt) params.set('since', dispatchedAt);
@@ -3855,7 +5164,7 @@
               },
               cache: 'no-store'
             });
-            if (token !== pollToken) return;
+            if (token !== activePollGen) return;
 
             if (res.status === 401 || res.status === 403) {
               stopPolling();
@@ -3918,13 +5227,14 @@
 
             const report = data.replyReady ? extractReportData(data) : null;
             const isErrorReport = Boolean(report && report.status === 'error');
-            if (!data.replyReady || isErrorReport) {
+            const isCancelledReport = Boolean(report && report.status === 'cancelled') || data.conclusion === 'cancelled';
+            if ((!data.replyReady || isErrorReport) && !isCancelledReport && !(activeTask && activeTask.cancelling)) {
               const retriedNow = await maybeAutoRetry(data, isErrorReport ? 'failed' : taskState, selectedMode, !data.replyReady);
               if (retriedNow) return;
               if (!activeTask) return;
             }
 
-            if (data.replyReady && report) {
+            if (report && (data.replyReady || isCancelledReport)) {
               handleTaskReport(report, data, selectedMode, requestId, dispatchedAt);
               return;
             }
@@ -3944,8 +5254,12 @@
                 ts: Date.now()
               }, selectedMode);
               historyStatus.textContent = text;
-              showStaticTaskStatus('failed', text);
+              showStaticTaskStatus(taskState === 'cancelled' ? 'cancelled' : 'failed', text);
               clearActiveTask(true);
+              if (taskState === 'cancelled') {
+                stopPolling();
+                onActiveTaskCancelledForEdit();
+              }
               refreshWarmSession();
               return;
             }
@@ -3968,7 +5282,7 @@
 
             pollTimer = setTimeout(poll, 4000);
           } catch (e) {
-            if (token !== pollToken) return;
+            if (token !== activePollGen) return;
             if (attempts < 40) {
               pollTimer = setTimeout(poll, 5000);
             } else {
@@ -4007,6 +5321,17 @@
         }
         const mode = normalizeMode(stored.mode);
         if (agentMode !== mode) applyMode(mode);
+        let linkedUid = stored.userMessageUid || '';
+        const linkedMessage = getHistory(mode).find((m) => m && m.role === 'user' && (
+          (linkedUid && String(m.uid) === String(linkedUid))
+          || (m.requestId && String(m.requestId) === String(stored.requestId))
+        ));
+        if (linkedMessage) {
+          if (!linkedMessage.uid) linkedMessage.uid = generateUid();
+          linkedMessage.requestId = stored.requestId;
+          linkedUid = linkedMessage.uid;
+          saveHistory(mode);
+        }
         activeTask = {
           requestId: stored.requestId,
           mode,
@@ -4024,7 +5349,10 @@
           manualUntil: Date.now() + 6000,
           cancelling: false,
           warmWatchdogUsed: false,
-          autoRetrying: false
+          autoRetrying: false,
+          model: stored.model || getSelectedModel(mode),
+          agent: stored.agent || getSelectedAgent(mode),
+          userMessageUid: linkedUid || ''
         };
         saveActiveTask();
         historyStatus.textContent = 'Задача восстановлена после перезагрузки страницы.';
@@ -4062,37 +5390,55 @@
         const promptToSend = useHistory ? buildPromptWithContext(previous, trimmed) : trimmed;
         const forceNewRun = Boolean(options.forceNewRun);
         const clientRetryCount = options.clientRetryCount != null ? Number(options.clientRetryCount) : 0;
+        const modelToSend = options.model || getSelectedModel(mode);
+        const agentToSend = options.agent || getSelectedAgent(mode);
+        const preserveDraft = Boolean(options.preserveDraft);
+        let userMessageUid = options.userMessageUid || '';
 
         historyStatus.textContent = 'Отправка задачи…';
         sending = true;
         historySend.disabled = true;
         let authFailed = false;
+        let sendOk = false;
+        let sendError = '';
 
         try {
           if (!forceNewRun) {
             const readiness = await waitForAvailableRunner(mode);
             if (!readiness.ok) {
               historyStatus.textContent = readiness.message;
-              return;
+              sendError = readiness.message || 'Раннер недоступен';
+              return { ok: false, error: sendError };
             }
           }
           if (options.addUserMessage !== false) {
-            addMessage('user', trimmed, null, mode);
+            if (!userMessageUid) userMessageUid = generateUid();
+            addMessage('user', trimmed, {
+              uid: userMessageUid,
+              requestId,
+              model: modelToSend,
+              agent: agentToSend
+            }, mode);
             historyStatus.textContent = 'Отправка задачи…';
           }
-          const { res, data } = await postAgentTask(mode, promptToSend, requestId, forceNewRun, secret);
+          const { res, data } = await postAgentTask(mode, promptToSend, requestId, forceNewRun, secret, modelToSend, agentToSend);
 
           if (res.ok) {
-            if (mode === agentMode) {
-              historyPrompt.value = '';
-              saveDraft(mode, '');
-            } else {
-              saveDraft(mode, '');
+            sendOk = true;
+            if (!preserveDraft) {
+              if (mode === agentMode) {
+                historyPrompt.value = '';
+                saveDraft(mode, '');
+              } else {
+                saveDraft(mode, '');
+              }
             }
 
             const via = data.via || 'dispatch';
             const dispatchedAt = data.dispatchedAt || new Date().toISOString();
             const serverRequestId = data.requestId || requestId;
+            const sentModel = data.model || modelToSend;
+            const sentAgent = data.agent || agentToSend;
             const replyText = via === 'warm_runner'
               ? 'Передано в активный раннер...'
               : (mode === 'chat'
@@ -4100,6 +5446,14 @@
                 : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.');
             historyStatus.textContent = replyText;
             if (options.addUserMessage !== false) addMessage('assistant', replyText, null, mode);
+
+            if (userMessageUid) {
+              const linked = getHistory(mode).find((m) => m && m.role === 'user' && String(m.uid) === String(userMessageUid));
+              if (linked) {
+                linked.requestId = serverRequestId;
+                saveHistory(mode);
+              }
+            }
 
             activeTask = {
               requestId: serverRequestId,
@@ -4118,7 +5472,10 @@
               manualUntil: via === 'warm_runner' ? Date.now() + 9000 : 0,
               cancelling: false,
               warmWatchdogUsed: false,
-              autoRetrying: false
+              autoRetrying: false,
+              model: sentModel,
+              agent: sentAgent,
+              userMessageUid: userMessageUid || ''
             };
             saveActiveTask();
             if (via === 'warm_runner') {
@@ -4138,6 +5495,7 @@
               errorText = 'Неверный пароль или нет доступа.';
               authFailed = true;
             }
+            sendError = errorText;
             historyStatus.textContent = `Ошибка: ${errorText}`;
             addMessage('error', `Не удалось отправить задачу: ${errorText}`, {
               status: 'error',
@@ -4147,6 +5505,7 @@
             }, mode);
           }
         } catch (e) {
+          sendError = 'ошибка сети';
           historyStatus.textContent = 'Ошибка сети.';
           addMessage('error', 'Не удалось отправить задачу: ошибка сети.', {
             status: 'error',
@@ -4157,12 +5516,13 @@
         } finally {
           sending = false;
           historySend.disabled = false;
-          if (!authFailed) historyPrompt.focus();
+          if (!authFailed && !preserveDraft) historyPrompt.focus();
         }
 
         if (authFailed) {
           invalidateSecret('Неверный пароль. Введите пароль заново.');
         }
+        return { ok: sendOk, error: sendError, requestId };
       }
 
       async function sendPrompt() {
@@ -4274,8 +5634,14 @@
         const requestId = data.requestId || generateRequestId();
         const dispatchedAt = data.dispatchedAt || new Date().toISOString();
         const userText = `Откатить коммит ${shortSha}: ${commit.message || ''}`.trim();
-        addMessage('user', userText, null, mode);
-        addMessage('assistant', 'Задача отката запущена. Агент отменит изменения коммита и запишет отчёт в историю задач.', null, mode);
+        const revertUser = addMessage('user', userText, {
+          uid: generateUid(),
+          requestId,
+          serviceAction: true,
+          model: getSelectedModel(mode),
+          agent: getSelectedAgent(mode)
+        }, mode);
+        addMessage('assistant', 'Задача отката запущена. Агент отменит изменения коммита и запишет отчёт в историю задач.', { serviceAction: true }, mode);
         historyStatus.textContent = 'Задача отката запущена. Отчёт появится после завершения.';
 
         activeTask = {
@@ -4295,7 +5661,10 @@
           manualUntil: 0,
           cancelling: false,
           warmWatchdogUsed: false,
-          autoRetrying: false
+          autoRetrying: false,
+          model: getSelectedModel(mode),
+          agent: getSelectedAgent(mode),
+          userMessageUid: revertUser && revertUser.uid ? revertUser.uid : ''
         };
         saveActiveTask();
         renderLiveTask();
@@ -4520,45 +5889,210 @@
         }
       }
 
-      async function cancelActiveTask() {
-        if (!activeTask || activeTask.cancelling || !unlocked || !secret) return;
-        if (!activeTask.runId) {
-          showToast('Запуск ещё не получил идентификатор — попробуйте через пару секунд');
-          return;
-        }
-        activeTask.cancelling = true;
-        activeTask.manualText = 'Останавливаю задачу…';
-        activeTask.manualUntil = Date.now() + 20000;
-        renderLiveTask();
-        try {
-          const res = await fetch('/api/cancel', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${secret}`
-            },
-            body: JSON.stringify({ action: 'cancel_run', runId: activeTask.runId })
-          });
-          let data = {};
-          try {
-            data = await res.json();
-          } catch (e) {}
-          if (res.status === 401 || res.status === 403) {
-            invalidateSecret('Неверный пароль. Введите пароль заново.');
-            return;
-          }
-          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-          historyStatus.textContent = 'Команда остановки отправлена.';
-        } catch (e) {
-          if (activeTask) {
-            activeTask.cancelling = false;
-            activeTask.manualText = '';
-            activeTask.manualUntil = 0;
-            renderLiveTask();
-          }
-          showToast(`Не удалось остановить задачу: ${e && e.message ? e.message : 'ошибка сети'}`);
+      function onActiveTaskCancelledForEdit() {
+        if (editingState && editingState.awaitingCancel) {
+          editingState.cancelObserved = true;
         }
       }
+
+      function finalizeLocalCancellation(task) {
+        if (!activeTask || activeTask !== task) return;
+        const durationMs = task.dispatchedAt && Number.isFinite(Date.parse(task.dispatchedAt))
+          ? Math.max(0, Date.now() - Date.parse(task.dispatchedAt))
+          : null;
+        handleTaskReport({
+          id: task.requestId,
+          mode: task.mode,
+          status: 'cancelled',
+          reply: 'Задача отменена пользователем.',
+          changedFiles: [],
+          durationMs,
+          model: task.model || '',
+          agent: task.agent || ''
+        }, { conclusion: 'cancelled', durationMs }, task.mode, task.requestId, task.dispatchedAt);
+      }
+
+      async function sendCancelRequest(task, cancelMode) {
+        const body = {
+          action: 'cancel_message',
+          requestId: task.requestId,
+          cancelMode
+        };
+        if (task.runId) body.runId = task.runId;
+        const res = await fetch('/api/cancel', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${secret}`
+          },
+          body: JSON.stringify(body)
+        });
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (e) {}
+        return { res, data };
+      }
+
+      function startCancelPendingPolling(task, initialMode) {
+        stopPolling();
+        const token = activePollGen;
+        const startedAt = Date.now();
+        let hardFallbackSent = false;
+        const maxMs = 30000;
+        const hardFallbackMs = CANCEL_HARD_FALLBACK_MS;
+        stopCancelFallback();
+
+        const localFallback = () => {
+          if (activeTask === task) finalizeLocalCancellation(task);
+        };
+
+        cancelFallbackTimer = setTimeout(async () => {
+          if (token !== activePollGen || activeTask !== task) return;
+          if (task.runId) {
+            hardFallbackSent = true;
+            try {
+              task.manualText = 'Отмена через раннер не подтверждена — принудительно останавливаю запуск…';
+              renderLiveTask();
+              const { res } = await sendCancelRequest(task, 'hard');
+              if (res.status === 401 || res.status === 403) {
+                invalidateSecret('Неверный пароль. Введите пароль заново.');
+                return;
+              }
+            } catch (e) {}
+          } else {
+            localFallback();
+          }
+        }, hardFallbackMs);
+
+        const poll = async () => {
+          if (token !== activePollGen || activeTask !== task) return;
+          if (Date.now() - startedAt > maxMs) {
+            localFallback();
+            return;
+          }
+          const params = new URLSearchParams();
+          if (task.dispatchedAt) params.set('since', task.dispatchedAt);
+          if (task.requestId) params.set('requestId', task.requestId);
+          params.set('mode', normalizeMode(task.mode));
+          if (task.runId) params.set('runId', String(task.runId));
+          try {
+            const res = await fetch(`/api/status?${params.toString()}`, {
+              headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${secret}`
+              },
+              cache: 'no-store'
+            });
+            if (token !== activePollGen || activeTask !== task) return;
+            if (res.status === 401 || res.status === 403) {
+              stopPolling();
+              invalidateSecret('Неверный пароль. Введите пароль заново.');
+              return;
+            }
+            if (res.ok) {
+              let data = {};
+              try { data = await res.json(); } catch (e) {}
+              applyStatusMeta(data);
+              if (activeTask !== task) return;
+              if (data.runId) task.runId = data.runId;
+              if (data.state) task.state = data.state;
+              saveActiveTask();
+              renderLiveTask();
+              const report = data.replyReady ? extractReportData(data) : null;
+              if (report) {
+                handleTaskReport(report, data, normalizeMode(task.mode), task.requestId, task.dispatchedAt);
+                return;
+              }
+              if (data.state === 'cancelled' || data.conclusion === 'cancelled') {
+                finalizeLocalCancellation(task);
+                return;
+              }
+              if (data.state === 'completed' || data.state === 'failed') {
+                handleTaskReport({
+                  id: task.requestId,
+                  mode: task.mode,
+                  status: data.state === 'failed' ? 'error' : 'ok',
+                  reply: data.state === 'failed'
+                    ? 'Задача завершилась с ошибкой.'
+                    : 'Задача завершилась до применения отмены.',
+                  changedFiles: [],
+                  model: task.model || '',
+                  agent: task.agent || ''
+                }, data, normalizeMode(task.mode), task.requestId, task.dispatchedAt);
+                return;
+              }
+            }
+          } catch (e) {
+            if (token !== activePollGen) return;
+          }
+          if (token !== activePollGen || activeTask !== task) return;
+          if (!hardFallbackSent && Date.now() - startedAt >= hardFallbackMs && !task.runId) {
+            localFallback();
+            return;
+          }
+          pollTimer = setTimeout(poll, 2500);
+        };
+
+        pollTimer = setTimeout(poll, 1500);
+      }
+
+      async function cancelActiveTask(options = {}) {
+        if (!activeTask || !unlocked || !secret) return { ok: false };
+        const task = activeTask;
+        const explicitMode = typeof options === 'string' ? options : (options && options.mode) || '';
+        if (task.cancelling && explicitMode !== 'hard') {
+          return { ok: true, cancelMode: task.cancelMode || 'pending' };
+        }
+        task.cancelling = true;
+        task.cancelRequested = true;
+        task.cancelledByUser = true;
+        task.manualText = 'Останавливаю задачу…';
+        task.manualUntil = Date.now() + 20000;
+        renderLiveTask();
+        stopPolling();
+
+        let cancelMode = explicitMode;
+        if (!cancelMode) cancelMode = task.state === 'in_progress' ? 'soft' : 'pending';
+        task.cancelMode = cancelMode;
+
+        try {
+          const { res, data } = await sendCancelRequest(task, cancelMode);
+          if (res.status === 401 || res.status === 403) {
+            invalidateSecret('Неверный пароль. Введите пароль заново.');
+            return { ok: false };
+          }
+          if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          const actualMode = data.mode || cancelMode;
+          task.cancelMode = actualMode;
+          if (data.runId && !task.runId) task.runId = data.runId;
+          task.manualText = actualMode === 'hard'
+            ? 'Запуск останавливается принудительно…'
+            : (actualMode === 'pending'
+              ? 'Отмена запроса в очереди…'
+              : 'Останавливаю задачу…');
+          historyStatus.textContent = 'Запрос на остановку отправлен.';
+          renderLiveTask();
+          startCancelPendingPolling(task, actualMode);
+          return { ok: true, cancelMode: actualMode };
+        } catch (e) {
+          task.cancelling = false;
+          task.cancelRequested = false;
+          task.cancelledByUser = false;
+          task.manualText = '';
+          task.manualUntil = 0;
+          renderLiveTask();
+          showToast(`Не удалось остановить задачу: ${e && e.message ? e.message : 'ошибка сети'}`);
+          startStatusPolling(secret, task.dispatchedAt, {
+            requestId: task.requestId,
+            mode: normalizeMode(task.mode),
+            prompt: task.prompt
+          });
+          return { ok: false };
+        }
+      }
+
+
 
       function renderLiveStatusTick() {
         if (activeTask) renderLiveTask();
@@ -4586,8 +6120,53 @@
         saveDraft(agentMode, historyPrompt.value);
       });
 
-      taskStatusStop.addEventListener('click', cancelActiveTask);
+      taskStatusStop.addEventListener('click', () => cancelActiveTask());
       warmSleepBtn.addEventListener('click', sleepWarmRunner);
+
+      if (modelPickerToggle) {
+        modelPickerToggle.addEventListener('click', () => {
+          if (!unlocked) {
+            openGate('Введите пароль для выбора модели.');
+            return;
+          }
+          modelPickerOpen = !modelPickerOpen;
+          renderModelUI();
+        });
+      }
+      if (modelPickerClose) {
+        modelPickerClose.addEventListener('click', () => {
+          modelPickerOpen = false;
+          renderModelUI();
+        });
+      }
+      if (modelSearchInput) {
+        modelSearchInput.addEventListener('input', () => {
+          modelSearch = modelSearchInput.value || '';
+          renderModelPicker();
+        });
+      }
+      modelTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          modelTab = tab.dataset.modelTab || 'free';
+          renderModelPicker();
+        });
+      });
+      if (modelsRefreshBtn) {
+        modelsRefreshBtn.addEventListener('click', () => fetchModelsCatalog(true));
+      }
+      if (modelsSyncBtn) {
+        modelsSyncBtn.addEventListener('click', () => requestModelsSync(false));
+      }
+      if (modelsUpgradeBtn) {
+        modelsUpgradeBtn.addEventListener('click', () => requestModelsSync(true));
+      }
+      if (modelResetBtn) {
+        modelResetBtn.addEventListener('click', () => {
+          setSelectedModel(agentMode, (modelsCatalog && modelsCatalog.defaultModel) || DEFAULT_MODEL);
+          setSelectedAgent(agentMode, (modelsCatalog && modelsCatalog.defaultAgent) || DEFAULT_AGENT);
+          showToast('Выбор модели и агента сброшен на значения по умолчанию.');
+        });
+      }
 
       revertCancel.addEventListener('click', closeRevertDialog);
       revertDialogClose.addEventListener('click', closeRevertDialog);
@@ -4705,6 +6284,11 @@
 
       document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
+        if (modelPickerOpen) {
+          modelPickerOpen = false;
+          renderModelUI();
+          return;
+        }
         if (revertDialog.open) {
           closeRevertDialog();
           return;
@@ -4741,7 +6325,9 @@
         updateCommitsAccess();
       });
 
+      loadModelsCache();
       applyMode(agentMode, { initial: true, loadDraft: true });
+      renderModelUI();
       updateCommitsAccess();
 
       setInterval(renderLiveStatusTick, 1000);
@@ -4753,7 +6339,10 @@
 
       window.addEventListener('load', () => {
         renderHistory();
-        if (unlocked && secret) refreshWarmSession();
+        if (unlocked && secret) {
+          refreshWarmSession();
+          fetchModelsCatalog(false);
+        }
       });
 
       if (!latestReportRequested) {
