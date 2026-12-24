@@ -425,28 +425,6 @@
       background: var(--faint);
     }
 
-    .agent-hint {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface);
-      color: var(--muted);
-      font-size: 12.5px;
-    }
-    .agent-hint kbd {
-      padding: 3px 8px;
-      border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      background: var(--surface-2);
-      color: var(--text);
-      font-family: var(--sans);
-      font-size: 11.5px;
-      font-weight: 600;
-    }
-
     /* ---------- Code preview ---------- */
     .hero-visual { min-width: 0; }
 
@@ -1128,10 +1106,16 @@
       font-size: 13.5px;
       font-weight: 620;
       box-shadow: var(--shadow-md);
-      transition: background 0.15s ease, transform 0.15s ease;
+      transition: background 0.15s ease, transform 0.15s ease, opacity 0.2s ease, visibility 0.2s ease;
     }
     .agent-launcher:hover { background: var(--button-hover); transform: translateY(-1px); }
     .agent-launcher:active { transform: translateY(0); }
+    body.agent-open .agent-launcher {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
     .agent-launcher-dot {
       width: 7px;
       height: 7px;
@@ -1153,17 +1137,19 @@
 
     .agent-panel {
       position: fixed;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 1001;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 1003;
       display: flex;
       flex-direction: column;
-      width: min(460px, 100vw);
-      border-left: 1px solid var(--border);
+      width: min(620px, calc(100vw - 24px));
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 16px;
       background: var(--surface);
       box-shadow: var(--shadow-lg);
-      transform: translateX(102%);
+      transform: translateX(calc(100% + 24px));
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       visibility: hidden;
     }
@@ -1174,20 +1160,21 @@
       align-items: flex-start;
       justify-content: space-between;
       gap: 16px;
-      padding: 22px 22px 18px;
+      flex: none;
+      padding: 16px 20px 14px;
       border-bottom: 1px solid var(--border);
     }
     .agent-kicker {
       display: block;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
       color: var(--accent);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 650;
       letter-spacing: 0.12em;
       text-transform: uppercase;
     }
-    .agent-head h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -0.03em; }
-    .agent-sub { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+    .agent-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.03em; }
+    .agent-sub { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
     .agent-close,
     .gate-close {
       display: grid;
@@ -1209,32 +1196,42 @@
 
     .history-list {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 18px 22px;
+      padding: 22px 20px 30px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 18px;
+      background: var(--bg);
+      scroll-behavior: smooth;
     }
     .history-empty {
       margin: auto 0;
-      padding: 24px 8px;
+      padding: 24px 24px;
       color: var(--faint);
-      font-size: 13px;
+      font-size: 13.5px;
       text-align: center;
-      line-height: 1.6;
+      line-height: 1.65;
     }
     .history-item {
-      padding: 12px 14px;
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      background: var(--surface-2);
+      max-width: 100%;
+      color: var(--text);
     }
     .history-item.user {
-      border-color: rgba(var(--accent-rgb), 0.24);
+      align-self: flex-end;
+      max-width: 86%;
+      padding: 10px 14px;
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+      border-radius: 14px 14px 4px 14px;
       background: var(--accent-soft);
     }
-    .history-item.error {
-      border-color: rgba(var(--danger-rgb), 0.28);
+    .history-item.assistant { width: 100%; }
+    .history-item.error,
+    .history-item.cancelled {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid rgba(var(--danger-rgb), 0.28);
+      border-radius: 12px;
       background: var(--danger-soft);
     }
     .history-meta {
@@ -1244,25 +1241,33 @@
       gap: 10px;
       margin-bottom: 5px;
       color: var(--muted);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
+      letter-spacing: 0.01em;
     }
+    .history-item.user .history-meta { margin-bottom: 3px; color: var(--accent); }
     .history-text {
       color: var(--text);
-      font-size: 13.5px;
-      line-height: 1.55;
+      font-size: 14px;
+      line-height: 1.6;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
 
-    .history-item.report { padding: 14px; }
+    .history-item.report {
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
     .report-head {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: 10px;
       margin-bottom: 10px;
-      padding-bottom: 9px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
     }
     .report-head-main {
@@ -1314,9 +1319,12 @@
     .history-copy:hover { color: var(--text); background: var(--inline-bg); border-color: var(--border); }
     .history-copy svg { width: 13px; height: 13px; flex: none; }
     .history-copy.copied { color: var(--success); }
-    .report-body { font-size: 13.5px; line-height: 1.6; white-space: normal; }
-    .report-body.markdown-body { font-size: 13.5px; }
+    .report-body { font-size: 14.5px; line-height: 1.68; white-space: normal; }
+    .report-body.markdown-body { font-size: 14.5px; line-height: 1.68; }
     .report-body:not(.markdown-body) { white-space: pre-wrap; }
+    .report-body.markdown-body p,
+    .report-body.markdown-body ul,
+    .report-body.markdown-body ol { margin-bottom: 0.8em; }
     .report-body.markdown-body ul,
     .report-body.markdown-body ol { padding-left: 20px; }
     .report-files {
@@ -1412,44 +1420,53 @@
     .report-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
     .agent-foot {
-      padding: 16px 22px 20px;
+      flex: none;
+      padding: 12px 20px 16px;
       border-top: 1px solid var(--border);
       background: var(--surface);
     }
-    .agent-foot-row {
+    .agent-foot-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 10px;
-      color: var(--faint);
-      font-size: 11.5px;
     }
-    .agent-foot-row button {
+    .agent-foot-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--faint);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .agent-foot-meta button {
       padding: 4px 8px;
       border: 0;
       border-radius: 6px;
       background: transparent;
       color: var(--muted);
-      font-size: 11.5px;
+      font-size: 11px;
     }
-    .agent-foot-row button:hover { background: var(--inline-bg); color: var(--text); }
+    .agent-foot-meta button:hover { background: var(--inline-bg); color: var(--text); }
 
     .agent-mode {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 4px;
-      margin-bottom: 12px;
-      padding: 4px;
+      gap: 3px;
+      margin: 0;
+      padding: 3px;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 9px;
       background: var(--surface-2);
+      flex: none;
     }
     .agent-mode-btn {
-      min-height: 32px;
-      padding: 5px 8px;
+      min-width: 82px;
+      min-height: 28px;
+      padding: 4px 10px;
       border: 0;
-      border-radius: 7px;
+      border-radius: 6px;
       background: transparent;
       color: var(--muted);
       font-size: 11.5px;
@@ -1467,7 +1484,8 @@
     #history-prompt {
       display: block;
       width: 100%;
-      min-height: 84px;
+      min-height: 68px;
+      max-height: 180px;
       padding: 11px 12px;
       border: 1px solid var(--border-strong);
       border-radius: 10px;
@@ -1478,38 +1496,41 @@
     }
     #history-prompt:focus { border-color: var(--accent); outline: none; }
 
-    .agent-send-row {
+    .agent-tools-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-top: 10px;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      margin-bottom: 0;
     }
-    .agent-send-hint { color: var(--faint); font-size: 11px; }
     #history-send {
-      min-height: 38px;
+      min-height: 34px;
       padding: 0 14px;
       border: 0;
-      border-radius: 9px;
+      border-radius: 8px;
       background: var(--button-bg);
       color: var(--button-text);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 620;
+      white-space: nowrap;
     }
     #history-send:hover { background: var(--button-hover); }
     #history-send:disabled { opacity: 0.55; cursor: not-allowed; }
     #history-status {
-      min-height: 18px;
-      margin-top: 10px;
+      min-height: 16px;
+      margin-top: 8px;
       color: var(--muted);
       font-size: 11.5px;
     }
+    #history-status:empty { display: none; }
     .task-status {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-top: 10px;
-      padding: 8px 10px;
+      margin-top: 8px;
+      padding: 7px 10px;
       border: 1px solid var(--border);
       border-radius: 9px;
       background: var(--surface-2);
@@ -1668,76 +1689,85 @@
     }
     .agent-warm button:hover { color: var(--text); background: var(--surface-3); }
 
-    .agent-tabs {
-      display: flex;
-      gap: 4px;
-      margin: 12px 22px 0;
-      padding: 3px;
+    /* ---------- Commits section ---------- */
+    #commits { border-top: 1px solid var(--border); }
+    .commits-shell {
+      overflow: hidden;
       border: 1px solid var(--border);
-      border-radius: 9px;
-      background: var(--surface-2);
-      flex: none;
-    }
-    .agent-tab {
-      flex: 1;
-      min-height: 30px;
-      padding: 4px 8px;
-      border: 0;
-      border-radius: 7px;
-      background: transparent;
-      color: var(--muted);
-      font-size: 11.5px;
-      font-weight: 600;
-      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-    }
-    .agent-tab:hover { color: var(--text); }
-    .agent-tab.active {
+      border-radius: var(--radius-lg);
       background: var(--surface);
-      color: var(--text);
       box-shadow: var(--shadow-sm);
     }
-
-    .commits-pane {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 14px 22px 20px;
+    .commits-lock {
       display: flex;
       flex-direction: column;
-      gap: 9px;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      padding: 42px 24px;
+      text-align: center;
+    }
+    .commits-lock .lock-icon {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .commits-lock .lock-icon svg { width: 20px; height: 20px; }
+    .commits-lock strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 17px;
+      font-weight: 620;
+      letter-spacing: -0.02em;
+    }
+    .commits-lock p {
+      max-width: 420px;
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.6;
     }
     .commits-toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 2px;
-      color: var(--muted);
-      font-size: 11.5px;
-    }
-    .commits-toolbar button {
-      padding: 4px 9px;
-      border: 1px solid var(--border);
-      border-radius: 7px;
+      gap: 12px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--muted);
-      font-size: 11px;
+      font-size: 12.5px;
+    }
+    .commits-toolbar button {
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11.5px;
       font-weight: 600;
     }
     .commits-toolbar button:hover { color: var(--text); border-color: var(--border-strong); }
-    .commits-empty { padding: 28px 8px; color: var(--faint); font-size: 12.5px; text-align: center; }
+    .commits-toolbar button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .commits-list { display: flex; flex-direction: column; }
+    .commits-empty { padding: 28px 18px; color: var(--faint); font-size: 13px; text-align: center; }
     .commit-item {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface-2);
-      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
     }
+    .commit-item:last-child { border-bottom: 0; }
     .commit-head {
       display: flex;
       align-items: flex-start;
-      gap: 9px;
+      gap: 12px;
       width: 100%;
-      padding: 10px 12px;
+      padding: 14px 18px;
       border: 0;
       background: transparent;
       text-align: left;
@@ -1745,54 +1775,53 @@
     .commit-head:hover { background: var(--inline-bg); }
     .commit-sha {
       flex: none;
-      padding: 2px 6px;
+      padding: 2px 7px;
       border: 1px solid var(--border);
       border-radius: 6px;
-      background: var(--surface);
+      background: var(--surface-2);
       color: var(--accent);
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 600;
     }
     .commit-main { min-width: 0; flex: 1; }
     .commit-msg {
       display: block;
-      overflow: hidden;
       color: var(--text);
-      font-size: 12.5px;
-      font-weight: 550;
-      line-height: 1.4;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      font-size: 13.5px;
+      font-weight: 560;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
     }
-    .commit-meta { display: block; margin-top: 3px; color: var(--faint); font-size: 10.5px; }
+    .commit-meta { display: block; margin-top: 4px; color: var(--faint); font-size: 11px; }
     .commit-detail {
-      padding: 0 12px 12px;
+      padding: 0 18px 18px;
       border-top: 1px solid var(--border);
+      background: var(--bg);
     }
     .commit-files {
-      margin: 9px 0 0;
+      margin: 12px 0 0;
       padding-left: 18px;
       color: var(--muted);
       font-family: var(--mono);
-      font-size: 10.5px;
-      line-height: 1.65;
+      font-size: 11.5px;
+      line-height: 1.7;
     }
     .commit-file-meta { color: var(--faint); }
     .diff-box {
       margin-top: 10px;
-      max-height: 260px;
+      max-height: 380px;
       overflow: auto;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: var(--code-bg);
       font-family: var(--mono);
-      font-size: 10.5px;
-      line-height: 1.55;
+      font-size: 11px;
+      line-height: 1.6;
     }
     .diff-line {
       display: block;
-      padding: 0 9px;
+      padding: 0 11px;
       white-space: pre;
       color: var(--muted);
     }
@@ -1801,7 +1830,7 @@
     .diff-line.hunk { color: var(--accent); }
     .diff-file-title {
       display: block;
-      padding: 5px 9px;
+      padding: 7px 11px;
       border-bottom: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--text);
@@ -1811,16 +1840,16 @@
     .commit-actions {
       display: flex;
       justify-content: flex-end;
-      margin-top: 10px;
+      margin-top: 12px;
     }
     .commit-actions button {
-      min-height: 30px;
-      padding: 0 11px;
+      min-height: 32px;
+      padding: 0 12px;
       border: 1px solid rgba(var(--danger-rgb), 0.32);
-      border-radius: 7px;
+      border-radius: 8px;
       background: var(--danger-soft);
       color: var(--danger);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 600;
     }
     .commit-actions button:hover { background: rgba(var(--danger-rgb), 0.16); }
@@ -1831,7 +1860,7 @@
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 8px;
+      margin-top: 8px;
     }
     .context-toggle {
       display: inline-flex;
@@ -1849,24 +1878,6 @@
       accent-color: var(--accent);
       cursor: pointer;
     }
-    .quick-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 9px;
-    }
-    .quick-chip {
-      padding: 4px 9px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: var(--surface-2);
-      color: var(--muted);
-      font-size: 10.5px;
-      font-weight: 550;
-      line-height: 1.35;
-      transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-    }
-    .quick-chip:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface); }
 
     .task-status { flex-wrap: wrap; }
     .task-status #task-status-text { flex: 1 1 180px; min-width: 0; }
@@ -1954,8 +1965,16 @@
         border-bottom: 1px solid var(--border);
       }
       .preview-content { max-height: none; min-height: 300px; }
-      .agent-panel { width: 100vw; border-left: 0; }
+      .agent-panel {
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        border: 0;
+        border-radius: 0;
+      }
       .agent-launcher { right: 16px; bottom: 16px; }
+      .commits-toolbar { flex-wrap: wrap; }
     }
 
     @media (max-width: 480px) {
@@ -1993,6 +2012,7 @@
         <a href="#features">Возможности</a>
         <a href="#how">Как это работает</a>
         <a href="#files">Файлы</a>
+        <a href="#commits">Коммиты</a>
         <a href="#start">Начать</a>
       </nav>
 
@@ -2021,11 +2041,7 @@
             <div class="hero-meta">
               <span>Одна кнопка «Агент»</span>
               <span>Файлы под паролем</span>
-              <span>Контекст прошлых запросов виден</span>
-            </div>
-            <div class="agent-hint">
-              <kbd>Агент</kbd>
-              <span>Кнопка входа — в правом нижнем углу. Чат откроется только после ввода пароля.</span>
+              <span>История изменений в коммитах</span>
             </div>
           </div>
 
@@ -2056,8 +2072,8 @@
 
         <div class="stats">
           <div class="stat">
-            <strong>Один вход — «Агент»</strong>
-            <span>Без лишних вкладок и переключателей режимов</span>
+            <strong>Одна панель без вкладок</strong>
+            <span>Режим «Чат» или «Задача» переключается в одном месте</span>
           </div>
           <div class="stat">
             <strong>История сразу на экране</strong>
@@ -2233,6 +2249,38 @@
       </div>
     </section>
 
+    <section id="commits">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-label">История изменений</span>
+            <h2>Коммиты сайта</h2>
+          </div>
+          <p>Последние 12 коммитов с файлами и diff. Откат выполняется новым коммитом через агента — история не переписывается.</p>
+        </div>
+
+        <div class="commits-shell" id="commits-section">
+          <div class="commits-lock" id="commits-lock">
+            <div class="lock-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </div>
+            <strong>Коммиты доступны после входа</strong>
+            <p>Введите пароль администратора, чтобы посмотреть изменения и при необходимости откатить коммит через агента.</p>
+            <button class="btn btn-primary" id="commits-lock-btn" type="button">Открыть коммиты</button>
+            <div class="gate-error" id="commits-lock-error" role="alert" aria-live="assertive"></div>
+          </div>
+
+          <div id="commits-content" hidden>
+            <div class="commits-toolbar">
+              <span>Последние 12 коммитов репозитория</span>
+              <button type="button" id="commits-refresh">Обновить</button>
+            </div>
+            <div class="commits-list" id="commits-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="start">
       <div class="container">
         <div class="cta">
@@ -2334,7 +2382,7 @@
       <div class="agent-head-main">
         <span class="agent-kicker">AI-агент</span>
         <h2 id="agent-title">Агент</h2>
-        <p class="agent-sub">История переписки открыта сразу. Новые задачи продолжают контекст прошлых запросов.</p>
+        <p class="agent-sub">Вопросы и задачи для сайта</p>
         <div class="agent-warm" id="warm-badge" hidden>
           <span class="agent-warm-dot" aria-hidden="true"></span>
           <span id="warm-countdown">Раннер готов: 00:00</span>
@@ -2344,43 +2392,28 @@
       <button class="agent-close" type="button" data-close-agent aria-label="Закрыть панель агента">×</button>
     </header>
 
-    <div class="agent-tabs" id="agent-tabs" role="tablist" aria-label="Разделы панели">
-      <button class="agent-tab active" type="button" role="tab" aria-selected="true" data-agent-tab="chat">Чат</button>
-      <button class="agent-tab" type="button" role="tab" aria-selected="false" data-agent-tab="commits">Коммиты</button>
-    </div>
-
     <div class="history-list" id="history-list" role="log" aria-live="polite" aria-label="История переписки"></div>
 
-    <div class="commits-pane" id="commits-pane" hidden>
-      <div class="commits-toolbar">
-        <span>Последние 12 коммитов репозитория</span>
-        <button type="button" id="commits-refresh">Обновить</button>
-      </div>
-      <div id="commits-list"></div>
-    </div>
-
     <footer class="agent-foot" id="agent-foot">
-      <div class="agent-foot-row">
-        <span id="history-count">0 сообщений</span>
-        <button id="history-clear" type="button">Очистить историю</button>
-      </div>
-      <div class="agent-mode" role="radiogroup" aria-label="Режим работы агента">
-        <button class="agent-mode-btn" type="button" role="radio" aria-checked="true" data-agent-mode="chat">Чат</button>
-        <button class="agent-mode-btn" type="button" role="radio" aria-checked="false" data-agent-mode="edit">Задача</button>
+      <div class="agent-foot-top">
+        <div class="agent-mode" role="radiogroup" aria-label="Режим работы агента">
+          <button class="agent-mode-btn" type="button" role="radio" aria-checked="true" data-agent-mode="chat">Чат</button>
+          <button class="agent-mode-btn" type="button" role="radio" aria-checked="false" data-agent-mode="edit">Задача</button>
+        </div>
+        <div class="agent-foot-meta">
+          <span id="history-count">0 сообщений</span>
+          <button id="history-clear" type="button">Очистить</button>
+        </div>
       </div>
       <label class="sr-only" for="history-prompt">Сообщение агенту</label>
-      <textarea id="history-prompt" rows="3" placeholder="Задайте вопрос агенту…"></textarea>
+      <textarea id="history-prompt" rows="2" placeholder="Задайте вопрос агенту…"></textarea>
       <div class="agent-tools-row">
         <label class="context-toggle" for="history-context-toggle">
           <input type="checkbox" id="history-context-toggle" checked>
           <span id="history-context-label">Учитывать историю (0/20)</span>
         </label>
         <span class="agent-api-limit" id="api-rate-limit">API: —</span>
-      </div>
-      <div class="quick-chips" id="quick-chips" aria-label="Быстрые команды"></div>
-      <div class="agent-send-row">
-        <span class="agent-send-hint">Ctrl + Enter — отправить</span>
-        <button id="history-send" type="button">Отправить агенту</button>
+        <button id="history-send" type="button">Отправить</button>
       </div>
       <div id="task-status" class="task-status" role="status" aria-live="polite" hidden>
         <span class="task-status-dot" aria-hidden="true"></span>
@@ -2412,10 +2445,6 @@
       const MAX_CONTEXT_MESSAGES = 20;
       const ACTIVE_TASK_TTL_MS = 12 * 60 * 1000;
       const MAX_CLIENT_RETRIES = 2;
-      const QUICK_COMMANDS = {
-        chat: ['Структура проекта', 'Найди слабые места', 'Объясни последний коммит', 'Что умеет агент?'],
-        edit: ['Проверь адаптив', 'Улучши типографику', 'Ускорь загрузку', 'Добавь секцию FAQ']
-      };
 
       const panel = document.getElementById('chat-history');
       const backdrop = document.getElementById('agent-backdrop');
@@ -2433,16 +2462,15 @@
       const warmBadge = document.getElementById('warm-badge');
       const warmCountdown = document.getElementById('warm-countdown');
       const warmSleepBtn = document.getElementById('warm-sleep-btn');
-      const agentTabs = document.getElementById('agent-tabs');
-      const tabButtons = Array.from(document.querySelectorAll('[data-agent-tab]'));
-      const commitsPane = document.getElementById('commits-pane');
-      const commitsList = document.getElementById('commits-list');
-      const commitsRefresh = document.getElementById('commits-refresh');
       const agentFoot = document.getElementById('agent-foot');
       const contextToggle = document.getElementById('history-context-toggle');
       const contextLabel = document.getElementById('history-context-label');
-      const quickChips = document.getElementById('quick-chips');
       const apiRateLimit = document.getElementById('api-rate-limit');
+      const commitsLock = document.getElementById('commits-lock');
+      const commitsContent = document.getElementById('commits-content');
+      const commitsLockBtn = document.getElementById('commits-lock-btn');
+      const commitsList = document.getElementById('commits-list');
+      const commitsRefresh = document.getElementById('commits-refresh');
 
       const gate = document.getElementById('agent-gate');
       const gateForm = document.getElementById('agent-gate-form');
@@ -2459,6 +2487,8 @@
       const revertConfirm = document.getElementById('revert-confirm');
       const revertCancel = document.getElementById('revert-cancel');
       const revertDialogClose = document.getElementById('revert-dialog-close');
+
+      let openPanelAfterGate = true;
 
       let secret = '';
       let unlocked = false;
@@ -2481,8 +2511,6 @@
       let warmPollBusy = false;
       let activeTask = null;
       let restoredTask = null;
-
-      let currentTab = 'chat';
       let commitsData = [];
       let commitsLoading = false;
       let expandedCommitSha = null;
@@ -2757,7 +2785,7 @@
         });
         histories[targetMode].push(message);
         saveHistory(targetMode);
-        if (targetMode === agentMode && currentTab === 'chat') renderHistory();
+        if (targetMode === agentMode) renderHistory();
         return message;
       }
 
@@ -2885,7 +2913,7 @@
           saveHistory(mode);
           changed = true;
         });
-        if (changed && currentTab === 'chat') renderHistory();
+        if (changed) renderHistory();
       }
 
       function startDeployTracking(requestId, messageId) {
@@ -3202,7 +3230,7 @@
       }
 
       function openPanel() {
-        if (currentTab === 'chat') renderHistory();
+        renderHistory();
         panel.classList.add('open');
         panel.setAttribute('aria-hidden', 'false');
         backdrop.classList.add('open');
@@ -3225,7 +3253,8 @@
         } catch (e) {}
       }
 
-      function openGate(errorMessage) {
+      function openGate(errorMessage, openPanelAfterUnlock = true) {
+        openPanelAfterGate = openPanelAfterUnlock !== false;
         gateError.textContent = errorMessage || '';
         gateSecret.value = '';
         gateSecret.type = 'password';
@@ -3271,7 +3300,7 @@
           return;
         }
         if (typeof callback === 'function') pendingUnlockCallbacks.push(callback);
-        openGate(message);
+        openGate(message, false);
       }
 
       function notifyLocked() {
@@ -3283,7 +3312,6 @@
         if (!ok) return false;
         secret = value;
         unlocked = true;
-        if (agentTabs) agentTabs.hidden = false;
         const callbacks = pendingUnlockCallbacks.splice(0);
         window.dispatchEvent(new CustomEvent('openagent:unlock'));
         callbacks.forEach((callback) => {
@@ -3314,15 +3342,14 @@
         secret = '';
         pendingUnlockCallbacks = [];
         updateWarmSession({ active: false, warmUntil: null, runId: null });
-        closeRevertDialog();
-        try { setTab('chat'); } catch (e) {}
         notifyLocked();
       }
 
       function invalidateSecret(message) {
+        const wasOpen = isPanelOpen();
         clearUnlockState();
         closePanel();
-        openGate(message || 'Введите пароль заново.');
+        openGate(message || 'Введите пароль заново.', wasOpen);
       }
 
       function lockAccess() {
@@ -3341,22 +3368,6 @@
       function updateContextLabel() {
         const count = getContextMessages(getHistory(agentMode)).length;
         contextLabel.textContent = `Учитывать историю (${count}/${MAX_CONTEXT_MESSAGES})`;
-      }
-
-      function renderQuickChips() {
-        quickChips.innerHTML = '';
-        (QUICK_COMMANDS[agentMode] || []).forEach((command) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'quick-chip';
-          btn.textContent = command;
-          btn.addEventListener('click', () => {
-            historyPrompt.value = command;
-            saveDraft(agentMode, command);
-            historyPrompt.focus();
-          });
-          quickChips.append(btn);
-        });
       }
 
       function applyMode(mode, options = {}) {
@@ -3380,9 +3391,8 @@
         try {
           localStorage.setItem('ai_agent_mode', agentMode);
         } catch (e) {}
-        renderQuickChips();
         updateContextLabel();
-        if (typeof renderHistory === 'function' && currentTab === 'chat') renderHistory();
+        renderHistory();
       }
 
       function showStaticTaskStatus(state, text) {
@@ -3564,6 +3574,59 @@
         } catch (e) {
         } finally {
           warmPollBusy = false;
+        }
+      }
+
+      async function waitForAvailableRunner(mode) {
+        const started = Date.now();
+        const busyWaitMs = 15000;
+        const expiryWaitMs = 30000;
+        while (true) {
+          let res;
+          try {
+            res = await fetch(`/api/status?mode=${normalizeMode(mode)}`, {
+              headers: {
+                Accept: 'application/json',
+                Authorization: `Bearer ${secret}`
+              },
+              cache: 'no-store'
+            });
+          } catch (e) {
+            return { ok: true };
+          }
+          if (!res.ok) return { ok: true };
+          let data = {};
+          try {
+            data = await res.json();
+          } catch (e) {
+            return { ok: true };
+          }
+          applyStatusMeta(data);
+          const warm = data.warmSession || {};
+          const warmState = String(warm.state || '');
+          const runTerminal = ['completed', 'failed', 'cancelled'].includes(String(data.state || ''));
+          if (warmState === 'busy' && !runTerminal) {
+            if (Date.now() - started >= busyWaitMs) {
+              return {
+                ok: false,
+                message: 'Раннер ещё занят предыдущей задачей. Подождите несколько секунд и отправьте снова — так не запустится второй Actions.'
+              };
+            }
+            historyStatus.textContent = 'Раннер завершает предыдущую задачу, ждём освобождения…';
+            await new Promise((resolve) => setTimeout(resolve, 700));
+            continue;
+          }
+          if (warmState === 'warm' && warm.active === true) {
+            const untilMs = warm.warmUntil ? Date.parse(warm.warmUntil) : NaN;
+            const remainingMs = Number.isFinite(untilMs) ? untilMs - nowServer() : 0;
+            if (remainingMs <= 22000) {
+              if (Date.now() - started >= expiryWaitMs) return { ok: true };
+              historyStatus.textContent = 'Тёплая сессия завершается, готовим новый запуск…';
+              await new Promise((resolve) => setTimeout(resolve, 800));
+              continue;
+            }
+          }
+          return { ok: true };
         }
       }
 
@@ -3757,7 +3820,8 @@
           const runnerIdleOrDone = warmInfo.state === 'warm'
             || warmInfo.state === 'idle'
             || ['completed', 'failed', 'cancelled'].includes(taskState);
-          if (!pickedUp && elapsed >= 25000 && runnerIdleOrDone) {
+          const runnerStillActive = warmInfo.active === true || warmInfo.state === 'busy';
+          if (!pickedUp && !runnerStillActive && elapsed >= 25000 && runnerIdleOrDone) {
             activeTask.warmWatchdogUsed = true;
             await resendActiveTask('Тёплый раннер не подхватил задачу — переотправляю с новым запуском…', true, retries + 1);
             return true;
@@ -4009,15 +4073,23 @@
         const forceNewRun = Boolean(options.forceNewRun);
         const clientRetryCount = options.clientRetryCount != null ? Number(options.clientRetryCount) : 0;
 
-        if (options.addUserMessage !== false) {
-          addMessage('user', trimmed, null, mode);
-        }
         historyStatus.textContent = 'Отправка задачи…';
         sending = true;
         historySend.disabled = true;
         let authFailed = false;
 
         try {
+          if (!forceNewRun) {
+            const readiness = await waitForAvailableRunner(mode);
+            if (!readiness.ok) {
+              historyStatus.textContent = readiness.message;
+              return;
+            }
+          }
+          if (options.addUserMessage !== false) {
+            addMessage('user', trimmed, null, mode);
+            historyStatus.textContent = 'Отправка задачи…';
+          }
           const { res, data } = await postAgentTask(mode, promptToSend, requestId, forceNewRun, secret);
 
           if (res.ok) {
@@ -4095,7 +4167,7 @@
         } finally {
           sending = false;
           historySend.disabled = false;
-          if (!authFailed && currentTab === 'chat') historyPrompt.focus();
+          if (!authFailed) historyPrompt.focus();
         }
 
         if (authFailed) {
@@ -4348,7 +4420,7 @@
       async function loadCommitDetail(sha) {
         if (!sha || commitLoading.has(sha) || commitDetails.has(sha)) return;
         commitLoading.add(sha);
-        if (currentTab === 'commits' && expandedCommitSha === sha) renderCommits();
+        if (expandedCommitSha === sha) renderCommits();
         try {
           const res = await fetch(`/api/commits?sha=${encodeURIComponent(sha)}`, {
             headers: {
@@ -4368,13 +4440,13 @@
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           if (res.ok && Array.isArray(data.files)) {
             commitDetails.set(sha, { files: data.files });
-            if (expandedCommitSha === sha && currentTab === 'commits') renderCommits();
+            if (expandedCommitSha === sha) renderCommits();
           }
         } catch (e) {
           // Повторная попытка при следующем открытии коммита.
         } finally {
           commitLoading.delete(sha);
-          if (currentTab === 'commits') renderCommits();
+          renderCommits();
         }
       }
 
@@ -4417,22 +4489,15 @@
         }
       }
 
-      function setTab(tab) {
-        currentTab = tab === 'commits' ? 'commits' : 'chat';
-        if (agentTabs) agentTabs.hidden = !unlocked;
-        tabButtons.forEach((button) => {
-          const active = button.dataset.agentTab === currentTab;
-          button.classList.toggle('active', active);
-          button.setAttribute('aria-selected', String(active));
-        });
-        historyList.hidden = currentTab !== 'chat';
-        commitsPane.hidden = currentTab !== 'commits';
-        agentFoot.hidden = currentTab !== 'chat';
-        if (currentTab === 'chat') {
-          renderHistory();
-        } else if (unlocked) {
-          loadCommits(false);
+      function updateCommitsAccess() {
+        const canView = Boolean(unlocked && secret);
+        if (commitsLock) commitsLock.hidden = canView;
+        if (commitsContent) commitsContent.hidden = !canView;
+        if (!canView) {
+          if (commitsList) commitsList.innerHTML = '';
+          return;
         }
+        loadCommits(false);
       }
 
       async function sleepWarmRunner() {
@@ -4517,10 +4582,8 @@
         });
       });
 
-      tabButtons.forEach((button) => {
-        button.addEventListener('click', () => {
-          setTab(button.dataset.agentTab);
-        });
+      commitsLockBtn.addEventListener('click', () => {
+        requestUnlock('', updateCommitsAccess);
       });
 
       commitsRefresh.addEventListener('click', () => loadCommits(true));
@@ -4581,7 +4644,7 @@
           }
           if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
           closeRevertDialog();
-          setTab('chat');
+          if (!isPanelOpen()) openPanel();
           startRevertTask(data, commit);
         } catch (e) {
           revertError.textContent = `Не удалось запустить откат: ${e && e.message ? e.message : 'ошибка сети'}.`;
@@ -4647,7 +4710,7 @@
         }
 
         closeGate();
-        openPanel();
+        if (openPanelAfterGate) openPanel();
       });
 
       document.addEventListener('keydown', (event) => {
@@ -4679,9 +4742,17 @@
         }
       });
 
+      window.addEventListener('openagent:unlock', () => {
+        updateCommitsAccess();
+      });
+      window.addEventListener('openagent:locked', () => {
+        closeRevertDialog();
+        expandedCommitSha = null;
+        updateCommitsAccess();
+      });
+
       applyMode(agentMode, { initial: true, loadDraft: true });
-      setTab('chat');
-      agentTabs.hidden = !unlocked;
+      updateCommitsAccess();
 
       setInterval(renderLiveStatusTick, 1000);
       setInterval(() => {
