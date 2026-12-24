@@ -1,76 +1,74 @@
 {
   "version": 1,
-  "syncId": "initial-local-2026-12-24",
-  "updatedAt": "2026-12-24T13:55:50.808Z",
+  "syncId": "384c4719-f34c-4aa1-9b16-00a73018737c",
+  "updatedAt": "2026-12-24T14:17:03.676Z",
   "cliVersion": "2.6.7",
   "defaultModel": "opencode/deepseek-v4.1-flash-free",
   "defaultAgent": "build",
-  "configuredProviders": [
-    "opencode"
-  ],
+  "configuredProviders": [],
   "models": [
     {
       "id": "opencode/big-pickle",
       "provider": "opencode",
       "name": "big-pickle",
       "isFree": false,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/deepseek-v4.1-flash-free",
       "provider": "opencode",
       "name": "deepseek-v4.1-flash-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/flint-v1.1-free",
       "provider": "opencode",
       "name": "flint-v1.1-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/hy4-flash-free",
       "provider": "opencode",
       "name": "hy4-flash-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/iceman-free",
       "provider": "opencode",
       "name": "iceman-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/mimo-v2.6-flash-free",
       "provider": "opencode",
       "name": "mimo-v2.6-flash-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/muse-ember-1.1-free",
       "provider": "opencode",
       "name": "muse-ember-1.1-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/nemotron-3.5-lightning-free",
       "provider": "opencode",
       "name": "nemotron-3.5-lightning-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     },
     {
       "id": "opencode/nemotron-3.5-super-vl-free",
       "provider": "opencode",
       "name": "nemotron-3.5-super-vl-free",
       "isFree": true,
-      "providerConfigured": true
+      "providerConfigured": false
     }
   ],
   "agents": [
@@ -80,19 +78,19 @@
       "description": "The default agent. Executes tools based on configured permissions."
     },
     {
-      "id": "plan",
-      "name": "Plan",
-      "description": "Read-only agent for exploring the codebase and planning work before implementation."
-    },
-    {
       "id": "explore",
       "name": "Explore",
-      "description": "Read-only search agent for broad searches, when an answer means looking across many files, directories, or naming conventions and you only need the conclusion, not the file contents."
+      "description": "Read-only search agent for broad searches, when an answer means looking across many files, directories, or naming conventions and you only need the conclusion, not the file contents. It works from excerpts rather than whole files, so it finds code but doesn't review or audit it."
     },
     {
       "id": "general",
       "name": "General",
       "description": "General-purpose agent for researching complex questions and executing multi-step tasks. Use this agent to execute multiple units of work in parallel."
+    },
+    {
+      "id": "plan",
+      "name": "Plan",
+      "description": "Read-only agent for exploring the codebase and planning work before implementation."
     }
   ],
   "lastSyncError": null
