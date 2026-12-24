@@ -2094,17 +2094,72 @@
       font-weight: 600;
     }
     .model-picker {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: clamp(220px, 42vh, 360px);
+      max-width: 100%;
       margin-bottom: 8px;
       border: 1px solid var(--border-strong);
       border-radius: 11px;
       background: var(--surface);
       overflow: hidden;
     }
+    .model-picker[hidden] { display: none; }
+    .model-picker-resize-top {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      height: 12px;
+      cursor: ns-resize;
+      touch-action: none;
+      user-select: none;
+    }
+    .model-picker-resize-top::after {
+      content: "";
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      transition: background 0.15s ease;
+    }
+    .model-picker-resize-top:hover::after { background: var(--accent); }
+    .model-picker-resize-right {
+      position: absolute;
+      top: 12px;
+      right: 0;
+      bottom: 0;
+      width: 8px;
+      cursor: ew-resize;
+      touch-action: none;
+      z-index: 3;
+    }
+    .model-picker-resize-right::after {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 50%;
+      width: 2px;
+      height: 34px;
+      transform: translateY(-50%);
+      border-radius: 999px;
+      background: var(--border-strong);
+      opacity: 0.65;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    .model-picker-resize-right:hover::after { background: var(--accent); opacity: 1; }
+    body.picker-resize-ns,
+    body.picker-resize-ns * { cursor: ns-resize !important; user-select: none; }
+    body.picker-resize-ew,
+    body.picker-resize-ew * { cursor: ew-resize !important; user-select: none; }
     .model-picker-head {
       display: flex;
       align-items: center;
       gap: 5px;
-      padding: 7px;
+      flex: none;
+      padding: 7px 14px 7px 7px;
       border-bottom: 1px solid var(--border);
     }
     .model-search { flex: 1 1 auto; min-width: 0; }
@@ -2130,7 +2185,7 @@
     }
     .model-picker-head button:hover { border-color: var(--border-strong); }
     .model-picker-head button:disabled { opacity: 0.5; }
-    .model-tabs { display: flex; gap: 4px; padding: 6px 7px 0; }
+    .model-tabs { display: flex; flex: none; gap: 4px; padding: 6px 12px 0 7px; }
     .model-tabs button {
       padding: 4px 8px;
       border: 1px solid transparent;
@@ -2143,9 +2198,10 @@
     .model-tabs button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     .provider-status {
       display: flex;
+      flex: none;
       flex-wrap: wrap;
       gap: 5px;
-      padding: 6px 8px 0;
+      padding: 6px 12px 0 8px;
       color: var(--faint);
       font-size: 10px;
       line-height: 1.4;
@@ -2153,7 +2209,12 @@
     .provider-pill { padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; }
     .provider-pill.on { color: var(--success); border-color: rgba(0, 128, 80, 0.25); }
     .provider-pill.off { color: var(--muted); }
-    .model-list, .agent-list { max-height: 190px; overflow-y: auto; padding: 6px; }
+    .model-list, .agent-list {
+      flex: 1 1 0;
+      min-height: 44px;
+      overflow-y: auto;
+      padding: 6px 10px 6px 6px;
+    }
     .model-empty { padding: 12px 8px; color: var(--faint); font-size: 11px; text-align: center; }
     .model-row {
       display: flex;
@@ -2190,8 +2251,8 @@
     }
     .model-star:hover { background: var(--inline-bg); color: var(--accent); }
     .model-star.on { color: var(--accent); }
-    .model-section-title { padding: 5px 10px 0; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
-    .models-sync-status { padding: 0 9px 7px; color: var(--faint); font-size: 10px; line-height: 1.4; }
+    .model-section-title { flex: none; padding: 5px 12px 0 10px; color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+    .models-sync-status { flex: none; padding: 0 12px 7px 9px; color: var(--faint); font-size: 10px; line-height: 1.4; }
     .models-sync-status.error { color: var(--danger); }
     .task-status.cancelled { border-color: rgba(var(--danger-rgb), 0.25); background: var(--danger-soft); }
     .task-status.cancelled .task-status-dot { background: var(--danger); }
@@ -2678,6 +2739,8 @@
         <button id="model-reset-btn" type="button">Сбросить</button>
       </div>
       <div id="model-picker" class="model-picker" hidden>
+        <div class="model-picker-resize-top" data-picker-resize="top" title="Потяните вверх, чтобы увеличить окно выбора" aria-hidden="true"></div>
+        <div class="model-picker-resize-right" data-picker-resize="right" title="Потяните влево, чтобы сузить окно выбора" aria-hidden="true"></div>
         <div class="model-picker-head">
           <label class="model-search">
             <span class="sr-only">Поиск моделей и агентов</span>
@@ -2749,6 +2812,9 @@
         edit: 'ai_selected_agent_task'
       };
       const MODELS_CACHE_KEY = 'ai_models_cache_v1';
+      const MODEL_PICKER_SIZE_KEY = 'ai_model_picker_size_v1';
+      const MODEL_PICKER_MIN_WIDTH = 220;
+      const MODEL_PICKER_MIN_HEIGHT = 220;
       const DEFAULT_MODEL = 'opencode/deepseek-v4.1-flash-free';
       const DEFAULT_AGENT = 'build';
       const CANCEL_HARD_FALLBACK_MS = 14000;
@@ -2781,6 +2847,7 @@
       const modelWarningText = document.getElementById('model-warning-text');
       const modelResetBtn = document.getElementById('model-reset-btn');
       const modelPicker = document.getElementById('model-picker');
+      const modelPickerResizeHandles = Array.from(document.querySelectorAll('[data-picker-resize]'));
       const modelSearchInput = document.getElementById('model-search-input');
       const modelsSyncBtn = document.getElementById('models-sync-btn');
       const modelsUpgradeBtn = document.getElementById('models-upgrade-btn');
@@ -2840,6 +2907,8 @@
       let modelsCatalog = null;
       let modelsSyncStatus = null;
       let modelPickerOpen = false;
+      let modelPickerSize = readModelPickerSize();
+      let modelPickerResizeState = null;
       let modelTab = 'free';
       let modelSearch = '';
       let modelsSyncing = false;
@@ -3147,13 +3216,127 @@
         return { missingModel, missingAgent, text: `Выбранные ${parts.join(' и ')} отсутствуют в каталоге.` };
       }
 
+      function readModelPickerSize() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(MODEL_PICKER_SIZE_KEY) || 'null');
+          if (!parsed || typeof parsed !== 'object') return { width: 0, height: 0 };
+          return {
+            width: Number.isFinite(parsed.width) && parsed.width > 0 ? Math.round(parsed.width) : 0,
+            height: Number.isFinite(parsed.height) && parsed.height > 0 ? Math.round(parsed.height) : 0
+          };
+        } catch (e) {
+          return { width: 0, height: 0 };
+        }
+      }
+
+      function saveModelPickerSize() {
+        try {
+          localStorage.setItem(MODEL_PICKER_SIZE_KEY, JSON.stringify(modelPickerSize));
+        } catch (e) {}
+      }
+
+      function getModelPickerAvailableWidth() {
+        if (!agentFoot) return MODEL_PICKER_MIN_WIDTH;
+        const style = getComputedStyle(agentFoot);
+        const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+        return Math.max(140, agentFoot.clientWidth - padding);
+      }
+
+      function getModelPickerMaxHeight() {
+        if (!panel || !modelPicker || !agentFoot) return MODEL_PICKER_MIN_HEIGHT;
+        const head = panel.querySelector('.agent-head');
+        const headHeight = head ? head.offsetHeight : 0;
+        const otherFooterHeight = Math.max(0, agentFoot.offsetHeight - modelPicker.offsetHeight);
+        return Math.max(MODEL_PICKER_MIN_HEIGHT, panel.clientHeight - headHeight - otherFooterHeight - 8);
+      }
+
+      function applyModelPickerSize() {
+        if (!modelPicker || !modelPickerOpen) return;
+        const availableWidth = getModelPickerAvailableWidth();
+        const minWidth = Math.min(MODEL_PICKER_MIN_WIDTH, availableWidth);
+        if (modelPickerSize.width) {
+          const width = Math.max(minWidth, Math.min(modelPickerSize.width, availableWidth));
+          modelPicker.style.width = `${width}px`;
+        } else {
+          modelPicker.style.removeProperty('width');
+        }
+        const maxHeight = getModelPickerMaxHeight();
+        if (modelPickerSize.height) {
+          const height = Math.max(MODEL_PICKER_MIN_HEIGHT, Math.min(modelPickerSize.height, maxHeight));
+          modelPicker.style.height = `${height}px`;
+        } else {
+          modelPicker.style.removeProperty('height');
+          if (modelPicker.getBoundingClientRect().height > maxHeight) {
+            modelPicker.style.height = `${maxHeight}px`;
+          }
+        }
+      }
+
+      function startModelPickerResize(axis, event) {
+        if (!modelPicker || !modelPickerOpen) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        event.preventDefault();
+        const rect = modelPicker.getBoundingClientRect();
+        const availableWidth = getModelPickerAvailableWidth();
+        modelPickerResizeState = {
+          pointerId: event.pointerId,
+          axis,
+          startX: event.clientX,
+          startY: event.clientY,
+          startWidth: rect.width,
+          startHeight: rect.height,
+          minWidth: Math.min(MODEL_PICKER_MIN_WIDTH, availableWidth),
+          maxWidth: availableWidth,
+          minHeight: MODEL_PICKER_MIN_HEIGHT,
+          maxHeight: getModelPickerMaxHeight()
+        };
+        try {
+          if (event.currentTarget && typeof event.currentTarget.setPointerCapture === 'function') {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }
+        } catch (e) {}
+        document.body.classList.add(axis === 'right' ? 'picker-resize-ew' : 'picker-resize-ns');
+      }
+
+      function onModelPickerResizeMove(event) {
+        const state = modelPickerResizeState;
+        if (!state || !modelPicker || event.pointerId !== state.pointerId) return;
+        event.preventDefault();
+        if (state.axis === 'right') {
+          const width = Math.max(state.minWidth, Math.min(state.startWidth + (event.clientX - state.startX), state.maxWidth));
+          modelPickerSize.width = Math.round(width);
+          modelPicker.style.width = `${modelPickerSize.width}px`;
+        } else {
+          const height = Math.max(state.minHeight, Math.min(state.startHeight - (event.clientY - state.startY), state.maxHeight));
+          modelPickerSize.height = Math.round(height);
+          modelPicker.style.height = `${modelPickerSize.height}px`;
+        }
+      }
+
+      function stopModelPickerResize(event) {
+        if (!modelPickerResizeState) return;
+        if (event && event.pointerId !== undefined && event.pointerId !== modelPickerResizeState.pointerId) return;
+        modelPickerResizeState = null;
+        document.body.classList.remove('picker-resize-ns', 'picker-resize-ew');
+        saveModelPickerSize();
+      }
+
+      function closeModelPicker() {
+        if (!modelPickerOpen) return;
+        modelPickerOpen = false;
+        renderModelUI();
+      }
+
       function renderModelBar() {
         if (!modelPickerToggle) return;
         const model = getSelectedModel(agentMode);
         const agent = getSelectedAgent(agentMode);
         modelPickerCurrent.textContent = `${model} · ${agent}`;
         modelPickerToggle.setAttribute('aria-expanded', String(modelPickerOpen));
-        if (modelPicker) modelPicker.hidden = !modelPickerOpen;
+        if (modelPicker) {
+          modelPicker.hidden = !modelPickerOpen;
+          if (modelPickerOpen) applyModelPickerSize();
+        }
         if (modelsRefreshBtn) modelsRefreshBtn.disabled = modelsSyncing || !unlocked;
         if (modelsSyncBtn) modelsSyncBtn.disabled = modelsSyncing || !unlocked;
         if (modelsUpgradeBtn) modelsUpgradeBtn.disabled = modelsSyncing || !unlocked;
@@ -4468,6 +4651,7 @@
       }
 
       function closePanel() {
+        if (modelPickerOpen) closeModelPicker();
         panel.classList.remove('open');
         panel.setAttribute('aria-hidden', 'true');
         backdrop.classList.remove('open');
@@ -6135,10 +6319,28 @@
       }
       if (modelPickerClose) {
         modelPickerClose.addEventListener('click', () => {
-          modelPickerOpen = false;
-          renderModelUI();
+          closeModelPicker();
         });
       }
+      modelPickerResizeHandles.forEach((handle) => {
+        handle.addEventListener('pointerdown', (event) => {
+          startModelPickerResize(handle.dataset.pickerResize === 'right' ? 'right' : 'top', event);
+        });
+      });
+      window.addEventListener('pointermove', onModelPickerResizeMove, { passive: false });
+      window.addEventListener('pointerup', stopModelPickerResize);
+      window.addEventListener('pointercancel', stopModelPickerResize);
+      window.addEventListener('resize', () => {
+        if (modelPickerOpen) applyModelPickerSize();
+      });
+      document.addEventListener('click', (event) => {
+        if (!modelPickerOpen) return;
+        const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+        const target = event.target;
+        if (modelPicker && (path.includes(modelPicker) || (target instanceof Node && modelPicker.contains(target)))) return;
+        if (modelPickerToggle && (path.includes(modelPickerToggle) || (target instanceof Node && modelPickerToggle.contains(target)))) return;
+        closeModelPicker();
+      });
       if (modelSearchInput) {
         modelSearchInput.addEventListener('input', () => {
           modelSearch = modelSearchInput.value || '';
@@ -6234,7 +6436,18 @@
         else openPanel();
       });
 
+      if (backdrop) {
+        backdrop.addEventListener('click', (event) => {
+          if (modelPickerOpen) {
+            event.stopPropagation();
+            closeModelPicker();
+            return;
+          }
+          closePanel();
+        });
+      }
       document.querySelectorAll('[data-close-agent]').forEach((node) => {
+        if (node === backdrop) return;
         node.addEventListener('click', closePanel);
       });
 
@@ -6285,8 +6498,7 @@
       document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
         if (modelPickerOpen) {
-          modelPickerOpen = false;
-          renderModelUI();
+          closeModelPicker();
           return;
         }
         if (revertDialog.open) {
