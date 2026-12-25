@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -273,6 +274,267 @@ class ControlActionTests(unittest.TestCase):
             item = panel_store.find_item(saved, created["id"])
             self.assertEqual(item["status"], "skipped")
             self.assertIn("истёк", item["statusReason"])
+
+    def test_publish_preserves_publisher_state_update(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            created = control.action_create_manual(
+                {"headline": "Ручной пост", "text": "Текст", "visualFormat": "plain_text"},
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            panel_store.save_store(store_path, store, now)
+            state_store.save_state(state_path, state)
+
+            def fake_run(cmd, timeout=300, env=None):
+                if str(cmd[1]).endswith("publisher.py"):
+                    publisher_state_path = Path(cmd[cmd.index("--state") + 1])
+                    publisher_state = state_store.load_state(publisher_state_path)
+                    publisher_state["publishedPosts"].append(
+                        {"id": created["id"], "slotKey": "publisher-marker"}
+                    )
+                    publisher_state["slots"]["publisher-marker"] = {
+                        "slotKey": "publisher-marker",
+                        "status": "published",
+                    }
+                    state_store.save_state(publisher_state_path, publisher_state)
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                raise AssertionError(cmd)
+
+            with mock.patch.object(control, "_run", side_effect=fake_run):
+                result = control.run_action(
+                    "publish_now",
+                    {"itemId": created["id"], "target": "main"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(result["ok"])
+            saved_state = state_store.load_state(state_path)
+            self.assertIn("publisher-marker", saved_state["slots"])
+            self.assertEqual(saved_state["publishedPosts"][0]["id"], created["id"])
+            saved_store = panel_store.load_store(store_path)
+            saved_item = panel_store.find_item(saved_store, created["id"])
+            self.assertEqual(saved_item["status"], "published")
+
+    def test_publish_passes_media_metadata_to_publisher(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            created = control.action_create_manual(
+                {"headline": "Видео", "text": "Текст", "visualFormat": "video_chart"},
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            item = panel_store.find_item(store, created["id"])
+            item["media"] = {
+                "asset_id": "12345",
+                "type": "video",
+                "mime": "video/mp4",
+                "name": "clip.mp4",
+                "size": 1024,
+            }
+            panel_store.save_store(store_path, store, now)
+
+            captured = {}
+
+            def fake_run(cmd, timeout=300, env=None):
+                post_path = Path(cmd[cmd.index("--post") + 1])
+                captured["post"] = json.loads(post_path.read_text(encoding="utf-8"))
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(control, "_run", side_effect=fake_run):
+                result = control.run_action(
+                    "publish_now",
+                    {"itemId": created["id"], "target": "main"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(result["ok"])
+            self.assertEqual(captured["post"]["media"]["asset_id"], "12345")
+            self.assertEqual(captured["post"]["media"]["mime"], "video/mp4")
+            self.assertEqual(captured["post"]["media"]["type"], "video")
+
+    def test_publish_dry_run_keeps_item_and_state(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            created = control.action_create_manual(
+                {"headline": "Тест", "text": "Текст", "visualFormat": "plain_text"},
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            panel_store.save_store(store_path, store, now)
+            state_store.save_state(state_path, state)
+            with mock.patch.object(
+                control, "_run", return_value=subprocess.CompletedProcess([], 0, "", "")
+            ), mock.patch.dict(os.environ, {"DRY_RUN": "true"}):
+                result = control.run_action(
+                    "publish_now",
+                    {"itemId": created["id"], "target": "main"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(result["dryRun"])
+            saved_store = panel_store.load_store(store_path)
+            saved_item = panel_store.find_item(saved_store, created["id"])
+            self.assertEqual(saved_item["status"], "draft")
+            saved_state = state_store.load_state(state_path)
+            self.assertEqual(saved_state["publishedPosts"], [])
+
+    def test_preflight_runs_without_requests_installed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output_path = Path(tmp) / "github-output.txt"
+            code = (
+                "import sys\n"
+                "sys.modules['requests'] = None\n"
+                f"sys.path.insert(0, {str(BOT_DIR)!r})\n"
+                "out = sys.argv[1]\n"
+                "sys.argv = ['control.py', '--preflight', '--github-output', out]\n"
+                "import control\n"
+                "raise SystemExit(control.main())\n"
+            )
+            env = dict(os.environ)
+            env.pop("GITHUB_EVENT_PATH", None)
+            env.update(
+                {
+                    "PANEL_EVENT": "final_panel_action",
+                    "PANEL_ACTION": "generate_proposals",
+                    "PANEL_PAYLOAD": json.dumps({"action": "generate_proposals", "count": 3}),
+                }
+            )
+            result = subprocess.run(
+                [sys.executable, "-c", code, str(output_path)],
+                capture_output=True,
+                text=True,
+                env=env,
+                cwd=str(ROOT),
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            output = output_path.read_text(encoding="utf-8")
+            self.assertIn("should_run=true", output)
+            self.assertIn("needs_llm=true", output)
+            self.assertIn("needs_telegram=false", output)
+
+    def test_generate_proposals_skips_duplicate_topics(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            existing = control.action_create_manual(
+                {"headline": "Тема A", "text": "A", "visualFormat": "plain_text"},
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            existing_post = existing["post"]
+            existing_post["topic_fingerprint"] = "Тема A"
+            panel_store.save_store(store_path, store, now)
+            state_store.save_state(state_path, state)
+
+            posts = iter(
+                [
+                    {
+                        "should_post": True,
+                        "post_html": "<b>Дубль</b>",
+                        "topic_fingerprint": "Тема A",
+                        "cover": {"headline": "Тема A"},
+                        "rubric": "market_fintech",
+                        "source_urls": [],
+                    },
+                    {
+                        "should_post": True,
+                        "post_html": "<b>Новое</b>",
+                        "topic_fingerprint": "Тема B",
+                        "cover": {"headline": "Тема B"},
+                        "rubric": "market_fintech",
+                        "source_urls": [],
+                    },
+                ]
+            )
+            with mock.patch.object(control, "collect_candidates", return_value={}), mock.patch.object(
+                control, "generate_post_file", side_effect=lambda *args, **kwargs: next(posts)
+            ):
+                result = control.run_action(
+                    "generate_proposals",
+                    {"count": 1, "action": "generate_proposals"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(result["ok"])
+            self.assertEqual(len(result["items"]), 1)
+            self.assertEqual(result["items"][0]["headline"], "Тема B")
+            saved_store = panel_store.load_store(store_path)
+            self.assertEqual(len(saved_store["items"]), 2)
+
+    def test_generate_post_file_bypasses_signal_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "post.json"
+            captured = {}
+
+            def fake_run(cmd, timeout=300, env=None):
+                captured.update(env or {})
+                output.write_text(
+                    json.dumps(
+                        {
+                            "should_post": True,
+                            "post_html": "<b>Пост</b>",
+                            "topic_fingerprint": "Тема",
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(control, "_run", side_effect=fake_run):
+                post = control.generate_post_file(
+                    root / "candidates.json",
+                    output,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=root / "state.json",
+                )
+            self.assertTrue(post["should_post"])
+            self.assertEqual(captured.get("FINAL_SIGNAL_GATE_BYPASS"), "1")
 
     def test_preflight_flags_and_event_resolution(self):
         args = SimpleNamespace(

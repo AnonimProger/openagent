@@ -377,7 +377,26 @@ def nli_check(
             binary = shutil.which("opencode")
             if not binary:
                 return _nli_fallback("opencode_not_found")
-            command = [binary, "run", "--standalone", "-m", chosen_model, prompt]
+            standalone_supported = False
+            try:
+                help_run = subprocess.run(
+                    [binary, "run", "--help"],
+                    shell=False,
+                    timeout=15,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+                standalone_supported = "--standalone" in (
+                    (help_run.stdout or "") + "\n" + (help_run.stderr or "")
+                )
+            except (OSError, subprocess.SubprocessError):
+                standalone_supported = False
+            command = [binary, "run"]
+            if standalone_supported:
+                command.append("--standalone")
+            command.extend(["-m", chosen_model, prompt])
             completed = subprocess.run(
                 command,
                 shell=False,

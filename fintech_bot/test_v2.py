@@ -555,6 +555,66 @@ class ConfigV2Tests(unittest.TestCase):
         self.assertIn("marketData", prompt)
         self.assertIn("12,4 млрд", prompt)
 
+    def test_opencode_standalone_flag_detection(self):
+        fake_bin = "/usr/bin/opencode-test"
+        generate_post._OPENCODE_STANDALONE_SUPPORT.clear()
+        with mock.patch.object(
+            generate_post.subprocess,
+            "run",
+            return_value=mock.Mock(returncode=0, stdout="Options:\n  --standalone", stderr=""),
+        ):
+            self.assertTrue(generate_post.opencode_supports_standalone(fake_bin))
+        generate_post._OPENCODE_STANDALONE_SUPPORT.clear()
+        with mock.patch.object(
+            generate_post.subprocess,
+            "run",
+            return_value=mock.Mock(returncode=0, stdout="Options:\n  --model", stderr=""),
+        ):
+            self.assertFalse(generate_post.opencode_supports_standalone(fake_bin))
+        generate_post._OPENCODE_STANDALONE_SUPPORT.clear()
+
+    def test_signal_gate_can_be_bypassed_for_panel_generation(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidates = root / "candidates.json"
+            output = root / "post.json"
+            candidates.write_text(
+                json.dumps(
+                    {
+                        "candidates": [{"title": "Слабая тема", "url": "https://example.com"}],
+                        "maxSignalScore": 10,
+                        "signalGatePassed": False,
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            argv = [
+                "generate_post.py",
+                "--candidates",
+                str(candidates),
+                "--output",
+                str(output),
+                "--config",
+                str(BOT_DIR / "config.json"),
+                "--state",
+                str(root / "state.json"),
+                "--offline-context",
+            ]
+            with mock.patch.dict(
+                "os.environ",
+                {"FINAL_SIGNAL_GATE_BYPASS": "1", "FINAL_SLOT_KIND": "main"},
+                clear=False,
+            ), mock.patch.object(sys, "argv", argv), mock.patch.object(
+                generate_post,
+                "generate_with_backend",
+                side_effect=RuntimeError("backend-reached"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "backend-reached"):
+                    generate_post.main()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

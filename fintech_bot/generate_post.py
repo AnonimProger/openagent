@@ -460,6 +460,31 @@ def try_openai_compat(
     return None, None, last_reason
 
 
+_OPENCODE_STANDALONE_SUPPORT: Dict[str, bool] = {}
+
+
+def opencode_supports_standalone(opencode_bin: str) -> bool:
+    cached = _OPENCODE_STANDALONE_SUPPORT.get(opencode_bin)
+    if cached is not None:
+        return cached
+    supported = False
+    try:
+        help_run = subprocess.run(
+            [opencode_bin, "run", "--help"],
+            shell=False,
+            timeout=15,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        supported = "--standalone" in ((help_run.stdout or "") + "\n" + (help_run.stderr or ""))
+    except (OSError, subprocess.SubprocessError):
+        supported = False
+    _OPENCODE_STANDALONE_SUPPORT[opencode_bin] = supported
+    return supported
+
+
 def run_opencode_model(
     model: str,
     prompt: str,
@@ -476,7 +501,7 @@ def run_opencode_model(
     if not opencode_bin:
         return None, "opencode_not_found"
     command = [opencode_bin, "run"]
-    if standalone:
+    if standalone and opencode_supports_standalone(opencode_bin):
         command.append("--standalone")
     command.extend(["-m", model, prompt])
     try:
@@ -679,7 +704,12 @@ def main() -> int:
     # SignalScore gate: weak news day -> skip without spending an LLM call.
     # Scheduled polls and the weekly digest still run on quiet days.
     slot_kind = os.environ.get("FINAL_SLOT_KIND", "").strip().lower()
-    if candidates_payload.get("signalGatePassed") is False and slot_kind not in ("poll", "digest"):
+    bypass_gate = os.environ.get("FINAL_SIGNAL_GATE_BYPASS", "").strip() == "1"
+    if (
+        candidates_payload.get("signalGatePassed") is False
+        and slot_kind not in ("poll", "digest")
+        and not bypass_gate
+    ):
         max_score = candidates_payload.get("maxSignalScore", 0)
         threshold = int((config.get("signals") or {}).get("minSignalScore", 50))
         skip = {

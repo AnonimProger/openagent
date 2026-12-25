@@ -1,25 +1,15 @@
 {
+  "id": "final-7be1ca2a-6c87-464d-924e-326f385a2070",
   "mode": "edit",
   "status": "ok",
-  "reply": "Реализована полноценная панель управления FinAl и устойчивый автопостинг:\n\n1. Идемпотентный планировщик и состояние: добавлен state_store.py (слоты, история статусов, дедупликация публикаций), planner.py теперь учитывает state.json и очередь panel_store.json, поддерживает catch-up окно 180 минут, force/allow-repeat и выдаёт slot_key/scheduled_msk/scheduled_label.\n\n2. Хранилище панели: panel_store.py хранит предложения ИИ, очередь, ручные посты и историю; формирует публичный снимок final_panel.json с расписанием, статусами, причинами, актуальностью, медиа и статистикой; поддерживает оверлей статусов из state.json и синтетические записи по опубликованным постам.\n\n3. Управление из панели: добавлен control.py с действиями generate_proposals, create_manual, edit_item, ai_edit, regenerate_text, regenerate_cover, regenerate_video, queue_item, unqueue_item, skip_item, remove_item, publish_item, refresh, а также обработкой callback'ов Telegram (final_published/final_skipped/final_regenerate), тиком очереди, preflight-режимом для экономии ресурсов и генерацией обложек/видео/публикацией через publisher.py. Добавлен ai_editor.py для ИИ-доработки текста по просьбе пользователя.\n\n4. publisher.py интегрирован с state_store/panel_store: сохраняет слоты и статусы (moderation_pending, skipped, published), причины, draft_id, origin, поддерживает кастомные фото/видео и записывает снимок панели.\n\n5. GitHub Actions: final-planner.yml переведён на частый cron */15 и repository_dispatch final_auto_slot, передаёт слот в публикацию и коммитит state.json/panel_store.json/final_panel.json/panel_media. Добавлен final-control.yml для действий панели, callback'ов Worker и тика очереди с общей concurrency-группой и preflight-условиями установки зависимостей/OpenCode/ffmpeg.\n\n6. Cloudflare Worker расширен: CORS, /panel/state, /panel/action, /panel/media (загрузка/раздача с Range), авторизация PANEL_SECRET с fallback на MODERATION_SECRET, передача slot_key/item_id в черновики и callback'и, автодиспетчеризация слотов контент-плана и due-очереди через repository_dispatch. Обновлены wrangler.toml и README.\n\n7. Сайт: в index.html вне защищённого блока #ai-chat встроена секция #final-panel с вкладками «Предложения ИИ», «Очередь», «Расписание», «История», «Создать пост», редактором с ИИ-доработкой, перегенерацией текста/обложки/видео, загрузкой фото/видео, ручным созданием и публикацией, настройками Worker URL и ключа. Без Worker панель работает в режиме просмотра последнего снимка.\n\n8. Тесты: обновлён test_smoke.py под новое расписание и добавлен test_panel.py (state_store, panel_store, действия control, preflight, workflow, встраивание панели, Worker API). Все 56 тестов проходят, синтаксис Worker проверен node --check. Защищённые файлы не изменялись.",
+  "reply": "Исправлены сбои FinAl Panel Control, автопостинга и генерации постов:\n\n1. Preflight больше не падает: из control.py убран top-level import requests (заменён ленивым импортом), поэтому шаг --preflight в final-control.yml работает без установленных pip-зависимостей. Это устраняет причину ошибок запусков generate_proposals (включая run 51843562226).\n\n2. Устранена потеря state.json при публикации: run_action больше не сохраняет устаревшую копию state поверх данных, записанных publisher.py, поэтому слоты, publishedPosts и дедупликация не теряются при publish_now/publish_item/action_tick.\n\n3. Публикация в DRY_RUN больше не помечает пост опубликованным и не меняет state/panel_store.\n\n4. В publisher теперь передаются метаданные media (asset_id, mime, type) из карточки поста — исправлена отправка загруженных видео/фото из панели (ранее видео могло уходить как изображение).\n\n5. Генерация из панели (generate_proposals/regenerate_text) больше не блокируется SignalScore-гейтом, который остался для автоматического планировщика; добавлена дедупликация предложений с уже существующими и опубликованными темами; после перегенерации обложки синхронизируется visual_format поста.\n\n6. Совместимость с версиями OpenCode CLI: флаг --standalone используется только если он поддерживается (проверка opencode run --help с кэшированием) в generate_post.py и NLI-проверке verifier.py. Полная локальная генерация через opencode/deepseek-v4.1-flash-free проверена успешно.\n\n7. Тесты: 75 тестов проходят; добавлены регрессионные тесты на preflight без requests, сохранение state после publisher, DRY_RUN, media-метаданные, дубликаты тем, bypass SignalScore-гейта и определение поддержки --standalone. Защищённые файлы не изменялись.",
   "changed_files": [
-    "fintech_bot/state_store.py",
-    "fintech_bot/panel_store.py",
-    "fintech_bot/planner.py",
-    "fintech_bot/publisher.py",
-    "fintech_bot/ai_editor.py",
     "fintech_bot/control.py",
-    "fintech_bot/test_smoke.py",
+    "fintech_bot/generate_post.py",
+    "fintech_bot/verifier.py",
     "fintech_bot/test_panel.py",
-    "fintech_bot/panel_store.json",
-    "fintech_bot/panel_media/.gitkeep",
-    "final_panel.json",
-    ".github/workflows/final-planner.yml",
-    ".github/workflows/final-control.yml",
-    "cloudflare/final_moderation_worker/src/index.js",
-    "cloudflare/final_moderation_worker/wrangler.toml",
-    "cloudflare/final_moderation_worker/README.md",
-    "index.html"
+    "fintech_bot/test_v2.py",
+    "last_reply.json"
   ],
-  "note": "Вручную: задеплойте Cloudflare Worker (wrangler deploy), убедитесь, что заданы секреты PANEL_SECRET (или MODERATION_SECRET), GITHUB_TOKEN с actions: write, GITHUB_REPO в wrangler.toml, а в GitHub Secrets — PANEL_WORKER_URL (или MODERATION_WORKER_URL), MODERATION_SECRET, TG_BOT_TOKEN/TG_CHANNEL_ID/TG_TEST_CHANNEL_ID и ключ LLM/OpenCode для ИИ-действий. Затем откройте панель на сайте, укажите URL Worker и ключ в «Настройках» и нажмите «Обновить». Для ручной проверки автопостинга запустите final-planner.yml или дождитесь ближайшего слота."
+  "note": "После пуша стоит запустить FinAl Panel Control (generate_proposals) в панели и проверить публикацию в тестовый канал, чтобы убедиться в работе на GitHub Actions с реальными секретами."
 }

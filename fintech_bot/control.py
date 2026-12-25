@@ -26,8 +26,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import requests
-
 try:
     import panel_store
     import planner
@@ -87,6 +85,14 @@ log = logging.getLogger("fintech.control")
 
 class ControlError(RuntimeError):
     """User-facing control action failure."""
+
+
+def _requests():
+    try:
+        import requests
+    except ImportError as exc:  # pragma: no cover - preflight runs without deps
+        raise ControlError("Не установлена библиотека requests") from exc
+    return requests
 
 
 def now_utc() -> datetime:
@@ -204,6 +210,7 @@ def _gh_headers(token: str, accept: str = "application/vnd.github+json") -> Dict
 
 
 def ensure_media_release() -> int:
+    requests = _requests()
     token, repo_full = github_release_config()
     base = f"https://api.github.com/repos/{repo_full}/releases"
     headers = _gh_headers(token)
@@ -240,6 +247,7 @@ def ensure_media_release() -> int:
 
 
 def upload_release_asset(path: Path, mime: str, name: str) -> Dict[str, Any]:
+    requests = _requests()
     if not path.is_file():
         raise ControlError(f"Файл медиа не найден: {path.name}")
     size = path.stat().st_size
@@ -279,6 +287,7 @@ def upload_release_asset(path: Path, mime: str, name: str) -> Dict[str, Any]:
 
 def delete_release_asset(asset_id: str) -> None:
     try:
+        requests = _requests()
         token, repo_full = github_release_config()
         requests.delete(
             f"https://api.github.com/repos/{repo_full}/releases/assets/{asset_id}",
@@ -301,6 +310,7 @@ def cleanup_orphaned_media(store: Dict[str, Any], now: Optional[datetime] = None
             referenced.add(str(media["asset_id"]))
     removed: List[str] = []
     try:
+        requests = _requests()
         token, repo_full = github_release_config()
         headers = _gh_headers(token)
         release_resp = requests.get(
@@ -742,6 +752,8 @@ def publish_item_via_publisher(
     slot = _descriptor_for_publish(item, item_id)
     item_target = target if target in ("main", "test") else "main"
     media = item.get("media") if isinstance(item.get("media"), dict) else {}
+    if media:
+        post["media"] = dict(media)
     asset_id = str(media.get("asset_id") or media.get("assetId") or "")
     media_type = (
         "video"
@@ -804,6 +816,8 @@ def publish_item_via_publisher(
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()[-500:]
         raise ControlError(f"Публикация не удалась: {detail or 'publisher error'}")
+    if os.environ.get("DRY_RUN", "").strip().lower() == "true":
+        return item
     if item_target == "main":
         item["status"] = "published"
         item["publishedAt"] = stamp
@@ -895,7 +909,11 @@ def generate_post_file(
     ]
     if model:
         cmd.extend(["--model", model])
-    result = _run(cmd, timeout=600, env={"FINAL_SLOT_KIND": slot_kind})
+    result = _run(
+        cmd,
+        timeout=600,
+        env={"FINAL_SLOT_KIND": slot_kind, "FINAL_SIGNAL_GATE_BYPASS": "1"},
+    )
     post = load_json(output, {})
     if result.returncode != 0 or not isinstance(post, dict) or not post:
         detail = (result.stderr or result.stdout or "").strip()[-400:]
@@ -967,6 +985,20 @@ def action_generate_proposals(
     hints = [rubric] if rubric and rubric != "auto" else ["auto", "deep_signal", "market_fintech", "it_hype", "light_irony"]
     created: List[Dict[str, Any]] = []
     errors: List[str] = []
+    known_fingerprints = set(panel_store.published_fingerprints(state_store.load_state(state_path)))
+    for existing in store.get("items") or []:
+        if not isinstance(existing, dict) or existing.get("status") in ("skipped", "failed"):
+            continue
+        existing_post = existing.get("post") if isinstance(existing.get("post"), dict) else {}
+        existing_cover = existing_post.get("cover") if isinstance(existing_post.get("cover"), dict) else {}
+        known = str(
+            existing_post.get("topic_fingerprint")
+            or existing_cover.get("headline")
+            or existing.get("headline")
+            or ""
+        ).strip().lower()
+        if known:
+            known_fingerprints.add(known)
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         candidates_path = tmp_dir / "candidates.json"
@@ -991,11 +1023,10 @@ def action_generate_proposals(
             except ControlError as exc:
                 errors.append(str(exc))
                 continue
-            fingerprint = str(post.get("topic_fingerprint") or "").strip().lower()
-            if fingerprint and any(
-                str((existing.get("post") or {}).get("topic_fingerprint") or "").strip().lower() == fingerprint
-                for existing in created
-            ):
+            cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
+            fingerprint = str(post.get("topic_fingerprint") or cover.get("headline") or "").strip().lower()
+            if fingerprint and fingerprint in known_fingerprints:
+                errors.append("Тема уже есть в панели или опубликована")
                 continue
             item = _proposal_from_post(
                 post,
@@ -1003,6 +1034,8 @@ def action_generate_proposals(
                 now_dt=now_dt,
                 rationale="Предложение сгенерировано нейросетью по свежим источникам.",
             )
+            if fingerprint:
+                known_fingerprints.add(fingerprint)
             store.setdefault("items", []).append(item)
             created.append(item)
     if not created:
@@ -1267,6 +1300,10 @@ def action_regenerate_cover(
         image_prompt=image_prompt,
         update_item=True,
     )
+    if isinstance(item.get("post"), dict):
+        item["post"]["visual_format"] = (
+            "video_chart" if media.get("type") == "video" else item.get("visualFormat") or "kpi_card"
+        )
     item["updatedAt"] = iso(now_dt)
     reason = "Видео-график перегенерирован" if media.get("type") == "video" else "Обложка перегенерирована"
     item["statusReason"] = reason
@@ -1375,12 +1412,15 @@ def action_publish_item(
     item = _find_item(store, str(data.get("itemId") or data.get("id") or ""))
     if item.get("status") == "published":
         raise ControlError("Пост уже опубликован")
+    dry_run = os.environ.get("DRY_RUN", "").strip().lower() == "true"
     original_status = str(item.get("status") or "draft")
+    original_item = copy.deepcopy(item)
     original_slot_keys = {
         key: item.get(key)
         for key in ("slotKey", "slotLabel", "slotKind", "slotRubric", "scheduledFor", "scheduled_at", "scheduledLabel")
     }
-    _touch(item, "publishing", "Запущена публикация из FinAl Studio", now_dt)
+    if not dry_run:
+        _touch(item, "publishing", "Запущена публикация из FinAl Studio", now_dt)
     try:
         published = publish_item_via_publisher(
             item,
@@ -1393,18 +1433,26 @@ def action_publish_item(
             now=now_dt,
         )
     except ControlError as exc:
-        item["status"] = original_status
-        for key in ("slotKey", "slotLabel", "slotKind", "slotRubric", "scheduledFor", "scheduled_at", "scheduledLabel"):
-            if original_slot_keys.get(key) is None:
-                item.pop(key, None)
-            else:
-                item[key] = original_slot_keys[key]
-        stamp = iso(now_utc())
-        item["lastError"] = str(exc)
-        item["updatedAt"] = stamp
-        item["statusReason"] = str(exc)
-        panel_store.record_history(item, "error", str(exc), stamp)
+        if dry_run:
+            item.clear()
+            item.update(original_item)
+        else:
+            item["status"] = original_status
+            for key in ("slotKey", "slotLabel", "slotKind", "slotRubric", "scheduledFor", "scheduled_at", "scheduledLabel"):
+                if original_slot_keys.get(key) is None:
+                    item.pop(key, None)
+                else:
+                    item[key] = original_slot_keys[key]
+            stamp = iso(now_utc())
+            item["lastError"] = str(exc)
+            item["updatedAt"] = stamp
+            item["statusReason"] = str(exc)
+            panel_store.record_history(item, "error", str(exc), stamp)
         raise
+    if dry_run:
+        item.clear()
+        item.update(original_item)
+        return {"ok": True, "item": item, "dryRun": True}
     return {"ok": True, "item": published}
 
 
@@ -1688,7 +1736,7 @@ def run_action(
     else:
         raise ControlError(f"Неизвестное действие: {action}")
     panel_store.save_store(store_path, store, now_dt)
-    if state_store.is_slot_handled(state, "manual") or True:
+    if action not in ("publish_now", "publish_item", "action_tick"):
         state_store.save_state(state_path, state)
     return result
 
