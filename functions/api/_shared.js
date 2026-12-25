@@ -106,11 +106,42 @@ export function normalizeMode(mode) {
   return 'edit';
 }
 
+export function isSelfImproveMode(mode) {
+  const value = String(mode || '').trim().toLowerCase();
+  return [
+    'self-improve',
+    'self_improve',
+    'selfimprove',
+    'selfimprovement',
+    'system-change',
+    'system_change',
+    'самоулучшение',
+    'изменить-систему'
+  ].includes(value);
+}
+
+const SELF_IMPROVE_VERB = '(?:измени|измените|изменить|поменяй|поменяйте|поменять|доработай|доработайте|доработать|улучши|улучшите|улучшить|исправь|исправьте|исправить|почини|почините|починить|добавь|добавьте|добавить|удали|удалите|удалить|обнови|обновите|обновить|реализуй|реализуйте|реализовать|внедри|внедрите|внедрить|переделай|переделайте|переделать|настрой|настройте|настроить|разреши|разрешите|разрешить)';
+const SELF_IMPROVE_TARGET = '(?:систем|проект|сайт|агент|раннер|openagent|функци|панел|чат|workflow|скрипт|api|код|интерфейс|страниц|стил|дизайн)';
+const SELF_IMPROVE_INTENT_RE = new RegExp(
+  `(?:^|[.!?,;:\\n]\\s*)(?:(?:пожалуйста|можешь|можете|нужно|надо|прошу|сделай|сделайте|давай)\\s+)*${SELF_IMPROVE_VERB}\\s+[^.!?\\n]{0,100}${SELF_IMPROVE_TARGET}`,
+  'i'
+);
+
+export function detectSelfImproveIntent(text) {
+  const value = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!value) return false;
+  if (/\/self[-_ ]?improve\b/i.test(value)) return true;
+  if (/самоулучшен/i.test(value)) return true;
+  if (/(?:измени|доработай|улучши)\s+(?:самого\s+себя|себя|систему)/i.test(value)) return true;
+  return SELF_IMPROVE_INTENT_RE.test(value);
+}
+
 export function buildPrefix(mode, requestId) {
   const id = requestId ? String(requestId).trim() : '';
   const idNote = id ? `Обязательно укажи "id": "${id}" в файле last_reply.json.` : '';
+  const selfImprove = isSelfImproveMode(mode);
 
-  if (mode === 'chat') {
+  if (normalizeMode(mode) === 'chat') {
     return [
       'РЕЖИМ РАБОТЫ: ЧАТ (ТОЛЬКО ВОПРОСЫ).',
       'Ты только отвечаешь на вопросы пользователя. Запрещено изменять код проекта, конфигурацию, файлы в папке files/ и любые другие файлы репозитория.',
@@ -121,14 +152,23 @@ export function buildPrefix(mode, requestId) {
     ].filter(Boolean).join('\n');
   }
 
-  return [
+  const lines = [
     'РЕЖИМ РАБОТЫ: РЕДАКТИРОВАНИЕ.',
     'Ты можешь изменять код и файлы проекта для выполнения задачи пользователя.',
     'После завершения работы обязательно запиши в файл last_reply.json в корне репозитория понятный отчёт на русском языке о том, что сделано.',
     `Формат last_reply.json: {"id": "${id || '<requestId>'}", "mode": "edit", "status": "ok", "reply": "краткий отчёт по пунктам", "changed_files": ["изменённый файл"], "note": "что проверить вручную (необязательно)"}.`,
     idNote,
-    'В поле reply кратко перечисли конкретные изменения: что добавлено, исправлено или удалено.'
-  ].filter(Boolean).join('\n');
+    'В поле reply кратко перечисли конкретные изменения: что добавлено, исправлено или удалено.',
+    'Не выполняй git commit, git push, git merge и не переключай ветки — изменения закоммитит, проверит и смержит раннер.'
+  ];
+  if (selfImprove) {
+    lines.push(
+      'РЕЖИМ РАБОТЫ: АВТОНОМНОЕ УЛУЧШЕНИЕ СИСТЕМЫ (self-improve).',
+      'Разрешено изменять и удалять любые файлы проекта, включая functions/, .github/workflows/*, scripts/agent-runner.mjs, opencode.json, opencode_catalog.json и index.html. Реализуй запрошенное системное изменение полностью, обнови или добавь тесты и документацию.',
+      'Раннер создаст отдельную ветку, выполнит детерминированные проверки и независимое read-only ревью и смержит изменения в main только если всё зелёное; красные изменения в main не попадут. Не раскрывай секреты и не добавляй обязательных внешних сервисов, KV или D1.'
+    );
+  }
+  return lines.filter(Boolean).join('\n');
 }
 
 export function randomRequestId() {

@@ -24,6 +24,8 @@ sys.path.insert(0, str(BOT_DIR))
 import control  # noqa: E402
 import panel_store  # noqa: E402
 import planner  # noqa: E402
+import publish_gate  # noqa: E402
+import publisher  # noqa: E402
 import state_store  # noqa: E402
 
 
@@ -83,6 +85,101 @@ class StateStoreTests(unittest.TestCase):
         matching = [p for p in state["publishedPosts"] if p.get("slotKey") == "slot-1"]
         self.assertEqual(len(matching), 1)
         self.assertEqual(state["publishedPosts"][-1]["publishedAt"], "2026-12-21T06:05:00+00:00")
+
+
+class PublishGateTests(unittest.TestCase):
+    def test_manual_post_without_verification_data_is_allowed(self):
+        result = publish_gate.evaluate(
+            {"should_post": True, "post_html": "<b>Ручной пост</b>"}, {}
+        )
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["blocked"])
+
+    def test_verifier_failure_blocks_unless_fail_open(self):
+        post = {
+            "verifier_passed": False,
+            "verifier_errors": ["GROUNDING: число не найдено"],
+            "verifier_report": {
+                "passed": False,
+                "errors": [{"code": "GROUNDING", "message": "число не найдено"}],
+            },
+        }
+        blocked = publish_gate.evaluate(post, {"verifier": {"failOpen": False}})
+        self.assertFalse(blocked["ok"])
+        self.assertTrue(blocked["blocked"])
+        self.assertFalse(blocked["failOpen"])
+        self.assertIn("VERIFIER_FAILED", [e["code"] for e in blocked["errors"]])
+        self.assertIn("quality_gate", blocked["reason"])
+
+        fail_open = publish_gate.evaluate(post, {"verifier": {"failOpen": True}})
+        self.assertTrue(fail_open["ok"])
+        self.assertFalse(fail_open["blocked"])
+        self.assertTrue(fail_open["failOpen"])
+        self.assertTrue(fail_open["errors"])
+        self.assertEqual(fail_open["warnings"][0]["code"], "VERIFIER_FAIL_OPEN")
+
+    def test_nli_refuted_blocks_even_when_report_passed_absent(self):
+        post = {
+            "verifier_report": {
+                "nli": {"verdict": "REFUTED", "reason": "противоречит источнику"}
+            }
+        }
+        blocked = publish_gate.evaluate(post, {"verifier": {"failOpen": False}})
+        self.assertFalse(blocked["ok"])
+        self.assertIn("NLI_REFUTED", [e["code"] for e in blocked["errors"]])
+        self.assertIn("NLI_REFUTED", blocked["reason"])
+
+        fail_open = publish_gate.evaluate(post, {"verifier": {"failOpen": True}})
+        self.assertTrue(fail_open["ok"])
+        self.assertTrue(fail_open["errors"])
+
+    def test_nli_supported_insufficient_or_skipped_is_not_blocked(self):
+        for nli in (
+            {"verdict": "SUPPORTED", "passed": True},
+            {"verdict": "INSUFFICIENT_INFO"},
+            {"verdict": "nli_skipped", "passed": True, "skipped": True},
+        ):
+            result = publish_gate.evaluate(
+                {"verifier_report": {"passed": True, "nli": nli}}, {}
+            )
+            self.assertTrue(result["ok"], nli)
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_state_and_panel_diagnostics_scrub_tokens_and_count(self):
+        state = state_store.ensure_state({})
+        state_store.record_diagnostic(
+            state,
+            "publisher",
+            {"error": "https://api.telegram.org/bot123456:SECRET_TOKEN/sendMessage"},
+            now_iso="2026-12-21T06:00:00+00:00",
+        )
+        state_store.record_diagnostic(
+            state,
+            "publisher_plain",
+            {"error": "bot123456:SECRET_TOKEN failed"},
+            now_iso="2026-12-21T06:00:01+00:00",
+            counter="publish_errors",
+        )
+        dumped = json.dumps(state, ensure_ascii=False)
+        self.assertNotIn("SECRET_TOKEN", dumped)
+        self.assertIn("bot***", dumped)
+        self.assertEqual(state["diagnostics"]["counters"]["publish_errors"], 1)
+
+        store = panel_store.load_store(Path("/nonexistent/store.json"))
+        now = datetime.fromisoformat("2026-12-21T06:00:00+00:00")
+        panel_store.record_diagnostics(
+            store, "action_tick", {"error": "bot123456:SECRET_TOKEN failed"}, now=now, counter="ticks"
+        )
+        first_dump = json.dumps(store, ensure_ascii=False)
+        self.assertNotIn("SECRET_TOKEN", first_dump)
+        self.assertIn("bot***", first_dump)
+        panel_store.record_diagnostics(
+            store, "action_tick", {"error": "ok"}, now=now, counter="ticks"
+        )
+        self.assertEqual(store["diagnostics"]["counters"]["ticks"], 2)
+        self.assertNotIn("SECRET_TOKEN", json.dumps(store, ensure_ascii=False))
+        self.assertEqual(store["diagnostics"]["action_tick"]["at"], now.isoformat())
 
 
 class PanelStoreTests(unittest.TestCase):
@@ -275,6 +372,565 @@ class ControlActionTests(unittest.TestCase):
             self.assertEqual(item["status"], "skipped")
             self.assertIn("истёк", item["statusReason"])
 
+    def test_publish_quality_gate_blocks_and_edit_unblocks(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            created = control.action_create_manual(
+                {"headline": "Непроверенный пост", "text": "Текст", "visualFormat": "plain_text"},
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            item = panel_store.find_item(store, created["id"])
+            item["verifier_passed"] = False
+            item["post"]["verifier_passed"] = False
+            item["verifier_errors"] = ["GROUNDING: число не найдено"]
+            item["post"]["verifier_errors"] = list(item["verifier_errors"])
+            panel_store.save_store(store_path, store, now)
+            state_store.save_state(state_path, state)
+
+            calls = []
+
+            def fake_fail(cmd, timeout=300, env=None):
+                calls.append(cmd)
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(control, "_run", side_effect=fake_fail):
+                with self.assertRaises(control.PublishBlockedError):
+                    control.run_action(
+                        "publish_now",
+                        {"itemId": created["id"], "target": "main"},
+                        config=config,
+                        config_path=BOT_DIR / "config.json",
+                        state_path=state_path,
+                        store_path=store_path,
+                        now=now,
+                    )
+            self.assertEqual(calls, [])
+            saved = panel_store.load_store(store_path)
+            saved_item = panel_store.find_item(saved, created["id"])
+            self.assertEqual(saved_item["status"], "failed")
+            self.assertEqual(saved_item["errorType"], "quality_gate")
+            self.assertEqual(saved_item["publishAttempts"], 0)
+            self.assertIn("Проверка качества", saved_item["lastError"])
+            self.assertTrue(saved["diagnostics"]["last_publish_error"]["blocked"])
+            self.assertEqual(
+                saved["diagnostics"]["counters"]["publish_blocked"], 1
+            )
+
+            def fake_ok(cmd, timeout=300, env=None):
+                calls.append(cmd)
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(control, "_run", side_effect=fake_ok):
+                edited = control.run_action(
+                    "edit_item",
+                    {"itemId": created["id"], "text": "Исправленный текст"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+                self.assertNotIn("verifier_passed", edited["item"])
+                self.assertNotIn("qualityGate", edited["item"])
+                published = control.run_action(
+                    "publish_now",
+                    {"itemId": created["id"], "target": "main"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(published["ok"])
+            self.assertEqual(published["item"]["status"], "published")
+            self.assertEqual(len(calls), 1)
+
+            # failOpen=true allows a failed verification with warnings only.
+            reopened = panel_store.find_item(store, created["id"])
+            reopened["status"] = "failed"
+            reopened["verifier_passed"] = False
+            reopened["post"]["verifier_passed"] = False
+            panel_store.save_store(store_path, store, now)
+            relaxed = load_config()
+            relaxed.setdefault("verifier", {})["failOpen"] = True
+            with mock.patch.object(control, "_run", side_effect=fake_ok):
+                result = control.run_action(
+                    "publish_now",
+                    {"itemId": created["id"], "target": "main"},
+                    config=relaxed,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(result["ok"])
+            self.assertEqual(result["item"]["status"], "published")
+            self.assertEqual(len(calls), 2)
+
+    def test_publish_guard_idempotency_and_skipped_slot_override(self):
+        now = datetime.fromisoformat("2026-12-21T05:30:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            created = control.action_create_manual(
+                {"headline": "Уже опубликовано", "text": "Текст", "visualFormat": "plain_text"},
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            state["publishedPosts"].append(
+                {
+                    "id": created["id"],
+                    "slotKey": "manual:" + created["id"],
+                    "publishedAt": "2026-12-21T05:20:00+00:00",
+                }
+            )
+            state_store.save_state(state_path, state)
+            panel_store.save_store(store_path, store, now)
+
+            calls = []
+
+            def fake_ok(cmd, timeout=300, env=None):
+                calls.append(cmd)
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(control, "_run", side_effect=fake_ok):
+                result = control.run_action(
+                    "publish_now",
+                    {"itemId": created["id"], "target": "main"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(result["ok"])
+            self.assertTrue(result.get("alreadyPublished"))
+            self.assertEqual(calls, [])
+            saved = panel_store.load_store(store_path)
+            saved_item = panel_store.find_item(saved, created["id"])
+            self.assertEqual(saved_item["status"], "published")
+            self.assertEqual(saved_item["publishedAt"], "2026-12-21T05:20:00+00:00")
+            self.assertEqual(
+                saved["diagnostics"]["counters"]["publish_skipped_duplicate"], 1
+            )
+
+            queued = control.action_create_manual(
+                {
+                    "headline": "Конфликт слота",
+                    "text": "Текст",
+                    "target": "queue",
+                    "slotKey": "2026-12-21:mon_morning",
+                },
+                config=config,
+                state=state_store.load_state(state_path),
+                store=store,
+                now=now,
+            )["item"]
+            panel_store.save_store(store_path, store, now)
+            state = state_store.load_state(state_path)
+            state["publishedPosts"].append(
+                {
+                    "id": "other-post",
+                    "slotKey": "2026-12-21:mon_morning",
+                    "publishedAt": "2026-12-21T05:25:00+00:00",
+                }
+            )
+            state["slots"]["2026-12-21:mon_morning"] = {
+                "slotKey": "2026-12-21:mon_morning",
+                "status": "published",
+                "postId": "other-post",
+            }
+            state_store.save_state(state_path, state)
+            with mock.patch.object(control, "_run", side_effect=fake_ok):
+                with self.assertRaises(control.PublishBlockedError):
+                    control.run_action(
+                        "publish_now",
+                        {"itemId": queued["id"], "target": "main"},
+                        config=config,
+                        config_path=BOT_DIR / "config.json",
+                        state_path=state_path,
+                        store_path=store_path,
+                        now=now,
+                    )
+            self.assertEqual(calls, [])
+            saved = panel_store.load_store(store_path)
+            blocked_item = panel_store.find_item(saved, queued["id"])
+            self.assertEqual(blocked_item["status"], "skipped")
+            self.assertEqual(blocked_item["errorType"], "slot_conflict")
+            self.assertIn("уже опубликован", blocked_item["lastError"])
+
+            # A skipped slot is not "published": manual publish from the UI works.
+            state = state_store.load_state(state_path)
+            state["publishedPosts"] = [
+                post
+                for post in state["publishedPosts"]
+                if post.get("id") != "other-post"
+            ]
+            state["slots"]["2026-12-21:mon_morning"] = {
+                "slotKey": "2026-12-21:mon_morning",
+                "status": "skipped",
+            }
+            state_store.save_state(state_path, state)
+            with mock.patch.object(control, "_run", side_effect=fake_ok):
+                override = control.run_action(
+                    "publish_now",
+                    {"itemId": queued["id"], "target": "main"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(override["ok"])
+            self.assertEqual(override["item"]["status"], "published")
+            self.assertEqual(len(calls), 1)
+
+    def test_due_queue_items_matches_planner_rules(self):
+        now = datetime.fromisoformat("2026-12-21T05:30:00+00:00")
+        state = {
+            "slots": {
+                "2026-12-21:held_custom": {
+                    "slotKey": "2026-12-21:held_custom",
+                    "status": "published",
+                }
+            }
+        }
+
+        def queued(item_id, **kwargs):
+            return {"id": item_id, "status": "queued", **kwargs}
+
+        store = {
+            "items": [
+                queued("known-no-time", slotKey="2026-12-21:mon_morning"),
+                queued("future-known", slotKey="2026-12-21:mon_evening"),
+                queued("unknown-no-time", slotKey="2099-01-01:future"),
+                queued(
+                    "unknown-with-time",
+                    slotKey="2099-01-01:future",
+                    scheduled_at="2026-12-21T05:00:00+00:00",
+                ),
+                queued("unassigned", createdAt="2026-12-21T01:00:00+00:00"),
+                queued("handled", slotKey="2026-12-21:held_custom"),
+                queued(
+                    "stale-explicit",
+                    slotKey="2026-12-21:mon_morning",
+                    scheduledFor="2026-12-20T20:00:00+00:00",
+                ),
+            ]
+        }
+        due, expired = control.due_queue_items(store, state, now)
+        due_ids = {item["id"] for item in due}
+        expired_ids = {item["id"] for item in expired}
+        self.assertIn("known-no-time", due_ids)
+        self.assertIn("unknown-with-time", due_ids)
+        self.assertIn("unassigned", due_ids)
+        self.assertNotIn("future-known", due_ids)
+        self.assertNotIn("unknown-no-time", due_ids)
+        self.assertNotIn("handled", due_ids)
+        self.assertNotIn("stale-explicit", due_ids)
+        self.assertIn("handled", expired_ids)
+        self.assertIn("stale-explicit", expired_ids)
+        self.assertNotIn("unknown-no-time", expired_ids)
+
+        chosen = planner.find_due_queue_item(state, store, now)
+        self.assertIsNotNone(chosen)
+        self.assertEqual(chosen["id"], "known-no-time")
+        evaluation = planner.queue_item_evaluation(state, store["items"][2], now)
+        self.assertEqual(evaluation["state"], "unknown_slot")
+
+    def test_action_tick_persists_diagnostics_and_blocks_bad_quality(self):
+        now = datetime.fromisoformat("2026-12-21T05:30:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            bad = control.action_create_manual(
+                {
+                    "headline": "Плохое качество",
+                    "text": "Текст",
+                    "target": "queue",
+                    "slotKey": "2026-12-21:mon_morning",
+                },
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            bad_live = panel_store.find_item(store, bad["id"])
+            bad_live["verifier_passed"] = False
+            bad_live["post"]["verifier_passed"] = False
+            waiting = control.action_create_manual(
+                {
+                    "headline": "Поздний слот",
+                    "text": "Текст",
+                    "target": "queue",
+                    "slotKey": "2026-12-21:mon_evening",
+                },
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            store["items"].append(
+                {
+                    "id": "unknown-queued",
+                    "status": "queued",
+                    "origin": "manual",
+                    "slotKey": "2099-01-01:future",
+                    "headline": "Неизвестный слот",
+                    "post": {"post_html": "<b>Текст</b>"},
+                    "history": [],
+                }
+            )
+            panel_store.save_store(store_path, store, now)
+            state_store.save_state(state_path, state)
+
+            with mock.patch.object(control, "_run", side_effect=AssertionError("must not publish")):
+                result = control.run_action(
+                    "action_tick",
+                    {},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertFalse(result["ok"])
+            self.assertIn(bad["id"], result["blocked"])
+            self.assertTrue(result["errors"])
+            self.assertEqual(result["diagnostics"]["counts"]["waiting"], 1)
+            self.assertEqual(result["diagnostics"]["counts"]["unknown"], 1)
+
+            saved = panel_store.load_store(store_path)
+            bad_item = panel_store.find_item(saved, bad["id"])
+            self.assertEqual(bad_item["status"], "failed")
+            self.assertEqual(bad_item["errorType"], "quality_gate")
+            self.assertIn("Проверка качества", bad_item["lastError"])
+            waiting_item = panel_store.find_item(saved, waiting["id"])
+            self.assertEqual(waiting_item["status"], "queued")
+            self.assertEqual(waiting_item["queueState"], "waiting")
+            self.assertIn("Ожидает", waiting_item["queueReason"])
+            unknown_item = panel_store.find_item(saved, "unknown-queued")
+            self.assertEqual(unknown_item["queueState"], "unknown_slot")
+            self.assertEqual(saved["diagnostics"]["counters"]["ticks"], 1)
+            tick_diag = saved["diagnostics"]["action_tick"]
+            self.assertEqual(tick_diag["blocked"], [bad["id"]])
+            self.assertTrue(
+                any(event.get("status") == "failed" for event in bad_item["history"])
+            )
+
+            saved_state = state_store.load_state(state_path)
+            self.assertEqual(saved_state["diagnostics"]["counters"]["ticks"], 1)
+            self.assertIn("action_tick", saved_state["diagnostics"])
+
+    def test_action_tick_publish_retries_and_success_diagnostics(self):
+        now = datetime.fromisoformat("2026-12-21T05:30:00+00:00")
+        config = load_config()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
+            created = control.action_create_manual(
+                {
+                    "headline": "Публикация",
+                    "text": "Текст",
+                    "target": "queue",
+                    "slotKey": "2026-12-21:mon_morning",
+                },
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )["item"]
+            panel_store.save_store(store_path, store, now)
+            state_store.save_state(state_path, state)
+
+            def fake_fail(cmd, timeout=300, env=None):
+                return subprocess.CompletedProcess(cmd, 1, "", "network down")
+
+            for attempt in (1, 2, 3):
+                with mock.patch.object(control, "_run", side_effect=fake_fail):
+                    result = control.run_action(
+                        "action_tick",
+                        {},
+                        config=config,
+                        config_path=BOT_DIR / "config.json",
+                        state_path=state_path,
+                        store_path=store_path,
+                        now=now,
+                    )
+                self.assertFalse(result["ok"])
+                saved = panel_store.load_store(store_path)
+                item = panel_store.find_item(saved, created["id"])
+                self.assertEqual(item["publishAttempts"], attempt)
+                self.assertIn("network down", item["lastError"])
+                if attempt < 3:
+                    self.assertEqual(item["status"], "queued")
+                else:
+                    self.assertEqual(item["status"], "failed")
+                    self.assertIn("после 3 попыток", item["statusReason"])
+                self.assertEqual(saved["diagnostics"]["action_tick"]["counts"]["errors"], 1)
+
+            # A manual retry that succeeds resets queue markers and diagnostics.
+            def fake_ok(cmd, timeout=300, env=None):
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+
+            with mock.patch.object(control, "_run", side_effect=fake_ok):
+                retry = control.run_action(
+                    "publish_now",
+                    {"itemId": created["id"], "target": "main"},
+                    config=config,
+                    config_path=BOT_DIR / "config.json",
+                    state_path=state_path,
+                    store_path=store_path,
+                    now=now,
+                )
+            self.assertTrue(retry["ok"])
+            saved = panel_store.load_store(store_path)
+            item = panel_store.find_item(saved, created["id"])
+            self.assertEqual(item["status"], "published")
+            self.assertIsNone(item["lastError"])
+            self.assertEqual(item["publishAttempts"], 0)
+            self.assertNotIn("queueState", item)
+            self.assertEqual(saved["diagnostics"]["counters"]["published"], 1)
+
+    def test_blocked_publish_main_exits_zero_so_workflow_commits_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "github_output.txt"
+            argv = [
+                "control.py",
+                "--event",
+                "final_panel_action",
+                "--action",
+                "publish_item",
+                "--item-id",
+                "item-1",
+                "--state",
+                str(root / "state.json"),
+                "--store",
+                str(root / "store.json"),
+                "--config",
+                str(BOT_DIR / "config.json"),
+                "--github-output",
+                str(output),
+            ]
+            with mock.patch.object(sys, "argv", argv), mock.patch.object(
+                control,
+                "run_action",
+                side_effect=control.PublishBlockedError("quality_gate: NLI_REFUTED"),
+            ):
+                code = control.main()
+            self.assertEqual(code, 0)
+            self.assertIn("result=blocked", output.read_text(encoding="utf-8"))
+            self.assertEqual(control.PublishBlockedError.__mro__[1], control.ControlError)
+
+    def test_publisher_skips_duplicate_and_quality_before_telegram(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state_path = root / "state.json"
+            post_path = root / "post.json"
+            cover_path = root / "cover.png"
+            candidates_path = root / "candidates.json"
+            candidates_path.write_text("{}", encoding="utf-8")
+
+            post = {
+                "should_post": True,
+                "rubric": "market_fintech",
+                "post_html": "<b>Текст</b>",
+                "modelUsed": "test",
+            }
+            post_path.write_text(json.dumps(post, ensure_ascii=False), encoding="utf-8")
+
+            state = state_store.load_state(state_path)
+            state["publishedPosts"].append(
+                {"id": "dup-post", "slotKey": "slot-dup", "publishedAt": "2026-12-21T05:00:00+00:00"}
+            )
+            state_store.save_state(state_path, state)
+            before = state_path.read_text(encoding="utf-8")
+            argv = [
+                "publisher.py",
+                "--post",
+                str(post_path),
+                "--cover",
+                str(cover_path),
+                "--candidates",
+                str(candidates_path),
+                "--state",
+                str(state_path),
+                "--config",
+                str(BOT_DIR / "config.json"),
+            ]
+            env = {
+                "TARGET_CHANNEL": "main",
+                "FINAL_POST_ID": "dup-post",
+                "FINAL_SLOT_KEY": "slot-dup",
+                "DRY_RUN": "false",
+            }
+            with mock.patch.object(sys, "argv", argv), mock.patch.dict(
+                os.environ, env, clear=False
+            ), mock.patch.object(publisher, "publish_to_telegram") as sender:
+                code = publisher.main()
+            self.assertEqual(code, 0)
+            sender.assert_not_called()
+            self.assertEqual(state_path.read_text(encoding="utf-8"), before)
+
+            bad_post = {
+                "should_post": True,
+                "rubric": "market_fintech",
+                "post_html": "<b>Текст</b>",
+                "verifier_passed": False,
+                "verifier_report": {
+                    "passed": False,
+                    "errors": [{"code": "GROUNDING", "message": "нет числа"}],
+                },
+            }
+            post_path.write_text(json.dumps(bad_post, ensure_ascii=False), encoding="utf-8")
+            state = state_store.load_state(state_path)
+            state["publishedPosts"] = []
+            state["slots"] = {}
+            state_store.save_state(state_path, state)
+            env.update(
+                {
+                    "FINAL_POST_ID": "bad-post",
+                    "FINAL_SLOT_KEY": "2026-12-21:mon_morning",
+                    "FINAL_SLOT_LABEL": "mon_morning",
+                }
+            )
+            with mock.patch.object(sys, "argv", argv), mock.patch.dict(
+                os.environ, env, clear=False
+            ), mock.patch.object(publisher, "publish_to_telegram") as sender:
+                code = publisher.main()
+            self.assertEqual(code, 0)
+            sender.assert_not_called()
+            saved_state = state_store.load_state(state_path)
+            self.assertEqual(saved_state["publishedPosts"], [])
+            self.assertEqual(
+                saved_state["slots"]["2026-12-21:mon_morning"]["status"], "skipped"
+            )
+            self.assertIn("quality_gate", saved_state["slots"]["2026-12-21:mon_morning"]["reason"])
+            self.assertEqual(saved_state["diagnostics"]["last_skip"]["status"], "skipped")
+
     def test_publish_preserves_publisher_state_update(self):
         now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
         config = load_config()
@@ -395,7 +1051,7 @@ class ControlActionTests(unittest.TestCase):
             state_store.save_state(state_path, state)
             with mock.patch.object(
                 control, "_run", return_value=subprocess.CompletedProcess([], 0, "", "")
-            ), mock.patch.dict(os.environ, {"DRY_RUN": "true"}):
+            ) as run_mock, mock.patch.dict(os.environ, {"DRY_RUN": "true"}):
                 result = control.run_action(
                     "publish_now",
                     {"itemId": created["id"], "target": "main"},
@@ -406,6 +1062,7 @@ class ControlActionTests(unittest.TestCase):
                     now=now,
                 )
             self.assertTrue(result["dryRun"])
+            self.assertEqual(run_mock.call_args.kwargs["env"]["DRY_RUN"], "true")
             saved_store = panel_store.load_store(store_path)
             saved_item = panel_store.find_item(saved_store, created["id"])
             self.assertEqual(saved_item["status"], "draft")
@@ -816,8 +1473,333 @@ class WorkflowAndBackendTests(unittest.TestCase):
             "dragover",
             "final/login",
             "final-overview",
+            "publishAttempts",
+            "queueReason",
+            "verifier_report",
+            "Последняя ошибка",
+            "final-diagnostics-list",
         ):
             self.assertIn(marker, panel, marker)
+        self.assertIn(".final-diagnostics-list", css)
+
+    def _node_json(self, script: str, *args: str):
+        result = subprocess.run(
+            ["node", "--input-type=module", "-e", script, *args],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        lines = [line for line in result.stdout.splitlines() if line.strip()]
+        self.assertTrue(lines, result.stderr)
+        return json.loads(lines[-1])
+
+    def _prepare_payload(self, env_overrides):
+        workflow, _ = self._workflow("ai-agent.yml")
+        step = next(
+            s for s in workflow["jobs"]["attempt_1"]["steps"]
+            if s.get("name") == "Prepare initial payload"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            output_file = Path(tmp) / "github_output.txt"
+            env = os.environ.copy()
+            env.update({
+                "GITHUB_OUTPUT": str(output_file),
+                "EVENT_NAME": "",
+                "CLIENT_PAYLOAD": "{}",
+                "INPUT_PROMPT": "",
+                "INPUT_MODE": "",
+                "INPUT_SELF_IMPROVE": "",
+                "INPUT_REQUEST_ID": "",
+                "INPUT_MODEL": "",
+                "INPUT_AGENT": "",
+                "INPUT_FORCE_UPGRADE": "",
+            })
+            env.update(env_overrides)
+            raw_step = step["run"].strip()
+            inline = re.search(r"node -e '(.*)'\s*$", raw_step, re.S)
+            self.assertTrue(inline, raw_step[:80])
+            result = subprocess.run(
+                ["node", "-e", inline.group(1)],
+                cwd=str(ROOT),
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+            raw = output_file.read_text(encoding="utf-8")
+        match = re.search(r"^payload_b64=(.+)$", raw, re.M)
+        self.assertTrue(match, raw)
+        import base64
+        return json.loads(base64.b64decode(match.group(1)).decode("utf-8"))
+
+    def test_ai_agent_workflow_self_improve_pipeline(self):
+        workflow, raw = self._workflow("ai-agent.yml")
+        triggers = workflow[True]
+        self.assertEqual([item["cron"] for item in triggers["schedule"]], ["17 3 * * *"])
+        self.assertIn("opencode-edit", triggers["repository_dispatch"]["types"])
+        inputs = triggers["workflow_dispatch"]["inputs"]
+        self.assertEqual(inputs["mode"]["default"], "chat")
+        self.assertIn("self-improve", inputs["mode"]["options"])
+        self.assertIn("selfImprove", inputs)
+        self.assertEqual(inputs["selfImprove"]["type"], "boolean")
+        jobs = workflow["jobs"]
+        for job_name in ("attempt_1", "attempt_2", "attempt_3"):
+            job = jobs[job_name]
+            self.assertEqual(job["runs-on"], "ubuntu-latest")
+            steps = job["steps"]
+            names = [step.get("name") for step in steps]
+            self.assertIn("Setup Python", names)
+            self.assertIn("Install Python test dependencies", names)
+            self.assertIn("Setup Node.js", names)
+            python_step = next(s for s in steps if s.get("name") == "Setup Python")
+            self.assertEqual(python_step["with"]["python-version"], "3.11")
+            install_step = next(s for s in steps if s.get("name") == "Install Python test dependencies")
+            self.assertIn("fintech_bot/requirements.txt", install_step["run"])
+            run_step = next(s for s in steps if s.get("id") == "run")
+            run_env = run_step["env"]
+            self.assertEqual(run_env["SELF_IMPROVE_MAX_FIXES"], "1")
+            self.assertEqual(run_env["SELF_IMPROVE_REVIEW"], "1")
+            self.assertEqual(run_env["OPENCODE_REVIEW_AGENT"], "plan")
+            self.assertIn("REVIEW_TIMEOUT_SEC", run_env)
+            self.assertIn("node scripts/agent-runner.mjs", run_step["run"])
+        self.assertNotIn("AGENT_SYSTEM_SUFFIX", raw)
+        self.assertNotIn("TG_BOT_TOKEN", raw)
+        self.assertNotIn("TG_CHANNEL_ID", raw)
+        self.assertNotIn("TG_TEST_CHANNEL_ID", raw)
+        self.assertNotIn("ADMIN_SECRET", raw)
+
+    def test_ai_agent_workflow_payload_routing(self):
+        daily = self._prepare_payload({"EVENT_NAME": "schedule"})
+        self.assertEqual(daily["mode"], "edit")
+        self.assertTrue(daily["selfImprove"])
+        self.assertEqual(daily["prompt"], "")
+        self.assertEqual(daily["source"], "daily-schedule")
+        self.assertTrue(daily["requestId"].startswith("daily-self-improve-"))
+
+        manual = self._prepare_payload({
+            "EVENT_NAME": "workflow_dispatch",
+            "INPUT_MODE": "self-improve",
+            "INPUT_PROMPT": "Добавь полезную проверку",
+        })
+        self.assertEqual(manual["mode"], "edit")
+        self.assertTrue(manual["selfImprove"])
+        self.assertEqual(manual["prompt"], "Добавь полезную проверку")
+
+        manual_empty = self._prepare_payload({
+            "EVENT_NAME": "workflow_dispatch",
+            "INPUT_MODE": "self-improve",
+            "INPUT_SELF_IMPROVE": "true",
+        })
+        self.assertTrue(manual_empty["selfImprove"])
+        self.assertEqual(manual_empty["mode"], "edit")
+
+        chat = self._prepare_payload({
+            "EVENT_NAME": "workflow_dispatch",
+            "INPUT_MODE": "chat",
+            "INPUT_PROMPT": "Как устроен проект?",
+        })
+        self.assertEqual(chat["mode"], "chat")
+        self.assertFalse(chat.get("selfImprove"))
+
+        self_improve_chat = self._prepare_payload({
+            "EVENT_NAME": "workflow_dispatch",
+            "INPUT_MODE": "chat",
+            "INPUT_PROMPT": "Как устроен проект?",
+            "INPUT_SELF_IMPROVE": "true",
+        })
+        self.assertEqual(self_improve_chat["mode"], "chat")
+        self.assertFalse(self_improve_chat.get("selfImprove"))
+        self.assertNotIn("source", self_improve_chat)
+
+        dispatched = self._prepare_payload({
+            "EVENT_NAME": "repository_dispatch",
+            "CLIENT_PAYLOAD": json.dumps({
+                "prompt": "Системное изменение",
+                "mode": "self-improve",
+                "requestId": "req-dispatch-1",
+            }, ensure_ascii=False),
+        })
+        self.assertEqual(dispatched["mode"], "edit")
+        self.assertTrue(dispatched["selfImprove"])
+        self.assertEqual(dispatched["requestId"], "req-dispatch-1")
+
+        dispatched_chat = self._prepare_payload({
+            "EVENT_NAME": "repository_dispatch",
+            "CLIENT_PAYLOAD": json.dumps({
+                "prompt": "Обычный вопрос",
+                "mode": "chat",
+                "selfImprove": True,
+            }, ensure_ascii=False),
+        })
+        self.assertEqual(dispatched_chat["mode"], "chat")
+        self.assertFalse(dispatched_chat.get("selfImprove"))
+
+    def test_self_improve_api_and_ui_routing(self):
+        shared = (ROOT / "functions" / "api" / "_shared.js").read_text(encoding="utf-8")
+        agent = (ROOT / "functions" / "api" / "agent.js").read_text(encoding="utf-8")
+        status = (ROOT / "functions" / "api" / "status.js").read_text(encoding="utf-8")
+        commits = (ROOT / "functions" / "api" / "commits.js").read_text(encoding="utf-8")
+        panel = (ROOT / "assets" / "panel.js").read_text(encoding="utf-8")
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "assets" / "app.css").read_text(encoding="utf-8")
+
+        for marker in (
+            "export function isSelfImproveMode",
+            "export function detectSelfImproveIntent",
+            "АВТОНОМНОЕ УЛУЧШЕНИЕ СИСТЕМЫ",
+            "Запрещено изменять код проекта",
+        ):
+            self.assertIn(marker, shared, marker)
+        for marker in (
+            "isSelfImproveMode(body.mode)",
+            "detectSelfImproveIntent(prompt)",
+            "payload.selfImprove = true",
+            "selfImprove: requestedSelfImprove",
+        ):
+            self.assertIn(marker, agent, marker)
+        for marker in (
+            "function pipelineFields",
+            "fields.selfImprove = true",
+            "fields.branch",
+            "fields.verification",
+            "reviewer",
+        ):
+            self.assertIn(marker, status, marker)
+        self.assertIn("functions/", commits)
+        self.assertIn("self-improve-toggle", html)
+        self.assertIn('id="self-improve-toggle"', html)
+        self.assertIn(".self-improve-toggle", css)
+        for marker in (
+            "self-improve-toggle",
+            "selfImproveEnabled",
+            "ai_self_improve",
+            "detectSelfImproveIntent",
+            "selfImprove: Boolean",
+            "verification",
+        ):
+            self.assertIn(marker, panel, marker)
+
+        shared_path = str(ROOT / "functions" / "api" / "_shared.js")
+        script = """
+import { pathToFileURL } from 'node:url';
+const m = await import(pathToFileURL(process.argv[1]).href);
+console.log(JSON.stringify({
+  modeFlag: m.isSelfImproveMode('self-improve'),
+  chatFlag: m.isSelfImproveMode('chat'),
+  intentPositive: m.detectSelfImproveIntent('Измени систему: добавь журнал проверок'),
+  intentNegative: m.detectSelfImproveIntent('Как работает агент и где лежат файлы?'),
+  intentQuestion: m.detectSelfImproveIntent('Что такое Cloudflare Pages?'),
+  chatPrefix: m.buildPrefix('chat', 'req-1'),
+  improvePrefix: m.buildPrefix('self-improve', 'req-1'),
+  editPrefix: m.buildPrefix('edit', 'req-1')
+}));
+"""
+        data = self._node_json(script, shared_path)
+        self.assertTrue(data["modeFlag"])
+        self.assertFalse(data["chatFlag"])
+        self.assertTrue(data["intentPositive"])
+        self.assertFalse(data["intentNegative"])
+        self.assertFalse(data["intentQuestion"])
+        self.assertIn("ЧАТ (ТОЛЬКО ВОПРОСЫ)", data["chatPrefix"])
+        self.assertIn("Не вноси никаких правок", data["chatPrefix"])
+        self.assertNotIn("АВТОНОМНОЕ УЛУЧШЕНИЕ", data["chatPrefix"])
+        self.assertIn("АВТОНОМНОЕ УЛУЧШЕНИЕ СИСТЕМЫ", data["improvePrefix"])
+        self.assertIn("functions/", data["improvePrefix"])
+        self.assertNotIn("АВТОНОМНОЕ УЛУЧШЕНИЕ", data["editPrefix"])
+
+    def test_self_improve_runner_helpers_and_safety(self):
+        lib_path = str(ROOT / "scripts" / "self-improve-lib.mjs")
+        script = """
+import { pathToFileURL } from 'node:url';
+const m = await import(pathToFileURL(process.argv[1]).href);
+const selfBranch = m.makeFeatureBranchName({ requestId: 'Req/123 abc', selfImprove: true }, 42, 2);
+const taskBranch = m.makeFeatureBranchName({ requestId: 'Req/123 abc' }, 42, 1);
+console.log(JSON.stringify({
+  selfBranch,
+  taskBranch,
+  pass: m.parseReviewVerdict('details\\nVERDICT: PASS looks good'),
+  fail: m.parseReviewVerdict('issues\\nVERDICT: FAIL fix tests'),
+  ansiPass: m.parseReviewVerdict('\\u001b[32mВЕРДИКТ: ПРОЙДЕНО всё ок\\u001b[0m'),
+  lastWins: m.parseReviewVerdict('VERDICT: FAIL first\\nVERDICT: PASS final'),
+  empty: m.parseReviewVerdict('no verdict here'),
+  prompt: m.buildReviewPrompt({
+    taskPrompt: 'Improve tests',
+    reply: { id: 'req-1', reply: 'done' },
+    diffStat: 'file | 1 +',
+    diff: '+test',
+    log: 'abc feat',
+    checks: { checks: [{ name: 'tests', ok: true }] },
+    baseBranch: 'main'
+  })
+}));
+"""
+        data = self._node_json(script, lib_path)
+        self.assertTrue(data["selfBranch"].startswith("openagent/self-improve-"))
+        self.assertIn("-42-a2", data["selfBranch"])
+        self.assertEqual(data["selfBranch"].count("/"), 1)
+        self.assertTrue(data["taskBranch"].startswith("openagent/task-"))
+        self.assertTrue(data["pass"]["pass"])
+        self.assertFalse(data["fail"]["pass"])
+        self.assertTrue(data["fail"]["parsed"])
+        self.assertTrue(data["ansiPass"]["pass"])
+        self.assertTrue(data["lastWins"]["pass"])
+        self.assertFalse(data["empty"]["parsed"])
+        self.assertFalse(data["empty"]["pass"])
+        self.assertIn("ТОЛЬКО ЧТЕНИЕ", data["prompt"])
+        self.assertIn("VERDICT: PASS", data["prompt"])
+        self.assertIn("Improve tests", data["prompt"])
+
+        runner = (ROOT / "scripts" / "agent-runner.mjs").read_text(encoding="utf-8")
+        verifier = (ROOT / "scripts" / "verify-project.mjs").read_text(encoding="utf-8")
+        for key in (
+            "GITHUB_TOKEN",
+            "GITHUB_PAT",
+            "ADMIN_SECRET",
+            "TG_BOT_TOKEN",
+            "TG_CHANNEL_ID",
+            "TG_TEST_CHANNEL_ID",
+            "CLOUDFLARE_API_TOKEN",
+        ):
+            self.assertIn(f"'{key}'", runner, key)
+        self.assertIn("env.PYTHONDONTWRITEBYTECODE = '1'", runner)
+        self.assertIn("env: buildAgentEnv()", runner)
+        self.assertGreaterEqual(runner.count("env: buildAgentEnv()"), 6)
+        self.assertIn("--unset-all", runner)
+        self.assertIn("http.https://github.com/.extraheader", runner)
+        self.assertIn("makeFeatureBranchName(task, RUN_ID, ATTEMPT_NUM)", runner)
+        self.assertIn("pushFeatureBranch", runner)
+        self.assertIn("promoteBranchToMain", runner)
+        self.assertIn("appendSystemRules(prompt, 'review')", runner)
+        self.assertIn("headAfter !== headBefore", runner)
+        self.assertIn("for (const key of AGENT_SECRET_ENV_KEYS)", runner)
+        for marker in (
+            "git diff --check",
+            "node --check",
+            "unittest",
+            "PYTHONDONTWRITEBYTECODE",
+            "yaml.safe_load",
+        ):
+            self.assertIn(marker, verifier, marker)
+
+    def test_docs_describe_self_improvement_permissions(self):
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        bot_readme = (ROOT / "fintech_bot" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Самоулучшение и права доступа", agents)
+        self.assertIn("verify-project.mjs", agents)
+        self.assertIn("openagent/", agents)
+        self.assertNotIn("## Ограничения облачного запуска", agents)
+        self.assertIn("Самоулучшение и ветки", readme)
+        self.assertIn("Изменить систему", readme)
+        self.assertNotIn("## Защищённые файлы", readme)
+        self.assertIn("Самоулучшение OpenAgent", bot_readme)
+        self.assertIn("verify-project.mjs", bot_readme)
+        self.assertNotIn("`#ai-chat` защищён", bot_readme)
 
     def test_planner_window_and_early_constants(self):
         self.assertEqual(planner.WINDOW_MINUTES, 360)

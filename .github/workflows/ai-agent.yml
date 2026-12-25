@@ -1,6 +1,8 @@
 name: OpenCode Self-Edit Agent
 
 on:
+  schedule:
+    - cron: "17 3 * * *"
   repository_dispatch:
     types: [opencode-edit]
   workflow_dispatch:
@@ -10,13 +12,19 @@ on:
         required: false
         type: string
       mode:
-        description: "Режим работы (chat или edit)"
+        description: "Режим работы (chat, edit или self-improve)"
         required: false
         default: "chat"
         type: choice
         options:
           - chat
           - edit
+          - self-improve
+      selfImprove:
+        description: "Автономное изменение системы: ветка, проверки, ревью и merge в main только при успехе"
+        required: false
+        default: false
+        type: boolean
       requestId:
         description: "Необязательный requestId для отчёта"
         required: false
@@ -47,13 +55,11 @@ concurrency:
 jobs:
   attempt_1:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     outputs:
       result: ${{ steps.run.outputs.result }}
       retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
       last_error: ${{ steps.run.outputs.last_error }}
-    env:
-      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json, файл opencode_catalog.json и блок чат-виджета (#ai-chat) в index.html."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -65,6 +71,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python test dependencies
+        run: python -m pip install --disable-pip-version-check -r fintech_bot/requirements.txt
 
       - name: Cache OpenCode
         uses: actions/cache@v4
@@ -89,9 +103,11 @@ jobs:
       - name: Prepare initial payload
         id: payload
         env:
+          EVENT_NAME: ${{ github.event_name }}
           CLIENT_PAYLOAD: ${{ toJSON(github.event.client_payload) }}
           INPUT_PROMPT: ${{ inputs.prompt }}
           INPUT_MODE: ${{ inputs.mode }}
+          INPUT_SELF_IMPROVE: ${{ inputs.selfImprove }}
           INPUT_REQUEST_ID: ${{ inputs.requestId }}
           INPUT_MODEL: ${{ inputs.model }}
           INPUT_AGENT: ${{ inputs.agent }}
@@ -101,11 +117,23 @@ jobs:
           const fs = require("node:fs");
           let payload = {};
           try { payload = JSON.parse(process.env.CLIENT_PAYLOAD || "{}"); } catch (e) {}
+          const selfImproveAliases = ["self-improve", "self_improve", "selfimprove", "system-change", "system_change"];
+          const rawPayloadMode = payload && typeof payload === "object" ? String(payload.mode || "").trim().toLowerCase() : "";
+          const payloadSelfImprove = Boolean(payload && typeof payload === "object" && (
+            payload.selfImprove === true
+            || String(payload.selfImprove || "").toLowerCase() === "true"
+            || selfImproveAliases.includes(rawPayloadMode)
+          ));
+          const hasClientPayload = Boolean(payload && typeof payload === "object" && (
+            payload.prompt
+            || rawPayloadMode === "sync_models"
+            || payloadSelfImprove
+            || payload.selfImprove != null
+          ));
           let task = null;
-          const fromPayload = payload && typeof payload === "object" && (payload.prompt || payload.mode === "sync_models");
-          if (fromPayload) {
+          if (hasClientPayload) {
             const dispatchedAt = String(payload.dispatchedAt || new Date().toISOString());
-            if (payload.mode === "sync_models") {
+            if (rawPayloadMode === "sync_models") {
               const syncId = String(payload.syncId || payload.requestId || ("sync-" + Date.now())).trim();
               task = {
                 mode: "sync_models",
@@ -115,22 +143,44 @@ jobs:
                 dispatchedAt
               };
             } else {
+              const mode = rawPayloadMode === "chat" ? "chat" : "edit";
               task = {
-                prompt: String(payload.prompt),
-                mode: payload.mode === "chat" ? "chat" : "edit",
+                prompt: String(payload.prompt || ""),
+                mode,
                 requestId: String(payload.requestId || ("dispatch-" + Date.now())),
                 dispatchedAt
               };
+              if (payloadSelfImprove && mode !== "chat") task.selfImprove = true;
               if (payload.forceUpgrade) task.forceUpgrade = true;
               if (payload.syncId) task.syncId = String(payload.syncId);
+              if (!task.prompt.trim() && !task.selfImprove) {
+                console.error("prompt is required");
+                process.exit(1);
+              }
             }
             if (payload.model) task.model = String(payload.model);
             if (payload.agent) task.agent = String(payload.agent);
+            if (payload.source) task.source = String(payload.source).slice(0, 80);
           } else {
             const prompt = String(process.env.INPUT_PROMPT || "").trim();
+            const eventName = String(process.env.EVENT_NAME || "");
+            const inputModeRaw = String(process.env.INPUT_MODE || "").trim().toLowerCase();
+            const inputSelfImprove = String(process.env.INPUT_SELF_IMPROVE || "").toLowerCase() === "true"
+              || selfImproveAliases.includes(inputModeRaw);
+            const inputSelfImproveApplies = inputSelfImprove && inputModeRaw !== "chat";
             const forceUpgrade = String(process.env.INPUT_FORCE_UPGRADE || "").toLowerCase() === "true";
             const inputRequestId = String(process.env.INPUT_REQUEST_ID || "").trim();
-            if (!prompt && forceUpgrade) {
+            if (!prompt && !forceUpgrade && eventName === "schedule") {
+              const now = new Date();
+              task = {
+                prompt: "",
+                mode: "edit",
+                selfImprove: true,
+                requestId: inputRequestId || ("daily-self-improve-" + now.toISOString().slice(0, 10)),
+                dispatchedAt: now.toISOString(),
+                source: "daily-schedule"
+              };
+            } else if (!prompt && forceUpgrade) {
               const syncId = inputRequestId || ("manual-sync-" + Date.now());
               task = {
                 mode: "sync_models",
@@ -140,18 +190,23 @@ jobs:
                 dispatchedAt: new Date().toISOString()
               };
             } else {
-              if (!prompt) { console.error("prompt is required"); process.exit(1); }
+              if (!prompt && !inputSelfImproveApplies) {
+                console.error("prompt is required");
+                process.exit(1);
+              }
               task = {
                 prompt,
-                mode: process.env.INPUT_MODE === "chat" ? "chat" : "edit",
+                mode: inputModeRaw === "chat" ? "chat" : "edit",
                 requestId: inputRequestId || ("manual-" + Date.now()),
                 dispatchedAt: new Date().toISOString()
               };
+              if (inputSelfImproveApplies && task.mode !== "chat") task.selfImprove = true;
+              if (forceUpgrade) task.forceUpgrade = true;
+              if (task.selfImprove) task.source = "manual-self-improve";
               const inputModel = String(process.env.INPUT_MODEL || "").trim();
               const inputAgent = String(process.env.INPUT_AGENT || "").trim();
               if (inputModel) task.model = inputModel;
               if (inputAgent) task.agent = inputAgent;
-              if (forceUpgrade) task.forceUpgrade = true;
             }
           }
           const b64 = Buffer.from(JSON.stringify(task), "utf8").toString("base64");
@@ -169,21 +224,23 @@ jobs:
           INITIAL_PAYLOAD_B64: ${{ steps.payload.outputs.payload_b64 }}
           WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
+          REVIEW_TIMEOUT_SEC: "150"
+          SELF_IMPROVE_MAX_FIXES: "1"
+          SELF_IMPROVE_REVIEW: "1"
+          OPENCODE_REVIEW_AGENT: "plan"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
           OPENCODE_AGENT: "build"
         run: node scripts/agent-runner.mjs
 
   attempt_2:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     needs: attempt_1
     if: ${{ needs.attempt_1.outputs.result == 'retry' }}
     outputs:
       result: ${{ steps.run.outputs.result }}
       retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
       last_error: ${{ steps.run.outputs.last_error }}
-    env:
-      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json, файл opencode_catalog.json и блок чат-виджета (#ai-chat) в index.html."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -195,6 +252,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python test dependencies
+        run: python -m pip install --disable-pip-version-check -r fintech_bot/requirements.txt
 
       - name: Cache OpenCode
         uses: actions/cache@v4
@@ -228,21 +293,23 @@ jobs:
           PREVIOUS_ERROR: ${{ needs.attempt_1.outputs.last_error }}
           WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
+          REVIEW_TIMEOUT_SEC: "150"
+          SELF_IMPROVE_MAX_FIXES: "1"
+          SELF_IMPROVE_REVIEW: "1"
+          OPENCODE_REVIEW_AGENT: "plan"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
           OPENCODE_AGENT: "build"
         run: node scripts/agent-runner.mjs
 
   attempt_3:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     needs: [attempt_1, attempt_2]
     if: ${{ needs.attempt_2.outputs.result == 'retry' }}
     outputs:
       result: ${{ steps.run.outputs.result }}
       retry_payload_b64: ${{ steps.run.outputs.retry_payload_b64 }}
       last_error: ${{ steps.run.outputs.last_error }}
-    env:
-      AGENT_SYSTEM_SUFFIX: "Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml, файл scripts/agent-runner.mjs, файл opencode.json, файл opencode_catalog.json и блок чат-виджета (#ai-chat) в index.html."
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -254,6 +321,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python test dependencies
+        run: python -m pip install --disable-pip-version-check -r fintech_bot/requirements.txt
 
       - name: Cache OpenCode
         uses: actions/cache@v4
@@ -287,6 +362,10 @@ jobs:
           PREVIOUS_ERROR: ${{ needs.attempt_2.outputs.last_error }}
           WARM_TTL_SEC: "300"
           OPENCODE_TIMEOUT_SEC: "240"
+          REVIEW_TIMEOUT_SEC: "150"
+          SELF_IMPROVE_MAX_FIXES: "1"
+          SELF_IMPROVE_REVIEW: "1"
+          OPENCODE_REVIEW_AGENT: "plan"
           OPENCODE_MODEL: "opencode/deepseek-v4.1-flash-free"
           OPENCODE_AGENT: "build"
         run: node scripts/agent-runner.mjs

@@ -36,6 +36,11 @@
 
 `/api/agent`, `/api/status`, `/api/cancel`, `/api/models`, `/api/files`, `/api/commits` — защищены заголовком `Authorization: Bearer <ADMIN_SECRET>`. `/api/models` отдаёт каталог моделей и агентов (`GET`) и запускает его синхронизацию (`POST`, опционально `{ "forceUpgrade": true }`). Для работы нужны переменные окружения `GITHUB_PAT`, `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`, `ADMIN_SECRET`. Токену GitHub (`GITHUB_PAT`) нужны права на содержимое, issues и Actions (read/write), а встроенному токену workflow — `contents: write`, `issues: write`, `actions: read`.
 
-## Защищённые файлы
+## Самоулучшение и ветки
 
-Не изменяются облачным агентом: `functions/`, `.github/workflows/ai-agent.yml`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json`, блок `#ai-chat` в `index.html`.
+- В режимах задач (`edit`) и самоулучшения (`self-improve`) агенту разрешено изменять и удалять любые файлы проекта, включая ранее защищённые: `functions/`, в том числе backend FinAl Studio `functions/api/final/*`, `.github/workflows/*`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json` и блок `#ai-chat` в `index.html`.
+- Каждая задача выполняется в отдельной ветке `openagent/...`: раннер коммитит изменения, запускает детерминированную проверку `scripts/verify-project.mjs` (`git diff --check`, `node --check`, разбор JSON/YAML, полный набор Python-тестов) и независимое read-only ревью (`OPENCODE_REVIEW_AGENT`, по умолчанию `plan`). В `main` мержится и пушится только зелёная ветка; красные изменения сохраняются на ветке, а в `main` публикуется отчёт об ошибке. При провале проверки или ревью раннер делает до `SELF_IMPROVE_MAX_FIXES` раундов исправления.
+- В `last_reply.json` таких задач добавляются `selfImprove`, `branch` и `verification` (статус проверок, список чеков и вердикт ревьюера).
+- Ежедневное автономное улучшение запускается расписанием `.github/workflows/ai-agent.yml` (`cron: 17 3 * * *`, UTC) и вручную через `workflow_dispatch` (`mode: self-improve` или `selfImprove: true`).
+- В веб-чате обычный режим остаётся read-only: агент отвечает на вопросы и не меняет файлы. Переключатель «Изменить систему» в панели (или явная просьба изменить систему в сообщении) переводит запрос в режим самоулучшения и запускает тот же конвейер ветки, проверок, ревью и merge.
+- Агент и ревьюер не получают `GITHUB_TOKEN`, `GITHUB_PAT`, `ADMIN_SECRET` и Telegram-секреты; git-авторизация передаётся только командам раннера. Секреты Telegram по-прежнему допустимы только в шагах публикации и алертов, внешние сервисы, KV и D1 не требуются.

@@ -4,6 +4,8 @@ import {
   githubHeaders,
   requireAuth,
   normalizeMode,
+  isSelfImproveMode,
+  detectSelfImproveIntent,
   buildPrefix,
   randomRequestId,
   readJsonBody,
@@ -127,20 +129,30 @@ export async function onRequestPost({ request, env }) {
     return json({ error: 'Некорректный агент: допустимы латиница, цифры, . _ - (1–64 символа, не с дефиса)' }, 400);
   }
 
-  const selectedMode = normalizeMode(body.mode);
+  const baseMode = normalizeMode(body.mode);
+  const wantsSelfImproveFlag = body.selfImprove === true || String(body.selfImprove || '').toLowerCase() === 'true';
+  // Chat stays read-only for normal questions. A system-change demand explicitly
+  // flagged by the UI or formulated as an imperative system change is routed to
+  // the autonomous edit pipeline (feature branch -> checks -> review -> merge).
+  const requestedSelfImprove = wantsSelfImproveFlag
+    || isSelfImproveMode(body.mode)
+    || (baseMode === 'chat' && detectSelfImproveIntent(prompt));
+  const selectedMode = requestedSelfImprove ? 'edit' : baseMode;
   const rawRequestId = body.requestId != null ? String(body.requestId).trim() : '';
   const selectedRequestId = rawRequestId || randomRequestId();
   const forceNewRun = Boolean(body.forceNewRun);
 
-  const prefix = buildPrefix(selectedMode, selectedRequestId);
+  const prefix = buildPrefix(requestedSelfImprove ? 'self-improve' : selectedMode, selectedRequestId);
   const fullPrompt = `${prefix}\n\nЗапрос пользователя:\n${prompt}`;
   const dispatchedAt = new Date().toISOString();
   const payload = {
     prompt: fullPrompt,
     mode: selectedMode,
     requestId: selectedRequestId,
-    dispatchedAt
+    dispatchedAt,
+    source: requestedSelfImprove ? 'website-chat-system-change' : 'website-chat'
   };
+  if (requestedSelfImprove) payload.selfImprove = true;
   if (modelCheck.value) payload.model = modelCheck.value;
   if (agentCheck.value) payload.agent = agentCheck.value;
 
@@ -155,6 +167,7 @@ export async function onRequestPost({ request, env }) {
         via: 'warm_runner',
         runId: warm.runId,
         mode: selectedMode,
+        selfImprove: requestedSelfImprove,
         requestId: selectedRequestId,
         dispatchedAt,
         model: modelCheck.value || null,
@@ -196,6 +209,7 @@ export async function onRequestPost({ request, env }) {
     via: 'dispatch',
     runId: null,
     mode: selectedMode,
+    selfImprove: requestedSelfImprove,
     requestId: selectedRequestId,
     dispatchedAt,
     model: modelCheck.value || null,

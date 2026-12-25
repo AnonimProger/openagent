@@ -141,6 +141,34 @@ def add_item(store: Dict[str, Any], item: Dict[str, Any], path: Optional[Path] =
     return item
 
 
+def record_diagnostics(
+    store: Dict[str, Any],
+    key: str,
+    payload: Optional[Dict[str, Any]] = None,
+    *,
+    now: Optional[datetime] = None,
+    counter: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Persist the latest control/queue action diagnostics in panel_store.json."""
+    stamp = iso(now or now_utc())
+    diag = store.get("diagnostics")
+    if not isinstance(diag, dict):
+        diag = {}
+        store["diagnostics"] = diag
+    entry: Dict[str, Any] = {"at": stamp}
+    for key_name, value in (payload or {}).items():
+        entry[str(key_name)] = state_store.scrub_diagnostic_value(value)
+    diag[key] = entry
+    if counter:
+        counters = diag.get("counters")
+        if not isinstance(counters, dict):
+            counters = {}
+            diag["counters"] = counters
+        counters[counter] = int(counters.get(counter) or 0) + 1
+    diag["updatedAt"] = stamp
+    return entry
+
+
 def record_history(item: Dict[str, Any], status: str, reason: str, at: Optional[str] = None) -> None:
     history = list(item.get("history") or [])
     history.append({"at": at or iso(now_utc()), "status": status, "reason": reason})

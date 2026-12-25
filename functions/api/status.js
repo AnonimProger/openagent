@@ -36,6 +36,35 @@ function mapState(status, conclusion) {
   return 'queued';
 }
 
+function pipelineFields(data) {
+  if (!data || typeof data !== 'object') return {};
+  const fields = {};
+  if (data.selfImprove) fields.selfImprove = true;
+  if (typeof data.branch === 'string' && data.branch.trim()) fields.branch = data.branch.trim();
+  if (data.merged != null) fields.merged = Boolean(data.merged);
+  const verification = data.verification;
+  if (verification && typeof verification === 'object') {
+    fields.verification = {
+      status: String(verification.status || ''),
+      summary: String(verification.summary || ''),
+      checks: Array.isArray(verification.checks)
+        ? verification.checks.slice(0, 20).map((check) => ({
+            name: String(check && check.name || ''),
+            ok: Boolean(check && check.ok),
+            durationMs: Number(check && check.durationMs) || 0
+          }))
+        : [],
+      reviewer: verification.reviewer && typeof verification.reviewer === 'object'
+        ? {
+            verdict: String(verification.reviewer.verdict || ''),
+            detail: String(verification.reviewer.detail || '').slice(0, 600)
+          }
+        : null
+    };
+  }
+  return fields;
+}
+
 async function fetchLatestCommit(env, since) {
   const headers = githubHeaders(env);
   const listRes = await fetch(`${repoApi(env)}/commits?per_page=1`, { headers });
@@ -98,6 +127,7 @@ async function handleLatest(env) {
       conclusion: parsed ? (latestStatus === 'cancelled' ? 'cancelled' : latestStatus === 'failed' ? 'failure' : 'success') : null,
       replyReady: Boolean(parsed),
       replyData: parsed,
+      ...pipelineFields(parsed),
       reply: content,
       content,
       isFallback: false,
@@ -444,6 +474,7 @@ async function handleStatus({ request, env }) {
       reply: content,
       content,
       replyData: parsed,
+      ...pipelineFields(parsed),
       replyReady: true,
       isFallback: false
     });

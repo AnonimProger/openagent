@@ -61,9 +61,13 @@
 - Синхронизация не должна раскрывать или сохранять значения секретов: проверяется только наличие переменных окружения провайдеров.
 - При ошибке синхронизации непустой каталог сохраняется, а текст ошибки попадает в `lastSyncError` и `syncStatus` служебного issue.
 
-## Ограничения облачного запуска
+## Самоулучшение и права доступа
 
-Запрещено изменять и удалять защищённые файлы: `functions/`, в том числе backend FinAl Studio `functions/api/final/*`, `.github/workflows/ai-agent.yml`, `.github/workflows/fintech-autopost.yml`, `.github/workflows/final-*.yml`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json` и блок `#ai-chat` в `index.html`. Это ограничение действует и для агента в облачном запуске, и для задач, запущенных из интерфейса.
+- В режимах редактирования (`edit`) и самоулучшения (`self-improve`) разрешено изменять и удалять любые файлы проекта, включая ранее защищённые: `functions/` (в том числе backend FinAl Studio `functions/api/final/*`), `.github/workflows/*`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json` и блок `#ai-chat` в `index.html`. Реализуй задачу полностью, обновляй или добавляй тесты и документацию.
+- Обычный режим чата (`chat`) остаётся read-only: агент только отвечает на вопросы пользователя и обновляет `last_reply.json`. Переключатель «Изменить систему» в панели или явная просьба изменить систему переводит запрос в режим самоулучшения.
+- Каждая edit/self-improve задача выполняется в отдельной ветке `openagent/...`: раннер коммитит изменения, запускает `scripts/verify-project.mjs` (детерминированные проверки и Python-тесты), затем независимого read-only ревьюера и мержит в `main` только зелёный результат. Не выполняй `git commit`, `git push`, `git merge` и не переключай ветки самостоятельно — этим управляет раннер. Провалившиеся изменения сохраняются на ветке, в `main` пишется отчёт об ошибке.
+- Ежедневный запуск самоулучшения настроен в `.github/workflows/ai-agent.yml` (`schedule` + `workflow_dispatch` с `mode: self-improve` / `selfImprove: true`); при провале проверок или ревью раннер делает до `SELF_IMPROVE_MAX_FIXES` раундов исправления, а `SELF_IMPROVE_REVIEW`/`OPENCODE_REVIEW_AGENT` управляют ревью. В отчёт можно добавлять `selfImprove`, `branch`, `verification`.
+- Агент и ревьюер не должны получать `GITHUB_TOKEN`, `GITHUB_PAT`, `ADMIN_SECRET`, Telegram-секреты и переменные секретов Cloudflare; не раскрывай и не сохраняй секреты.
 
 Инфраструктура FinAl Studio работает только на существующих Cloudflare Pages Functions и GitHub Actions: без дополнительных сервисов, KV и D1, без новых обязательных переменных окружения. Используются существующие env Pages `ADMIN_SECRET`, `GITHUB_PAT`, `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`. Секреты Telegram (`TG_BOT_TOKEN`, `TG_CHANNEL_ID`, `TG_TEST_CHANNEL_ID`) допустимы только в шагах публикации и алертов GitHub Actions — никогда в Pages Functions, LLM, сборе или генерации. Медиа хранится в приватном draft release `final-media-vault`, а не в Git.
 

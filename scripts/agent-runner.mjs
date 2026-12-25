@@ -1,6 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runProjectVerification } from './verify-project.mjs';
+import {
+  MAIN_BRANCH,
+  SELF_IMPROVE_SCOPE_RULES,
+  buildReviewPrompt,
+  isRateLimitOutput,
+  makeFeatureBranchName,
+  parseReviewVerdict
+} from './self-improve-lib.mjs';
 
 const TOKEN = process.env.GITHUB_TOKEN || '';
 const REPO_FULL = process.env.GITHUB_REPOSITORY || '';
@@ -10,12 +19,36 @@ const MAX_ATTEMPTS = Number(process.env.MAX_ATTEMPTS || 3);
 const INITIAL_PAYLOAD_B64 = process.env.INITIAL_PAYLOAD_B64 || '';
 const WARM_TTL_SEC = Number(process.env.WARM_TTL_SEC || 300);
 const OPENCODE_TIMEOUT_SEC = Number(process.env.OPENCODE_TIMEOUT_SEC || 240);
+const REVIEW_TIMEOUT_SEC = Number(process.env.REVIEW_TIMEOUT_SEC || 150);
+const SELF_IMPROVE_MAX_FIXES = Math.max(0, Math.min(3, Number(process.env.SELF_IMPROVE_MAX_FIXES || 1)));
+const SELF_IMPROVE_REVIEW = String(process.env.SELF_IMPROVE_REVIEW || '1').trim() !== '0';
+const OPENCODE_REVIEW_AGENT = process.env.OPENCODE_REVIEW_AGENT || 'plan';
 const BUSY_HOLD_MS = Math.max(600000, (OPENCODE_TIMEOUT_SEC + 180) * 1000);
 const OPENCODE_MODEL = process.env.OPENCODE_MODEL || 'opencode/deepseek-v4.1-flash-free';
 const OPENCODE_AGENT = process.env.OPENCODE_AGENT || 'build';
 const OUTPUT_FILE = process.env.GITHUB_OUTPUT || '';
 const WORKSPACE = process.cwd();
 const CATALOG_PATH = path.join(WORKSPACE, 'opencode_catalog.json');
+const AGENT_SECRET_ENV_KEYS = [
+  'GITHUB_TOKEN',
+  'GH_TOKEN',
+  'GITHUB_PAT',
+  'ADMIN_SECRET',
+  'CLOUDFLARE_API_TOKEN',
+  'TG_BOT_TOKEN',
+  'TG_CHANNEL_ID',
+  'TG_TEST_CHANNEL_ID',
+  'ACTIONS_RUNTIME_TOKEN',
+  'ACTIONS_ID_TOKEN_REQUEST_TOKEN'
+];
+
+function buildAgentEnv() {
+  const env = { ...process.env };
+  for (const key of AGENT_SECRET_ENV_KEYS) delete env[key];
+  // Keep Python checks from dirtying tracked __pycache__ files.
+  env.PYTHONDONTWRITEBYTECODE = '1';
+  return env;
+}
 
 const API_BASE = 'https://api.github.com';
 const QUEUE_TITLE = '[OpenAgent Runtime Queue]';
@@ -52,12 +85,16 @@ const PROVIDER_ENV_KEYS = {
   helicone: ['HELICONE_API_KEY']
 };
 
-const PROTECTED_SUFFIX = [
-  'Ограничение для облачного запуска: не изменяй и не удаляй папку functions/, файл .github/workflows/ai-agent.yml,',
-  'файл scripts/agent-runner.mjs, файл opencode.json, файл opencode_catalog.json и блок чат-виджета (#ai-chat) в index.html.',
-  'Не трогай эти пути даже косвенно (не переименовывай, не перемещай, не меняй их через другие файлы).'
-].join(' ');
-const SYSTEM_SUFFIX = process.env.AGENT_SYSTEM_SUFFIX || PROTECTED_SUFFIX;
+const SCOPE_SUFFIX = SELF_IMPROVE_SCOPE_RULES;
+const SYSTEM_SUFFIX = process.env.AGENT_SYSTEM_SUFFIX || SCOPE_SUFFIX;
+
+const DAILY_SELF_IMPROVE_FALLBACK = 'Проведи ежедневное автономное улучшение OpenAgent: изучи состояние репозитория, тесты, документацию, последние отчёты и найди одну самую полезную безопасную доработку; реализуй её полностью, добавь или обнови тесты и документацию, проверь результат.';
+const SELF_IMPROVE_PREFIX = [
+  'РЕЖИМ РАБОТЫ: АВТОНОМНОЕ УЛУЧШЕНИЕ СИСТЕМЫ (self-improve).',
+  'Ты выполняешь автономную доработку проекта по запросу пользователя или ежедневному расписанию. Сам принимай инженерные решения, но не добавляй внешние сервисы, секреты и обязательные переменные окружения.',
+  'Реализуй задачу полностью, обнови или добавь тесты и документацию, проверь результат. Раннер затем выполнит тесты, независимую проверку и смержит зелёные изменения из отдельной ветки в main; красные изменения в main не попадут.',
+  SELF_IMPROVE_SCOPE_RULES
+].join('\n');
 
 let cachedQueueIssue = null;
 let issuesAvailable = true;
@@ -167,12 +204,25 @@ function setOutput(key, value) {
   console.log(`[output] ${line.trim()}`);
 }
 
+function gitAuthHeader() {
+  if (!TOKEN) return '';
+  const encoded = Buffer.from(`x-access-token:${TOKEN}`, 'utf8').toString('base64');
+  return `AUTHORIZATION: basic ${encoded}`;
+}
+
 function runGit(args, options = {}) {
-  const result = spawnSync('git', args, {
+  // Credentials are supplied per runner command, never stored in .git/config,
+  // so the agent process cannot push directly to main even if it tries.
+  let fullArgs = args;
+  const auth = gitAuthHeader();
+  if (auth && options.auth !== false) {
+    fullArgs = ['-c', `http.https://github.com/.extraheader=${auth}`, ...args];
+  }
+  const result = spawnSync('git', fullArgs, {
     cwd: WORKSPACE,
     encoding: 'utf8',
     timeout: options.timeout || 120000,
-    env: process.env
+    env: options.env || process.env
   });
   return {
     status: result.status == null ? 1 : result.status,
@@ -190,12 +240,20 @@ function getBranch() {
 }
 
 function setupGit() {
-  runGit(['config', 'user.name', 'OpenCode Agent']);
-  runGit(['config', 'user.email', 'agent@noreply.github.com']);
-  let branch = (runGit(['rev-parse', '--abbrev-ref', 'HEAD']).stdout || '').trim();
+  runGit(['config', 'user.name', 'OpenCode Agent'], { auth: false });
+  runGit(['config', 'user.email', 'agent@noreply.github.com'], { auth: false });
+  // actions/checkout persists the workflow token in local git config by default.
+  // Remove it; runner git commands authenticate via -c for each call only.
+  runGit(['config', '--local', '--unset-all', 'http.https://github.com/.extraheader'], { auth: false });
+  const remoteUrl = (runGit(['remote', 'get-url', 'origin'], { auth: false }).stdout || '').trim();
+  if (/x-access-token|github_pat_|gh[pousr]_/i.test(remoteUrl)) {
+    const cleanUrl = remoteUrl.replace(/https:\/\/[^@/]*@/i, 'https://');
+    runGit(['remote', 'set-url', 'origin', cleanUrl], { auth: false });
+  }
+  let branch = (runGit(['rev-parse', '--abbrev-ref', 'HEAD'], { auth: false }).stdout || '').trim();
   if (!branch || branch === 'HEAD') {
     const target = process.env.GITHUB_REF_NAME || 'main';
-    runGit(['checkout', '-B', target, `origin/${target}`]);
+    runGit(['checkout', '-B', target, `origin/${target}`], { auth: false });
   }
 }
 
@@ -213,7 +271,7 @@ function runCommand(command, args, options = {}) {
 
     const child = spawn(command, args, {
       cwd: options.cwd || WORKSPACE,
-      env: process.env,
+      env: options.env || process.env,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: Boolean(options.detached)
     });
@@ -303,10 +361,27 @@ function runCommand(command, args, options = {}) {
   });
 }
 
+function appendSystemRules(prompt, mode) {
+  if (mode === 'review') {
+    // The reviewer must stay read-only: do not append the edit self-improvement scope rules.
+    return `${prompt}\n\nРЕЖИМ ПРОВЕРКИ: только чтение. Не изменяй, не создавай и не удаляй файлы проекта, не запускай git commit/push и не обновляй last_reply.json.`;
+  }
+  let result = prompt;
+  if (!result.includes(SYSTEM_SUFFIX)) {
+    result += `\n\n${SYSTEM_SUFFIX}`;
+  }
+  if (mode === 'chat' && !result.includes('Не вноси никаких правок')) {
+    result += '\n\nВ режиме чата не изменяй файлы проекта — только обнови last_reply.json.';
+  }
+  return result;
+}
+
 function buildPrompt(task) {
   const mode = task && task.mode === 'chat' ? 'chat' : 'edit';
+  const selfImprove = Boolean(task && task.selfImprove) && mode === 'edit';
   const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
   let prompt = String((task && task.prompt) || '').trim();
+  if (!prompt && selfImprove) prompt = DAILY_SELF_IMPROVE_FALLBACK;
   if (!prompt) return '';
 
   if (!prompt.includes('РЕЖИМ РАБОТЫ:')) {
@@ -321,25 +396,27 @@ function buildPrompt(task) {
       ].filter(Boolean).join('\n');
       prompt = `${prefix}\n\nЗапрос пользователя:\n${prompt}`;
     } else {
+      const selfNote = selfImprove ? `\n${SELF_IMPROVE_PREFIX}` : '';
       const prefix = [
         'РЕЖИМ РАБОТЫ: РЕДАКТИРОВАНИЕ.',
         'Ты можешь изменять код и файлы проекта для выполнения задачи пользователя.',
         'После завершения работы обязательно запиши в файл last_reply.json в корне репозитория понятный отчёт на русском языке о том, что сделано.',
         'Формат last_reply.json: {"id": "' + (requestId || '<requestId>') + '", "mode": "edit", "status": "ok", "reply": "краткий отчёт по пунктам", "changed_files": ["изменённый файл"], "note": "что проверить вручную (необязательно)"}.',
         requestId ? `Обязательно укажи "id": "${requestId}" в файле last_reply.json.` : '',
-        'В поле reply кратко перечисли конкретные изменения: что добавлено, исправлено или удалено.'
+        'В поле reply кратко перечисли конкретные изменения: что добавлено, исправлено или удалено.',
+        'Не выполняй git commit, git push, git merge и не переключай ветки — изменения закоммитит, проверит и смержит раннер.'
       ].filter(Boolean).join('\n');
-      prompt = `${prefix}\n\nЗапрос пользователя:\n${prompt}`;
+      prompt = `${prefix}${selfNote}\n\nЗапрос пользователя:\n${prompt}`;
     }
   }
 
-  if (!prompt.includes(SYSTEM_SUFFIX)) {
-    prompt += `\n\n${SYSTEM_SUFFIX}`;
+  if (selfImprove && !prompt.includes('АВТОНОМНОЕ УЛУЧШЕНИЕ СИСТЕМЫ')) {
+    prompt = `${SELF_IMPROVE_PREFIX}\n\n${prompt}`;
   }
-  if (mode === 'chat' && !prompt.includes('Не вноси никаких правок')) {
-    prompt += '\n\nВ режиме чата не изменяй файлы проекта — только обнови last_reply.json.';
+  if (selfImprove && !prompt.includes('Не выполняй git commit')) {
+    prompt += '\n\nНе выполняй git commit, git push, git merge и не переключай ветки — изменения закоммитит, проверит и смержит раннер.';
   }
-  return prompt;
+  return appendSystemRules(prompt, mode);
 }
 
 function readReplyForTask(task) {
@@ -371,17 +448,135 @@ function readReplyForTask(task) {
   return { ok: true, data: parsed };
 }
 
-function pushWithRetry(branch) {
+function removeGitLock() {
+  try {
+    const lockFile = path.join(WORKSPACE, '.git', 'index.lock');
+    if (fs.existsSync(lockFile)) fs.unlinkSync(lockFile);
+  } catch (err) {
+    console.warn(`[runner] failed to remove git index.lock: ${err.message}`);
+  }
+}
+
+function revParse(ref) {
+  const res = runGit(['rev-parse', ref]);
+  if (res.status !== 0) return '';
+  return String(res.stdout || '').trim();
+}
+
+function stagedFiles() {
+  const raw = runGit(['-c', 'core.quotepath=false', 'diff', '--cached', '--name-only']).stdout || '';
+  return raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+function changedFilesBetween(baseSha) {
+  if (!baseSha) return [];
+  const raw = runGit(['-c', 'core.quotepath=false', 'diff', '--name-only', `${baseSha}..HEAD`]).stdout || '';
+  return raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+function uniqueStrings(values) {
+  return Array.from(new Set((values || []).map((value) => String(value || '').trim()).filter(Boolean)));
+}
+
+function pushWithRetry(branch, options = {}) {
   let push = runGit(['push', 'origin', branch], { timeout: 120000 });
   if (push.status === 0) return { ok: true };
+  if (options.noRebase) {
+    return { ok: false, error: push.stderr || push.stdout || 'git push failed' };
+  }
   console.warn(`[runner] push failed, trying pull --rebase: ${push.stderr || push.stdout}`);
-  runGit(['pull', '--rebase', 'origin', branch], { timeout: 120000 });
+  const pull = runGit(['pull', '--rebase', 'origin', branch], { timeout: 120000 });
+  if (pull.status !== 0) {
+    runGit(['rebase', '--abort']);
+    return { ok: false, error: pull.stderr || pull.stdout || 'git pull --rebase failed' };
+  }
   push = runGit(['push', 'origin', branch], { timeout: 120000 });
   if (push.status === 0) return { ok: true };
   return { ok: false, error: push.stderr || push.stdout || 'git push failed' };
 }
 
-async function writeCancellationReport(task, reason) {
+function ensureMainFresh() {
+  removeGitLock();
+  const fetch = runGit(['fetch', 'origin', MAIN_BRANCH], { timeout: 120000 });
+  if (fetch.status !== 0) {
+    return { ok: false, error: `git fetch origin ${MAIN_BRANCH} failed: ${fetch.stderr || fetch.stdout}` };
+  }
+  const target = `origin/${MAIN_BRANCH}`;
+  const checkout = runGit(['checkout', '-f', '-B', MAIN_BRANCH, target], { timeout: 120000 });
+  if (checkout.status !== 0) {
+    return { ok: false, error: `git checkout ${MAIN_BRANCH} failed: ${checkout.stderr || checkout.stdout}` };
+  }
+  runGit(['reset', '--hard', target]);
+  runGit(['clean', '-fd']);
+  return { ok: true, sha: revParse('HEAD') };
+}
+
+function prepareFeatureBranch(task) {
+  const fresh = ensureMainFresh();
+  if (!fresh.ok) return fresh;
+  const baseSha = fresh.sha;
+  const branch = makeFeatureBranchName(task, RUN_ID, ATTEMPT_NUM);
+  const created = runGit(['checkout', '-B', branch], { timeout: 120000 });
+  if (created.status !== 0) {
+    return { ok: false, error: `git checkout -B ${branch} failed: ${created.stderr || created.stdout}` };
+  }
+  console.log(`[runner] feature branch prepared: ${branch} (base ${baseSha.slice(0, 12)})`);
+  return { ok: true, branch, baseSha };
+}
+
+function hasBranchCommits(baseSha) {
+  const tip = revParse('HEAD');
+  return Boolean(tip && baseSha && tip !== baseSha);
+}
+
+function pushFeatureBranch(branch, options = {}) {
+  if (!branch || branch === MAIN_BRANCH) return { ok: false, error: 'refusing to push feature branch to main' };
+  const args = ['push'];
+  if (options.forceWithLease) args.push('--force-with-lease');
+  args.push('-u', 'origin', branch);
+  let res = runGit(args, { timeout: 120000 });
+  if (res.status === 0) return { ok: true };
+  if (!options.forceWithLease) {
+    const fallback = runGit(['push', '--force-with-lease', '-u', 'origin', branch], { timeout: 120000 });
+    if (fallback.status === 0) return { ok: true };
+    res = fallback;
+  }
+  return { ok: false, error: res.stderr || res.stdout || 'git push feature branch failed' };
+}
+
+async function writeReportToMain(report, commitMessage) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const fresh = ensureMainFresh();
+    if (!fresh.ok) {
+      console.error(`[runner] cannot prepare ${MAIN_BRANCH} for report: ${fresh.error}`);
+      if (attempt === 1) return false;
+      continue;
+    }
+    try {
+      fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    } catch (err) {
+      console.error(`[runner] failed to write report: ${err.message}`);
+      return false;
+    }
+    runGit(['add', 'last_reply.json']);
+    const staged = stagedFiles();
+    if (staged.length) {
+      const commit = runGit(['commit', '-m', commitMessage], { timeout: 120000 });
+      if (commit.status !== 0) {
+        console.error(`[runner] report commit failed: ${commit.stderr || commit.stdout}`);
+        if (attempt === 1) return false;
+        continue;
+      }
+    }
+    const push = runGit(['push', 'origin', `${MAIN_BRANCH}:${MAIN_BRANCH}`], { timeout: 120000 });
+    if (push.status === 0) return true;
+    console.warn(`[runner] report push failed (attempt ${attempt + 1}): ${push.stderr || push.stdout}`);
+    if (attempt === 1) return false;
+  }
+  return false;
+}
+
+async function writeCancellationReport(task, reason, branch) {
   const report = {
     id: task && task.requestId != null ? String(task.requestId) : '',
     mode: task && task.mode === 'chat' ? 'chat' : 'edit',
@@ -391,73 +586,349 @@ async function writeCancellationReport(task, reason) {
   };
   if (task && task.model) report.model = task.model;
   if (task && task.agent) report.agent = task.agent;
+  if (task && task.selfImprove) report.selfImprove = true;
+  if (branch || (task && task.branch)) report.branch = String(branch || task.branch);
   report.attemptsUsed = ATTEMPT_NUM;
   report.runId = RUN_ID;
   report.timestamp = new Date().toISOString();
   report.completedAt = report.timestamp;
-
-  cleanupWorkspace();
-  try {
-    fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  } catch (err) {
-    console.error(`[runner] failed to write cancellation report: ${err.message}`);
-    return false;
-  }
-
-  const branch = getBranch();
-  runGit(['add', 'last_reply.json']);
-  const commit = runGit(['commit', '-m', 'chore: cancelled task [skip ci]'], { timeout: 120000 });
-  if (commit.status !== 0) {
-    console.warn(`[runner] cancellation report commit skipped: ${commit.stderr || commit.stdout}`);
-  }
-  const pushed = pushWithRetry(branch);
-  if (!pushed.ok) {
-    console.error(`[runner] failed to push cancellation report: ${pushed.error}`);
-    return false;
-  }
-  return true;
+  return writeReportToMain(report, 'chore: cancelled task [skip ci]');
 }
 
-async function executeTask(task) {
-  const branch = getBranch();
+function buildFixPrompt(task, failure) {
   const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
-  const resolved = resolveTaskModelAgent(task);
-  if (!resolved.ok) {
-    return { ok: false, errorType: 'runtime_error', errorSnippet: resolved.error };
-  }
-  const model = resolved.model;
-  const agent = resolved.agent;
-  task.model = model;
-  task.agent = agent;
+  const reason = failure && failure.errorSnippet ? failure.errorSnippet : 'проверка не пройдена';
+  const originalPrompt = String((task && task.prompt) || '').trim()
+    || (task && task.selfImprove ? DAILY_SELF_IMPROVE_FALLBACK : '');
+  return appendSystemRules([
+    'РЕЖИМ РАБОТЫ: ИСПРАВЛЕНИЕ ПО ИТОГАМ ПРОВЕРКИ.',
+    'Предыдущая реализация не прошла автоматическую проверку. Исправь все указанные проблемы в текущей ветке, не отключая и не ослабляя тесты и проверки.',
+    `Причина: ${reason}`,
+    '',
+    'Исходная задача:',
+    originalPrompt,
+    '',
+    `После исправлений обязательно обнови last_reply.json в корне репозитория с "id": "${requestId || '<requestId>'}" и "mode": "edit", "status": "ok", "reply": "что исправлено".`,
+    'Не выполняй git commit, git push, git merge и не переключай ветки — этим управляет раннер.',
+    SELF_IMPROVE_SCOPE_RULES
+  ].filter(Boolean).join('\n'), 'edit');
+}
 
-  console.log(`[runner] executing task ${requestId} (mode=${task.mode}, model=${model}, agent=${agent}) on branch ${branch}`);
+function buildTaskReport(task, reply, model, agent) {
+  const report = { ...(reply || {}) };
+  report.id = task && task.requestId != null ? String(task.requestId) : String(report.id || '');
+  report.mode = task && task.mode === 'chat' ? 'chat' : 'edit';
+  report.status = report.status || 'ok';
+  report.reply = typeof report.reply === 'string' && report.reply.trim() ? report.reply : 'Задача выполнена.';
+  report.model = model;
+  report.agent = agent;
+  report.attemptsUsed = ATTEMPT_NUM;
+  report.runId = RUN_ID;
+  report.completedAt = new Date().toISOString();
+  if (task && task.selfImprove) report.selfImprove = true;
+  if (task && task.source) report.source = task.source;
+  return report;
+}
 
-  const issueNumber = cachedQueueIssue ? cachedQueueIssue.number : null;
-  if (issueNumber && requestId) {
-    const pendingAbort = await findAbortForRequest(issueNumber, requestId);
-    if (pendingAbort) {
-      console.log(`[runner] task ${requestId} already aborted before start`);
-      await writeCancellationReport(task, 'Задача отменена пользователем до запуска.');
-      return { ok: false, cancelled: true, userAborted: true, errorType: 'user_aborted', errorSnippet: 'Задача отменена пользователем до запуска.' };
+async function invokeImplementation(task, prompt, model, agent, pollAbort, timeoutSec = OPENCODE_TIMEOUT_SEC) {
+  try {
+    fs.rmSync(path.join(WORKSPACE, 'last_reply.json'), { force: true });
+  } catch (e) {}
+  const res = await runCommand(
+    'opencode',
+    ['run', '--model', model, '--agent', agent, prompt],
+    {
+      timeoutMs: Math.max(10, timeoutSec) * 1000,
+      cwd: WORKSPACE,
+      // Never give the implementation agent GitHub/Telegram/deploy tokens or admin secrets.
+      env: buildAgentEnv(),
+      detached: true,
+      pollAbort,
+      abortPollMs: 2500
     }
+  );
+  if (res.aborted) return { ok: false, aborted: true };
+  const log = `${res.stdout}\n${res.stderr}`;
+  if (res.timedOut) {
+    return { ok: false, errorType: 'timeout', errorSnippet: truncate(log || `opencode не завершился за ${timeoutSec} с`) };
   }
-
-  const pull = runGit(['pull', '--rebase', 'origin', branch], { timeout: 120000 });
-  if (pull.status !== 0) {
-    runGit(['rebase', '--abort']);
+  if (res.code !== 0) {
+    if (isRateLimitOutput(log)) {
+      return { ok: false, errorType: 'rate_limit', errorSnippet: truncate(log) };
+    }
+    return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(log || `opencode завершился с кодом ${res.code}`) };
+  }
+  const replyCheck = readReplyForTask(task);
+  if (!replyCheck.ok) {
+    if (isRateLimitOutput(log)) {
+      return { ok: false, errorType: 'rate_limit', errorSnippet: truncate(`opencode завершился без отчёта; в логе признак лимита: ${log}`) };
+    }
+    return { ok: false, errorType: 'no_reply', errorSnippet: truncate(replyCheck.reason) };
+  }
+  if (replyCheck.data.status === 'error') {
     return {
       ok: false,
       errorType: 'runtime_error',
-      errorSnippet: truncate(`git pull --rebase failed: ${pull.stderr || pull.stdout}`)
+      errorSnippet: truncate(replyCheck.data.reply || 'Агент сообщил об ошибке выполнения задачи.')
     };
   }
+  return { ok: true, reply: replyCheck.data };
+}
 
-  const finalPrompt = buildPrompt(task);
-  if (!finalPrompt) {
-    return { ok: false, errorType: 'runtime_error', errorSnippet: 'Пустой промпт задачи' };
+function prepareRoundCommit(task, reply, branch, baseSha, model, agent) {
+  // Stage all work first so untracked files are included in the report.
+  runGit(['add', '-A']);
+  const pending = stagedFiles();
+  const committed = changedFilesBetween(baseSha);
+  const plannedFiles = uniqueStrings([...committed, ...pending])
+    .filter((file) => file !== 'last_reply.json')
+    .sort();
+  const report = buildTaskReport(task, reply, model, agent);
+  report.changed_files = plannedFiles;
+  report.branch = branch;
+  try {
+    fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  } catch (err) {
+    return { ok: false, error: `Не удалось записать last_reply.json: ${err.message}` };
+  }
+  runGit(['add', 'last_reply.json']);
+  const staged = stagedFiles();
+  if (staged.length) {
+    const onlyReply = staged.every((file) => file === 'last_reply.json');
+    const commitMessage = onlyReply
+      ? `chore: task report (${task.requestId || 'unknown'}) [skip ci]`
+      : task.selfImprove
+        ? `feat: self-improvement (${task.requestId || 'unknown'})`
+        : `feat: AI update (req ${task.requestId || 'unknown'})`;
+    const commit = runGit(['commit', '-m', commitMessage], { timeout: 120000 });
+    if (commit.status !== 0) {
+      return { ok: false, error: `git commit failed: ${commit.stderr || commit.stdout}` };
+    }
+  }
+  const actualFiles = changedFilesBetween(baseSha)
+    .filter((file) => file !== 'last_reply.json')
+    .sort();
+  if (actualFiles.length !== plannedFiles.length || actualFiles.some((file, index) => file !== plannedFiles[index])) {
+    report.changed_files = actualFiles;
+    try {
+      fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+    } catch (e) {}
+    runGit(['add', 'last_reply.json']);
+    const restaged = stagedFiles();
+    if (restaged.length) {
+      runGit(['commit', '-m', `chore: update changed files (${task.requestId || 'unknown'}) [skip ci]`], { timeout: 120000 });
+    }
+  }
+  return {
+    ok: true,
+    reply: report,
+    changedFiles: actualFiles,
+    codeChanged: actualFiles.length > 0,
+    committed: staged.length > 0 || actualFiles.length > 0
+  };
+}
+
+async function runReviewer(task, model, reply, baseSha, checks, pollAbort) {
+  const agentCheck = validateAgentArg(OPENCODE_REVIEW_AGENT);
+  const reviewAgent = agentCheck.ok && agentCheck.value ? agentCheck.value : 'plan';
+  // Ensure the reviewer starts from a clean tree and cannot sneak edits into the merge.
+  cleanupWorkspace();
+  const headBefore = revParse('HEAD');
+  const diffStat = runGit(['diff', '--stat', `${baseSha}..HEAD`]).stdout || '';
+  const diff = runGit(['diff', '--no-ext-diff', '--unified=2', `${baseSha}..HEAD`]).stdout || '';
+  const log = runGit(['log', '--oneline', `${baseSha}..HEAD`]).stdout || '';
+  const taskPrompt = String((task && task.prompt) || '').trim()
+    || (task && task.selfImprove ? DAILY_SELF_IMPROVE_FALLBACK : '');
+  const prompt = buildReviewPrompt({
+    taskPrompt,
+    reply,
+    diffStat,
+    diff,
+    log,
+    checks,
+    baseBranch: MAIN_BRANCH
+  });
+  const res = await runCommand(
+    'opencode',
+    ['run', '--model', model, '--agent', reviewAgent, appendSystemRules(prompt, 'review')],
+    {
+      timeoutMs: Math.max(30, REVIEW_TIMEOUT_SEC) * 1000,
+      cwd: WORKSPACE,
+      env: buildAgentEnv(),
+      detached: true,
+      pollAbort,
+      abortPollMs: 2500
+    }
+  );
+  if (res.aborted) return { aborted: true };
+  const output = `${res.stdout}\n${res.stderr}`;
+  if (res.timedOut) {
+    return {
+      ok: false,
+      aborted: false,
+      infraFailure: true,
+      errorType: 'timeout',
+      errorSnippet: truncate(`Независимая проверка не завершилась за ${REVIEW_TIMEOUT_SEC} с: ${output}`)
+    };
+  }
+  if (res.code !== 0) {
+    return {
+      ok: false,
+      aborted: false,
+      infraFailure: true,
+      errorType: isRateLimitOutput(output) ? 'rate_limit' : 'runtime_error',
+      errorSnippet: truncate(`Проверяющий завершился с кодом ${res.code}: ${output}`)
+    };
+  }
+  const dirty = (runGit(['status', '--porcelain']).stdout || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/(?:^|\/)__pycache__\/|\.pyc$/i.test(line))
+    .join('\n');
+  const headAfter = revParse('HEAD');
+  if (dirty || headAfter !== headBefore) {
+    cleanupWorkspace();
+    return {
+      ok: false,
+      aborted: false,
+      skipped: false,
+      parsed: false,
+      detail: 'Проверяющий изменил файлы во время read-only проверки',
+      errorSnippet: truncate(`Проверяющий нарушил режим только чтения и изменил репозиторий: ${dirty || `${headBefore || '?'} -> ${headAfter || '?'}`}`)
+    };
+  }
+  const verdict = parseReviewVerdict(output);
+  if (!verdict.parsed && isRateLimitOutput(output)) {
+    return {
+      ok: false,
+      aborted: false,
+      infraFailure: true,
+      errorType: 'rate_limit',
+      errorSnippet: truncate(`Проверяющий не вернул вердикт из-за лимита: ${output}`)
+    };
+  }
+  return {
+    ok: verdict.pass,
+    aborted: false,
+    skipped: false,
+    detail: verdict.detail,
+    parsed: verdict.parsed,
+    errorSnippet: verdict.pass ? '' : truncate(`Независимая проверка не пройдена: ${verdict.detail}`)
+  };
+}
+
+function writeVerifiedReport(task, reply, branch, baseSha, model, agent, checks, review) {
+  const report = buildTaskReport(task, reply, model, agent);
+  report.changed_files = changedFilesBetween(baseSha)
+    .filter((file) => file !== 'last_reply.json')
+    .sort();
+  report.branch = branch;
+  report.verification = {
+    status: 'passed',
+    summary: checks && checks.summary ? checks.summary : 'Все проверки пройдены',
+    checks: checks && Array.isArray(checks.checks)
+      ? checks.checks.map((check) => ({ name: check.name, ok: Boolean(check.ok), durationMs: check.durationMs || 0 }))
+      : [],
+    reviewer: review && !review.skipped
+      ? { verdict: review.ok ? 'PASS' : 'FAIL', detail: truncate(review.detail || (review.ok ? 'PASS' : 'FAIL'), 600) }
+      : { verdict: 'skipped', detail: 'SELF_IMPROVE_REVIEW=0' }
+  };
+  try {
+    fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  } catch (err) {
+    return { ok: false, error: `Не удалось записать итоговый отчёт: ${err.message}` };
+  }
+  runGit(['add', 'last_reply.json']);
+  if (stagedFiles().length) {
+    const commit = runGit(['commit', '-m', `chore: verification report (${task.requestId || 'unknown'}) [skip ci]`], { timeout: 120000 });
+    if (commit.status !== 0 && stagedFiles().length) {
+      return { ok: false, error: `Не удалось закоммитить отчёт проверки: ${commit.stderr || commit.stdout}` };
+    }
+  }
+  return { ok: true, report };
+}
+
+function promoteBranchToMain(branch, task, baseSha) {
+  const requestId = task && task.requestId != null ? String(task.requestId) : 'unknown';
+  runGit(['fetch', 'origin', MAIN_BRANCH], { timeout: 120000 });
+  let remoteMain = revParse(`origin/${MAIN_BRANCH}`);
+  if (!remoteMain) return { ok: false, errorType: 'runtime_error', errorSnippet: 'Не удалось определить origin/main' };
+
+  if (remoteMain !== baseSha) {
+    console.log(`[runner] main advanced (${baseSha.slice(0, 10)} -> ${remoteMain.slice(0, 10)}), rebasing ${branch}`);
+    const rebase = runGit(['rebase', `origin/${MAIN_BRANCH}`], { timeout: 120000 });
+    if (rebase.status !== 0) {
+      runGit(['rebase', '--abort']);
+      return {
+        ok: false,
+        errorType: 'runtime_error',
+        errorSnippet: truncate(`Не удалось перебазировать ветку на свежий main: ${rebase.stderr || rebase.stdout}`)
+      };
+    }
+    const rechecks = runProjectVerification({ cwd: WORKSPACE, base: remoteMain, env: buildAgentEnv() });
+    if (!rechecks.ok) {
+      pushFeatureBranch(branch, { forceWithLease: true });
+      return {
+        ok: false,
+        errorType: 'verification_failed',
+        errorSnippet: truncate(`После rebase на новый main проверки не пройдены: ${rechecks.errors.join('; ') || rechecks.summary}`)
+      };
+    }
+    const repush = pushFeatureBranch(branch, { forceWithLease: true });
+    if (!repush.ok) {
+      return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(`Не удалось обновить ветку после rebase: ${repush.error}`) };
+    }
+    remoteMain = revParse(`origin/${MAIN_BRANCH}`);
   }
 
+  const mergeMessage = task && task.selfImprove
+    ? `merge: self-improvement (${requestId})`
+    : `merge: AI task (${requestId})`;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    runGit(['fetch', 'origin', MAIN_BRANCH], { timeout: 120000 });
+    const latestMain = revParse(`origin/${MAIN_BRANCH}`);
+    if (!latestMain) return { ok: false, errorType: 'runtime_error', errorSnippet: 'Не удалось определить origin/main перед merge' };
+    runGit(['checkout', '-f', '-B', MAIN_BRANCH, `origin/${MAIN_BRANCH}`], { timeout: 120000 });
+    runGit(['reset', '--hard', `origin/${MAIN_BRANCH}`]);
+    runGit(['clean', '-fd']);
+    const merge = runGit(['merge', '--no-ff', '-m', mergeMessage, branch], { timeout: 120000 });
+    if (merge.status !== 0) {
+      runGit(['merge', '--abort']);
+      return {
+        ok: false,
+        errorType: 'runtime_error',
+        errorSnippet: truncate(`git merge ${branch} в ${MAIN_BRANCH} не удался: ${merge.stderr || merge.stdout}`)
+      };
+    }
+    const postChecks = runProjectVerification({ cwd: WORKSPACE, base: latestMain, env: buildAgentEnv() });
+    if (!postChecks.ok) {
+      runGit(['reset', '--hard', latestMain]);
+      runGit(['clean', '-fd']);
+      return {
+        ok: false,
+        errorType: 'verification_failed',
+        errorSnippet: truncate(`Проверки после merge в main не пройдены: ${postChecks.errors.join('; ') || postChecks.summary}`)
+      };
+    }
+    const push = runGit(['push', 'origin', `${MAIN_BRANCH}:${MAIN_BRANCH}`], { timeout: 120000 });
+    if (push.status === 0) {
+      return { ok: true, merged: true, branch, mainSha: revParse('HEAD') };
+    }
+    console.warn(`[runner] push main failed (attempt ${attempt + 1}): ${push.stderr || push.stdout}`);
+  }
+  return { ok: false, errorType: 'runtime_error', errorSnippet: 'Не удалось отправить merge-коммит в main после двух попыток' };
+}
+
+async function executeChatTask(task, model, agent) {
+  const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
+  const fresh = ensureMainFresh();
+  if (!fresh.ok) return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(fresh.error) };
+  const finalPrompt = buildPrompt(task);
+  if (!finalPrompt) return { ok: false, errorType: 'runtime_error', errorSnippet: 'Пустой промпт задачи' };
+
   let abortSeen = false;
+  const issueNumber = cachedQueueIssue ? cachedQueueIssue.number : null;
   const pollAbort = async () => {
     if (abortSeen) return true;
     if (!issueNumber || !requestId) return false;
@@ -470,21 +941,75 @@ async function executeTask(task) {
     return false;
   };
 
-  const res = await runCommand(
-    'opencode',
-    ['run', '--model', model, '--agent', agent, finalPrompt],
-    {
-      timeoutMs: Math.max(10, OPENCODE_TIMEOUT_SEC) * 1000,
-      cwd: WORKSPACE,
-      detached: true,
-      pollAbort: issueNumber && requestId ? pollAbort : null,
-      abortPollMs: 2500
-    }
-  );
-
-  if (res.aborted || abortSeen) {
-    console.log(`[runner] task ${requestId} was interrupted by user abort`);
+  const result = await invokeImplementation(task, finalPrompt, model, agent, issueNumber && requestId ? pollAbort : null);
+  if (result.aborted || abortSeen) {
     await writeCancellationReport(task, 'Задача отменена пользователем.');
+    return { ok: false, cancelled: true, userAborted: true, errorType: 'user_aborted', errorSnippet: 'Задача отменена пользователем.' };
+  }
+  if (!result.ok) {
+    cleanupWorkspace();
+    return result;
+  }
+
+  const report = buildTaskReport(task, result.reply, model, agent);
+  report.status = result.reply.status || 'ok';
+  report.changed_files = [];
+  try {
+    fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  } catch (err) {
+    cleanupWorkspace();
+    return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(`Не удалось записать last_reply.json: ${err.message}`) };
+  }
+  runGit(['add', '-A']);
+  const staged = stagedFiles();
+  const unexpected = staged.filter((file) => file !== 'last_reply.json');
+  if (unexpected.length) {
+    cleanupWorkspace();
+    return {
+      ok: false,
+      errorType: 'runtime_error',
+      errorSnippet: truncate(`В режиме чата запрещено изменять файлы проекта: ${unexpected.join(', ')}`)
+    };
+  }
+  if (staged.length) {
+    const commit = runGit(['commit', '-m', 'chore: chat reply [skip ci]'], { timeout: 120000 });
+    if (commit.status !== 0) {
+      cleanupWorkspace();
+      return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(`git commit failed: ${commit.stderr || commit.stdout}`) };
+    }
+    const pushed = pushWithRetry(MAIN_BRANCH);
+    if (!pushed.ok) {
+      return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(`git push failed: ${pushed.error}`) };
+    }
+  } else {
+    console.log('[runner] chat report unchanged; skipping commit');
+  }
+  return { ok: true };
+}
+
+async function executeEditTask(task, model, agent) {
+  const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
+  const prepared = prepareFeatureBranch(task);
+  if (!prepared.ok) return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(prepared.error) };
+  const branch = prepared.branch;
+  const baseSha = prepared.baseSha;
+  console.log(`[runner] executing edit task ${requestId} (selfImprove=${Boolean(task.selfImprove)}, model=${model}, agent=${agent}) on branch ${branch}`);
+
+  const issueNumber = cachedQueueIssue ? cachedQueueIssue.number : null;
+  let abortSeen = false;
+  const pollAbort = async () => {
+    if (abortSeen) return true;
+    if (!issueNumber || !requestId) return false;
+    const marker = await findAbortForRequest(issueNumber, requestId);
+    if (marker) {
+      abortSeen = true;
+      console.warn(`[runner] abort marker received for ${requestId}`);
+      return true;
+    }
+    return false;
+  };
+  const onAbort = async () => {
+    await writeCancellationReport(task, 'Задача отменена пользователем.', branch);
     return {
       ok: false,
       cancelled: true,
@@ -492,74 +1017,171 @@ async function executeTask(task) {
       errorType: 'user_aborted',
       errorSnippet: 'Задача отменена пользователем.'
     };
-  }
+  };
 
-  const log = `${res.stdout}\n${res.stderr}`;
-  const rateLimitPattern = /Free usage limit reached|Too Many Requests|rate limit|quota|\b429\b/i;
-  let failure = null;
-
-  if (res.timedOut) {
-    failure = { errorType: 'timeout', errorSnippet: truncate(log || `opencode не завершился за ${OPENCODE_TIMEOUT_SEC} с`) };
-  } else if (res.code !== 0) {
-    if (rateLimitPattern.test(log)) {
-      failure = { errorType: 'rate_limit', errorSnippet: truncate(log) };
-    } else {
-      failure = { errorType: 'runtime_error', errorSnippet: truncate(log || `opencode завершился с кодом ${res.code}`) };
-    }
-  } else {
-    const replyCheck = readReplyForTask(task);
-    if (!replyCheck.ok) {
-      failure = rateLimitPattern.test(log)
-        ? { errorType: 'rate_limit', errorSnippet: truncate(`opencode завершился без отчёта; в логе признак лимита: ${log}`) }
-        : { errorType: 'no_reply', errorSnippet: truncate(replyCheck.reason) };
-    } else {
-      const reply = replyCheck.data;
-      reply.status = reply.status || 'ok';
-      reply.model = model;
-      reply.agent = agent;
-      reply.attemptsUsed = ATTEMPT_NUM;
-      reply.runId = RUN_ID;
-      reply.completedAt = new Date().toISOString();
-      try {
-        fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(reply, null, 2)}\n`, 'utf8');
-      } catch (err) {
-        failure = { errorType: 'runtime_error', errorSnippet: truncate(`Не удалось записать last_reply.json: ${err.message}`) };
+  const failCurrentTask = async (failure) => {
+    let pushedBranch = '';
+    // Preserve even uncommitted failed work on the feature branch.
+    const dirty = (runGit(['status', '--porcelain']).stdout || '').trim();
+    if (dirty) {
+      runGit(['add', '-A']);
+      if (stagedFiles().length) {
+        runGit(
+          ['commit', '-m', `wip: preserve failed attempt (${requestId || 'unknown'}) [skip ci]`],
+          { timeout: 120000 }
+        );
       }
     }
-  }
-
-  if (failure) {
+    if (hasBranchCommits(baseSha)) {
+      const saved = pushFeatureBranch(branch);
+      if (saved.ok) pushedBranch = branch;
+      else console.warn(`[runner] failed to preserve failed branch ${branch}: ${saved.error}`);
+    }
     cleanupWorkspace();
-    return { ok: false, ...failure };
-  }
+    return {
+      ok: false,
+      ...failure,
+      ...(pushedBranch ? { branch: pushedBranch } : {})
+    };
+  };
 
-  runGit(['add', '-A']);
-  const stagedRaw = runGit(['diff', '--cached', '--name-only']).stdout;
-  const staged = stagedRaw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const maxFixes = SELF_IMPROVE_MAX_FIXES;
+  let lastReply = null;
+  let lastChecks = null;
+  let lastFailure = null;
+  let verified = false;
+  let reviewResult = null;
 
-  if (staged.length) {
-    const onlyReply = staged.length === 1 && staged[0] === 'last_reply.json';
-    const message = onlyReply
-      ? 'chore: chat reply [skip ci]'
-      : `feat: AI update (req ${task.requestId || 'unknown'})`;
-    const commit = runGit(['commit', '-m', message], { timeout: 120000 });
-    if (commit.status !== 0) {
-      cleanupWorkspace();
-      return {
-        ok: false,
-        errorType: 'runtime_error',
-        errorSnippet: truncate(`git commit failed: ${commit.stderr || commit.stdout}`)
+  for (let round = 0; round <= maxFixes; round += 1) {
+    const prompt = round === 0 ? buildPrompt(task) : buildFixPrompt(task, lastFailure);
+    if (!prompt) return failCurrentTask({ errorType: 'runtime_error', errorSnippet: 'Пустой промпт задачи' });
+
+    const impl = await invokeImplementation(task, prompt, model, agent, issueNumber && requestId ? pollAbort : null);
+    if (impl.aborted || abortSeen) return onAbort();
+    if (!impl.ok) {
+      return failCurrentTask({
+        errorType: impl.errorType || 'runtime_error',
+        errorSnippet: impl.errorSnippet || 'Ошибка выполнения OpenCode'
+      });
+    }
+    lastReply = impl.reply;
+
+    const committed = prepareRoundCommit(task, lastReply, branch, baseSha, model, agent);
+    if (!committed.ok) {
+      return failCurrentTask({ errorType: 'runtime_error', errorSnippet: truncate(committed.error) });
+    }
+    lastReply = committed.reply;
+
+    if (task.selfImprove && !committed.codeChanged) {
+      lastFailure = {
+        errorType: 'verification_failed',
+        errorSnippet: 'Агент не внёс изменений в проект: для самоулучшения нужны реальные правки и тесты.'
       };
+      lastChecks = null;
+      if (round < maxFixes) continue;
+      break;
     }
-    const pushed = pushWithRetry(branch);
-    if (!pushed.ok) {
-      return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(`git push failed: ${pushed.error}`) };
+
+    const checks = runProjectVerification({ cwd: WORKSPACE, base: baseSha, env: buildAgentEnv() });
+    lastChecks = checks;
+    if (!checks.ok) {
+      lastFailure = {
+        errorType: 'verification_failed',
+        errorSnippet: truncate(checks.summary + (checks.errors.length ? `: ${checks.errors.join('; ')}` : ''), 1200)
+      };
+      console.warn(`[runner] round ${round + 1}/${maxFixes + 1} checks failed: ${lastFailure.errorSnippet}`);
+      if (round < maxFixes) continue;
+      break;
     }
-  } else {
-    console.log('[runner] no staged changes after task; skipping commit');
+
+    let review = { ok: true, skipped: true, detail: 'SELF_IMPROVE_REVIEW=0' };
+    if (SELF_IMPROVE_REVIEW) {
+      review = await runReviewer(task, model, lastReply, baseSha, checks, issueNumber && requestId ? pollAbort : null);
+      if (review.aborted || abortSeen) return onAbort();
+      if (review.infraFailure) {
+        return failCurrentTask({
+          errorType: review.errorType || 'runtime_error',
+          errorSnippet: review.errorSnippet || 'Независимая проверка недоступна'
+        });
+      }
+      if (!review.ok) {
+        lastFailure = {
+          errorType: 'verification_failed',
+          errorSnippet: review.errorSnippet || 'Независимая проверка не пройдена'
+        };
+        reviewResult = review;
+        console.warn(`[runner] round ${round + 1}/${maxFixes + 1} reviewer failed: ${lastFailure.errorSnippet}`);
+        if (round < maxFixes) continue;
+        break;
+      }
+      reviewResult = review;
+    }
+
+    verified = true;
+    reviewResult = review;
+    break;
   }
 
-  return { ok: true };
+  if (!verified) {
+    const failure = lastFailure || { errorType: 'verification_failed', errorSnippet: 'Проверка не пройдена' };
+    if (lastChecks && !lastChecks.ok) failure.checks = lastChecks;
+    return failCurrentTask(failure);
+  }
+
+  const verifiedReport = writeVerifiedReport(task, lastReply, branch, baseSha, model, agent, lastChecks, reviewResult);
+  if (!verifiedReport.ok) {
+    return failCurrentTask({ errorType: 'runtime_error', errorSnippet: truncate(verifiedReport.error) });
+  }
+  const pushed = pushFeatureBranch(branch);
+  if (!pushed.ok) {
+    return failCurrentTask({ errorType: 'runtime_error', errorSnippet: truncate(`Не удалось сохранить ветку ${branch}: ${pushed.error}`) });
+  }
+  const promoted = promoteBranchToMain(branch, task, baseSha);
+  if (!promoted.ok) {
+    cleanupWorkspace();
+    return {
+      ok: false,
+      branch,
+      errorType: promoted.errorType || 'runtime_error',
+      errorSnippet: promoted.errorSnippet || 'Не удалось смержить зелёную ветку в main'
+    };
+  }
+  console.log(`[runner] green branch ${branch} merged into ${MAIN_BRANCH} (${String(promoted.mainSha || '').slice(0, 12)})`);
+  return {
+    ok: true,
+    branch,
+    merged: true,
+    mainSha: promoted.mainSha || '',
+    verification: verifiedReport.report.verification
+  };
+}
+
+async function executeTask(task) {
+  const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
+  const resolved = resolveTaskModelAgent(task);
+  if (!resolved.ok) {
+    return { ok: false, errorType: 'runtime_error', errorSnippet: resolved.error };
+  }
+  const model = resolved.model;
+  const agent = resolved.agent;
+  task.model = model;
+  task.agent = agent;
+
+  const issueNumber = cachedQueueIssue ? cachedQueueIssue.number : null;
+  if (issueNumber && requestId) {
+    const pendingAbort = await findAbortForRequest(issueNumber, requestId);
+    if (pendingAbort) {
+      console.log(`[runner] task ${requestId} already aborted before start`);
+      await writeCancellationReport(task, 'Задача отменена пользователем до запуска.');
+      return { ok: false, cancelled: true, userAborted: true, errorType: 'user_aborted', errorSnippet: 'Задача отменена пользователем до запуска.' };
+    }
+  }
+
+  if (task.mode === 'chat') {
+    console.log(`[runner] executing chat task ${requestId} (model=${model}, agent=${agent}) on ${MAIN_BRANCH}`);
+    return executeChatTask(task, model, agent);
+  }
+  return executeEditTask(task, model, agent);
 }
 
 function getConfiguredProvidersEnv() {
@@ -646,13 +1268,13 @@ async function executeSyncModels(task) {
 
   if (forceUpgrade) {
     console.log('[runner] syncing models: forcing opencode upgrade');
-    const upgrade = await runCommand('opencode', ['upgrade'], { timeoutMs: 180000, cwd: WORKSPACE });
+    const upgrade = await runCommand('opencode', ['upgrade'], { timeoutMs: 180000, cwd: WORKSPACE, env: buildAgentEnv() });
     if (upgrade.code !== 0) {
       errors.push(`opencode upgrade завершился с кодом ${upgrade.code}`);
     }
   }
 
-  const versionRes = await runCommand('opencode', ['--version'], { timeoutMs: 30000, cwd: WORKSPACE });
+  const versionRes = await runCommand('opencode', ['--version'], { timeoutMs: 30000, cwd: WORKSPACE, env: buildAgentEnv() });
   let cliVersion = '';
   if (versionRes.code === 0) {
     const rawVersion = sanitizeAnsi(versionRes.stdout || versionRes.stderr).trim().split(/\r?\n/)[0] || '';
@@ -662,7 +1284,7 @@ async function executeSyncModels(task) {
     errors.push(`opencode --version завершился с кодом ${versionRes.code}`);
   }
 
-  const modelsRes = await runCommand('opencode', ['models', '--log-level', 'none'], { timeoutMs: 120000, cwd: WORKSPACE });
+  const modelsRes = await runCommand('opencode', ['models', '--log-level', 'none'], { timeoutMs: 120000, cwd: WORKSPACE, env: buildAgentEnv() });
   let models = [];
   if (modelsRes.code === 0) {
     models = parseModelLines(modelsRes.stdout || '');
@@ -670,7 +1292,7 @@ async function executeSyncModels(task) {
     errors.push(`opencode models завершился с кодом ${modelsRes.code}`);
   }
 
-  const agentsRes = await runCommand('opencode', ['debug', 'agents'], { timeoutMs: 60000, cwd: WORKSPACE });
+  const agentsRes = await runCommand('opencode', ['debug', 'agents'], { timeoutMs: 60000, cwd: WORKSPACE, env: buildAgentEnv() });
   let agents = [];
   if (agentsRes.code === 0) {
     agents = parseAgentsOutput(agentsRes.stdout || '');
@@ -1075,7 +1697,9 @@ async function warmLoop(issue) {
             console.warn('[runner] invalid warm task JSON, skipping');
             continue;
           }
-          if (!newTask || typeof newTask !== 'object' || !newTask.prompt) continue;
+          if (!newTask || typeof newTask !== 'object' || Array.isArray(newTask)) continue;
+          newTask = normalizeTaskPayload(newTask);
+          if (!newTask) continue;
           const taskKey = newTask.requestId != null ? String(newTask.requestId) : '';
           if (taskKey && processedRequests.has(taskKey)) continue;
 
@@ -1122,25 +1746,46 @@ async function warmLoop(issue) {
   }
 }
 
+function normalizeTaskPayload(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const rawMode = String(parsed.mode == null ? '' : parsed.mode).trim().toLowerCase();
+  const askedSelfImprove = parsed.selfImprove === true
+    || String(parsed.selfImprove || '').toLowerCase() === 'true'
+    || ['self-improve', 'self_improve', 'selfimprove', 'selfimprovement', 'system-change', 'system_change'].includes(rawMode);
+  if (rawMode === 'chat') {
+    parsed.mode = 'chat';
+    parsed.selfImprove = false;
+  } else if (rawMode === 'sync_models') {
+    parsed.mode = 'sync_models';
+    parsed.selfImprove = false;
+  } else {
+    parsed.mode = 'edit';
+    parsed.selfImprove = askedSelfImprove;
+  }
+  if (parsed.prompt == null) parsed.prompt = '';
+  parsed.prompt = String(parsed.prompt);
+  if (!parsed.dispatchedAt) parsed.dispatchedAt = new Date().toISOString();
+  if (parsed.model != null) parsed.model = String(parsed.model).trim();
+  if (parsed.agent != null) parsed.agent = String(parsed.agent).trim();
+  if (parsed.forceUpgrade != null) parsed.forceUpgrade = Boolean(parsed.forceUpgrade);
+  if (parsed.syncId != null) parsed.syncId = String(parsed.syncId).trim();
+  if (parsed.source != null) parsed.source = String(parsed.source).trim().slice(0, 80);
+  if (parsed.mode === 'sync_models') {
+    if (!parsed.syncId) parsed.syncId = parsed.requestId != null ? String(parsed.requestId) : `sync-${Date.now()}`;
+  } else if (!parsed.prompt.trim() && !parsed.selfImprove) {
+    return null;
+  }
+  return parsed;
+}
+
 function decodeInitialPayload() {
   if (!INITIAL_PAYLOAD_B64) return null;
   try {
     const json = Buffer.from(INITIAL_PAYLOAD_B64, 'base64').toString('utf8');
     const parsed = JSON.parse(json);
-    if (!parsed || typeof parsed !== 'object') return null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     if (!parsed.requestId) parsed.requestId = `manual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    if (parsed.mode !== 'chat' && parsed.mode !== 'edit' && parsed.mode !== 'sync_models') parsed.mode = 'edit';
-    if (!parsed.dispatchedAt) parsed.dispatchedAt = new Date().toISOString();
-    if (parsed.model != null) parsed.model = String(parsed.model).trim();
-    if (parsed.agent != null) parsed.agent = String(parsed.agent).trim();
-    if (parsed.forceUpgrade != null) parsed.forceUpgrade = Boolean(parsed.forceUpgrade);
-    if (parsed.syncId != null) parsed.syncId = String(parsed.syncId).trim();
-    if (parsed.mode === 'sync_models') {
-      if (!parsed.syncId) parsed.syncId = parsed.requestId;
-    } else if (!parsed.prompt) {
-      return null;
-    }
-    return parsed;
+    return normalizeTaskPayload(parsed);
   } catch (err) {
     console.error(`[runner] failed to decode INITIAL_PAYLOAD_B64: ${err.message}`);
     return null;
@@ -1169,32 +1814,22 @@ async function writeFinalFailureReport(task, failure) {
     report.model = String(task.model);
   }
   if (task && task.agent) report.agent = String(task.agent);
+  if (task && task.selfImprove) report.selfImprove = true;
+  if (failure && failure.branch) report.branch = String(failure.branch);
+  else if (task && task.branch) report.branch = String(task.branch);
 
   cleanupWorkspace();
-
-  try {
-    fs.writeFileSync(path.join(WORKSPACE, 'last_reply.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
-  } catch (err) {
-    console.error(`[runner] failed to write failure report: ${err.message}`);
-    return;
+  const written = await writeReportToMain(report, 'chore: agent failure report [skip ci]');
+  if (!written) {
+    console.error('[runner] failed to push final failure report to main');
   }
-
-  const branch = getBranch();
-  runGit(['add', 'last_reply.json']);
-  const commit = runGit(['commit', '-m', 'chore: agent failure report [skip ci]'], { timeout: 120000 });
-  if (commit.status !== 0) {
-    console.warn(`[runner] failure report commit skipped: ${commit.stderr || commit.stdout}`);
-  }
-  const pushed = pushWithRetry(branch);
-  if (!pushed.ok) {
-    console.error(`[runner] failed to push failure report: ${pushed.error}`);
-  }
+  return report;
 }
 
 async function main() {
   setupGit();
   const task = decodeInitialPayload();
-  if (!task || (task.mode !== 'sync_models' && !task.prompt)) {
+  if (!task || (task.mode !== 'sync_models' && !task.prompt.trim() && !task.selfImprove)) {
     console.error('[runner] no valid payload provided');
     setOutput('result', 'failed');
     return 1;

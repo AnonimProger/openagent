@@ -22,9 +22,10 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import requests
 
 try:
+    import publish_gate
     import state_store
 except ImportError:  # pragma: no cover
-    from fintech_bot import state_store  # type: ignore
+    from fintech_bot import publish_gate, state_store  # type: ignore
 
 TRACKING_PARAMS = {"fbclid", "gclid", "yclid", "ref"}
 PHOTO_TEXT_LIMIT = 1000
@@ -257,6 +258,46 @@ def update_state(
         )
 
     state["lastRunAt"] = now_iso
+    slot_key = str((slot or {}).get("slotKey") or "")
+    if published:
+        published_id = ""
+        if post_id:
+            published_id = post_id
+        elif state.get("publishedPosts"):
+            last = state["publishedPosts"][-1]
+            if isinstance(last, dict):
+                published_id = str(last.get("id") or "")
+        state_store.record_diagnostic(
+            state,
+            "last_publish",
+            {
+                "ok": True,
+                "status": "published",
+                "reason": reason,
+                "origin": origin,
+                "channel": channel,
+                "slotKey": slot_key,
+                "postId": published_id,
+            },
+            now_iso=now_iso,
+            counter="published",
+        )
+    else:
+        state_store.record_diagnostic(
+            state,
+            "last_skip",
+            {
+                "ok": False,
+                "status": status or "skipped",
+                "reason": reason,
+                "origin": origin,
+                "channel": channel,
+                "slotKey": slot_key,
+                "postId": post_id,
+            },
+            now_iso=now_iso,
+            counter="skipped",
+        )
     state_store.save_state(state_path, state)
     return state
 
@@ -697,6 +738,53 @@ def main() -> int:
             log.info("State updated (lastRunAt, telegramLastIds%s)", ", slot skipped" if has_slot else "")
         return 0
 
+    gate = publish_gate.evaluate(post, config if isinstance(config, dict) else {})
+    if not dry_run:
+        if target == "main":
+            state = state_store.load_state(state_path)
+            slot_key = str((slot or {}).get("slotKey") or post.get("slotKey") or "")
+            duplicate_reason = ""
+            if post_id and state_store.is_post_published(state, post_id):
+                duplicate_reason = f"post_already_published:{post_id}"
+            elif slot_key and state_store.is_slot_published(state, slot_key):
+                duplicate_reason = f"slot_already_published:{slot_key}"
+            if duplicate_reason:
+                print(f"skip_reason: {duplicate_reason}")
+                log.info("Idempotency guard skipped publish: %s", duplicate_reason)
+                return 0
+        if not gate.get("ok"):
+            details = " | ".join(
+                f"{entry.get('code')}: {entry.get('message')}"
+                for entry in (gate.get("errors") or [])[:4]
+                if isinstance(entry, dict)
+            )
+            skip_reason = (str(gate.get("reason") or "quality_gate") + (" — " + details if details else ""))[:500]
+            print(f"skip_reason: {skip_reason}")
+            log.warning("Quality gate blocked publish: %s", skip_reason)
+            if target == "main":
+                has_slot = bool(slot and slot.get("slotKey"))
+                update_state(
+                    state_path,
+                    config,
+                    candidates,
+                    post,
+                    published=False,
+                    now_iso=now_iso,
+                    slot=slot,
+                    status="skipped" if has_slot else None,
+                    reason=skip_reason,
+                    origin=origin,
+                    post_id=post_id,
+                )
+            return 0
+        for entry in gate.get("errors") or []:
+            if isinstance(entry, dict):
+                log.warning(
+                    "Quality gate fail-open (%s): %s",
+                    entry.get("code"),
+                    entry.get("message"),
+                )
+
     clean_html = sanitize_telegram_html(str(post.get("post_html") or ""))
 
     if dry_run:
@@ -704,6 +792,7 @@ def main() -> int:
         print(f"rubric: {post.get('rubric')}")
         print(f"visual_format: {post.get('visual_format') or 'kpi_card'}")
         print(f"verifier_passed: {post.get('verifier_passed')}")
+        print(f"quality_gate: {'blocked: ' + str(gate.get('reason') or 'quality_gate') if not gate.get('ok') else 'ok'}")
         print(f"post_html length: {len(clean_html)}")
         print(f"cover exists: {cover_path.is_file()}")
         if media_path:

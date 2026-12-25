@@ -29,9 +29,10 @@ from typing import Any, Dict, List, Optional, Tuple
 try:
     import panel_store
     import planner
+    import publish_gate
     import state_store
 except ImportError:  # pragma: no cover
-    from fintech_bot import panel_store, planner, state_store  # type: ignore
+    from fintech_bot import panel_store, planner, publish_gate, state_store  # type: ignore
 
 ROOT = Path(__file__).resolve().parent.parent
 BOT_DIR = Path(__file__).resolve().parent
@@ -85,6 +86,10 @@ log = logging.getLogger("fintech.control")
 
 class ControlError(RuntimeError):
     """User-facing control action failure."""
+
+
+class PublishBlockedError(ControlError):
+    """Non-retryable publish block (duplicate slot/post or quality gate)."""
 
 
 def _requests():
@@ -160,6 +165,43 @@ def normalize_post(post: Dict[str, Any], item: Dict[str, Any]) -> Dict[str, Any]
     if not result.get("topic_fingerprint"):
         result["topic_fingerprint"] = cover.get("headline") or "FinAl"
     return result
+
+
+def _sync_verification_fields(item: Dict[str, Any], post: Dict[str, Any]) -> None:
+    for key in ("verifier_passed", "verifier_errors", "verifier_report", "nli"):
+        value = post.get(key)
+        if value is None:
+            item.pop(key, None)
+        else:
+            item[key] = value
+
+
+def _clear_verification_fields(item: Dict[str, Any], post: Dict[str, Any]) -> None:
+    """A manual content edit invalidates the previous automated verification."""
+    for key in ("verifier_passed", "verifier_errors", "verifier_report", "nli"):
+        item.pop(key, None)
+        post.pop(key, None)
+    item.pop("qualityGate", None)
+    if item.get("errorType") in ("quality_gate", "publish_blocked"):
+        item.pop("errorType", None)
+        item["lastError"] = None
+
+
+def _gate_post_for_item(item: Dict[str, Any]) -> Dict[str, Any]:
+    post = normalize_post(item.get("post") or {}, item)
+    for key in ("verifier_passed", "verifier_errors", "verifier_report", "nli"):
+        if post.get(key) is None and item.get(key) is not None:
+            post[key] = item.get(key)
+    # Fail closed when either persisted layer says verification failed.
+    if item.get("verifier_passed") is False:
+        post["verifier_passed"] = False
+    item_report = item.get("verifier_report")
+    if isinstance(item_report, dict) and item_report.get("passed") is False:
+        post["verifier_report"] = item_report
+    item_nli = item.get("nli")
+    if isinstance(item_nli, dict) and not isinstance(post.get("nli"), dict):
+        post["nli"] = item_nli
+    return post
 
 
 def _run(
@@ -736,6 +778,33 @@ def _descriptor_for_publish(item: Dict[str, Any], item_id: str) -> Dict[str, Any
     return slot
 
 
+def _publish_precheck(
+    item: Dict[str, Any],
+    state_path: Path,
+    config: Dict[str, Any],
+    target: str,
+) -> Dict[str, Any]:
+    """Check idempotency and verifier quality before spawning the publisher."""
+    state = state_store.load_state(state_path)
+    item_id = str(item.get("id") or "")
+    if target == "main":
+        for post in state.get("publishedPosts") or []:
+            if isinstance(post, dict) and str(post.get("id") or "") == item_id:
+                return {"outcome": "already_published", "entry": post, "state": state}
+        slot = descriptor_from_item(item) or {}
+        slot_key = str(slot.get("slotKey") or item.get("slotKey") or "")
+        if slot_key and state_store.is_slot_published(state, slot_key):
+            return {
+                "outcome": "slot_published",
+                "slotKey": slot_key,
+                "state": state,
+            }
+    gate = publish_gate.evaluate(_gate_post_for_item(item), config)
+    if not gate.get("ok"):
+        return {"outcome": "quality_blocked", "gate": gate, "state": state}
+    return {"outcome": "ok", "gate": gate, "state": state}
+
+
 def publish_item_via_publisher(
     item: Dict[str, Any],
     item_id: str,
@@ -800,7 +869,9 @@ def publish_item_via_publisher(
             cmd.extend(["--asset-id", asset_id, "--media-type", media_type])
         env = {
             "TARGET_CHANNEL": item_target,
-            "DRY_RUN": "false",
+            "DRY_RUN": "true"
+            if os.environ.get("DRY_RUN", "").strip().lower() == "true"
+            else "false",
             "FINAL_POST_ORIGIN": origin,
             "FINAL_POST_ID": item_id,
             "FINAL_PUBLISH_REASON": publish_reason,
@@ -833,6 +904,10 @@ def publish_item_via_publisher(
         panel_store.record_history(item, "published", item["statusReason"], stamp)
     item["updatedAt"] = stamp
     item["lastError"] = None
+    item.pop("lastErrorAt", None)
+    item["publishAttempts"] = 0
+    item.pop("errorType", None)
+    item.pop("qualityGate", None)
     return item
 
 
@@ -855,6 +930,11 @@ def _touch(item: Dict[str, Any], status: str, reason: str, now_dt: datetime) -> 
     item["decision_reason"] = reason
     item["updatedAt"] = stamp
     panel_store.record_history(item, item["status"], reason, stamp)
+
+
+def _clear_queue_state(item: Dict[str, Any]) -> None:
+    for key in ("queueState", "queueReason", "queueDeltaMinutes"):
+        item.pop(key, None)
 
 
 def collect_candidates(config_path: Path, state_path: Path, output: Path) -> Dict[str, Any]:
@@ -1163,6 +1243,8 @@ def action_edit_item(
     if "media" in data and data.get("media") in (None, "", {}):
         item["media"] = {}
         changed.append("медиа")
+    if any(name in changed for name in ("заголовок", "текст", "рубрика", "опрос")):
+        _clear_verification_fields(item, post)
     item["post"] = normalize_post(post, item)
     item["text"] = panel_store.strip_html(item["post"].get("post_html"))
     item["textPreview"] = item["text"][:400]
@@ -1216,6 +1298,8 @@ def action_ai_edit(
         raise
     edited = normalize_post(edited, item)
     item["post"] = edited
+    _sync_verification_fields(item, edited)
+    item.pop("qualityGate", None)
     item["headline"] = panel_store.headline_of(edited)
     item["text"] = panel_store.strip_html(edited.get("post_html"))
     item["textPreview"] = item["text"][:400]
@@ -1261,6 +1345,8 @@ def action_regenerate_text(
         )
     post = normalize_post(post, item)
     item["post"] = post
+    _sync_verification_fields(item, post)
+    item.pop("qualityGate", None)
     item["headline"] = panel_store.headline_of(post)
     item["text"] = panel_store.strip_html(post.get("post_html"))
     item["textPreview"] = item["text"][:400]
@@ -1271,7 +1357,6 @@ def action_regenerate_text(
     item["sourceUrls"] = post.get("source_urls") or []
     item["modelUsed"] = post.get("modelUsed")
     item["signal_breakdown"] = post.get("signal_breakdown")
-    item["verifier_report"] = post.get("verifier_report")
     item["updatedAt"] = iso(now_dt)
     item["statusReason"] = "Текст перегенерирован нейросетью"
     item["decision_reason"] = item["statusReason"]
@@ -1327,13 +1412,20 @@ def action_queue_item(
         raise ControlError("Этот пост уже опубликован или публикуется")
     if item.get("status") == "skipped":
         item["status"] = "draft"
+    if item.get("status") == "failed":
+        item["status"] = "draft"
     slot_key = str(data.get("slotKey") or "").strip() or None
     slot = assign_slot(state, store, item, slot_key, now=now_dt)
     apply_slot_to_item(item, slot)
     item["queuedFrom"] = item.get("origin") or "manual"
     reason = "В очереди на " + str(item.get("scheduledLabel") or item.get("slotKey"))
     _touch(item, "queued", reason, now_dt)
+    _clear_queue_state(item)
     item["lastError"] = None
+    item.pop("lastErrorAt", None)
+    item.pop("errorType", None)
+    item.pop("qualityGate", None)
+    item["publishAttempts"] = 0
     return {"ok": True, "item": item}
 
 
@@ -1349,6 +1441,7 @@ def action_unqueue_item(
     previous = item.get("slotLabel") or item.get("slotKey")
     clear_slot(item)
     item["queuedFrom"] = None
+    _clear_queue_state(item)
     reason = "Возвращён в черновики" + (f" (слот {previous})" if previous else "")
     _touch(item, "draft", reason, now_dt)
     return {"ok": True, "item": item}
@@ -1367,6 +1460,7 @@ def action_skip_item(
     reason = str(data.get("reason") or "Отклонено в FinAl Studio").strip() or "Отклонено в FinAl Studio"
     stamp = iso(now_dt)
     _touch(item, "skipped", reason, now_dt)
+    _clear_queue_state(item)
     slot = descriptor_from_item(item)
     if slot and not state_store.is_slot_handled(state, slot["slotKey"]):
         state_store.record_slot(
@@ -1407,18 +1501,127 @@ def action_publish_item(
     state_path: Path,
     store: Dict[str, Any],
     now: Optional[datetime] = None,
+    store_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     now_dt = now or now_utc()
     item = _find_item(store, str(data.get("itemId") or data.get("id") or ""))
     if item.get("status") == "published":
         raise ControlError("Пост уже опубликован")
     dry_run = os.environ.get("DRY_RUN", "").strip().lower() == "true"
+    raw_target = str(data.get("channel") or data.get("target") or "main").strip().lower()
+    target = raw_target if raw_target in ("main", "test") else "main"
     original_status = str(item.get("status") or "draft")
     original_item = copy.deepcopy(item)
     original_slot_keys = {
         key: item.get(key)
         for key in ("slotKey", "slotLabel", "slotKind", "slotRubric", "scheduledFor", "scheduled_at", "scheduledLabel")
     }
+
+    def _persist_failure() -> None:
+        if store_path is not None:
+            panel_store.save_store(store_path, store, now_dt)
+
+    if not dry_run:
+        precheck = _publish_precheck(item, state_path, config, target)
+        outcome = str(precheck.get("outcome") or "ok")
+        stamp = iso(now_dt)
+        if outcome == "already_published":
+            entry = precheck.get("entry") if isinstance(precheck.get("entry"), dict) else {}
+            reason = "Пост уже опубликован — синхронизировано с state.json"
+            item["status"] = "published"
+            item["publishedAt"] = entry.get("publishedAt") or entry.get("date") or stamp
+            item["postId"] = item["id"]
+            item["statusReason"] = reason
+            item["decision_reason"] = reason
+            item["lastError"] = None
+            item.pop("lastErrorAt", None)
+            item["publishAttempts"] = 0
+            item.pop("errorType", None)
+            item.pop("qualityGate", None)
+            item["updatedAt"] = stamp
+            _clear_queue_state(item)
+            panel_store.record_history(item, "published", reason, stamp)
+            panel_store.record_diagnostics(
+                store,
+                "last_publish",
+                {
+                    "itemId": item["id"],
+                    "ok": True,
+                    "status": "already_published",
+                    "channel": target,
+                    "reason": reason,
+                },
+                now=now_dt,
+                counter="publish_skipped_duplicate",
+            )
+            _persist_failure()
+            return {"ok": True, "item": item, "alreadyPublished": True}
+        if outcome == "slot_published":
+            reason = (
+                f"Слот {precheck.get('slotKey')} уже опубликован другим постом — "
+                "публикация заблокирована"
+            )
+            _touch(item, "skipped", reason, now_dt)
+            _clear_queue_state(item)
+            item.setdefault("publishAttempts", 0)
+            item["lastError"] = reason
+            item["errorType"] = "slot_conflict"
+            item["lastErrorAt"] = stamp
+            item["updatedAt"] = stamp
+            panel_store.record_diagnostics(
+                store,
+                "last_publish_error",
+                {
+                    "itemId": item["id"],
+                    "ok": False,
+                    "blocked": True,
+                    "errorType": "slot_conflict",
+                    "slotKey": precheck.get("slotKey"),
+                    "reason": reason,
+                    "channel": target,
+                },
+                now=now_dt,
+                counter="publish_blocked",
+            )
+            _persist_failure()
+            raise PublishBlockedError(reason)
+        if outcome == "quality_blocked":
+            gate = precheck.get("gate") if isinstance(precheck.get("gate"), dict) else {}
+            details = "; ".join(
+                f"{entry.get('code')}: {entry.get('message')}"
+                for entry in (gate.get("errors") or [])[:3]
+                if isinstance(entry, dict)
+            )
+            reason = (
+                "Проверка качества не пройдена — публикация заблокирована: "
+                + (details or str(gate.get("reason") or "verifier/NLI"))
+            )[:600]
+            _touch(item, "failed", reason, now_dt)
+            _clear_queue_state(item)
+            item.setdefault("publishAttempts", 0)
+            item["lastError"] = reason
+            item["errorType"] = "quality_gate"
+            item["qualityGate"] = gate
+            item["lastErrorAt"] = stamp
+            item["updatedAt"] = stamp
+            panel_store.record_diagnostics(
+                store,
+                "last_publish_error",
+                {
+                    "itemId": item["id"],
+                    "ok": False,
+                    "blocked": True,
+                    "errorType": "quality_gate",
+                    "reason": gate.get("reason") or reason,
+                    "errors": gate.get("errors") or [],
+                    "channel": target,
+                },
+                now=now_dt,
+                counter="publish_blocked",
+            )
+            _persist_failure()
+            raise PublishBlockedError(reason)
+
     if not dry_run:
         _touch(item, "publishing", "Запущена публикация из FinAl Studio", now_dt)
     try:
@@ -1428,7 +1631,7 @@ def action_publish_item(
             config=config,
             config_path=config_path,
             state_path=state_path,
-            target=str(data.get("channel") or data.get("target") or "main"),
+            target=target,
             reason=str(data.get("reason") or "Опубликовано вручную из панели"),
             now=now_dt,
         )
@@ -1437,22 +1640,77 @@ def action_publish_item(
             item.clear()
             item.update(original_item)
         else:
-            item["status"] = original_status
-            for key in ("slotKey", "slotLabel", "slotKind", "slotRubric", "scheduledFor", "scheduled_at", "scheduledLabel"):
+            for key in (
+                "slotKey",
+                "slotLabel",
+                "slotKind",
+                "slotRubric",
+                "scheduledFor",
+                "scheduled_at",
+                "scheduledLabel",
+            ):
                 if original_slot_keys.get(key) is None:
                     item.pop(key, None)
                 else:
                     item[key] = original_slot_keys[key]
             stamp = iso(now_utc())
+            tries = int(item.get("publishAttempts") or 0) + 1
+            item["publishAttempts"] = tries
             item["lastError"] = str(exc)
+            item["lastErrorAt"] = stamp
             item["updatedAt"] = stamp
-            item["statusReason"] = str(exc)
-            panel_store.record_history(item, "error", str(exc), stamp)
+            if isinstance(exc, PublishBlockedError):
+                item["errorType"] = "publish_blocked"
+                _touch(item, "failed", str(exc), now_dt)
+                _clear_queue_state(item)
+            elif tries >= 3:
+                item["errorType"] = "publish_failed"
+                _touch(
+                    item,
+                    "failed",
+                    f"Не удалось опубликовать после {tries} попыток: {exc}",
+                    now_dt,
+                )
+                _clear_queue_state(item)
+            else:
+                item["status"] = panel_store.canonical_status(original_status)
+                item["statusReason"] = str(exc)
+                item["decision_reason"] = str(exc)
+                panel_store.record_history(item, "error", str(exc), stamp)
+            panel_store.record_diagnostics(
+                store,
+                "last_publish_error",
+                {
+                    "itemId": item.get("id"),
+                    "ok": False,
+                    "errorType": item.get("errorType") or "publish_failed",
+                    "error": str(exc),
+                    "attempt": tries,
+                    "channel": target,
+                },
+                now=now_dt,
+                counter="publish_errors",
+            )
+        _persist_failure()
         raise
     if dry_run:
         item.clear()
         item.update(original_item)
         return {"ok": True, "item": item, "dryRun": True}
+    _clear_queue_state(published)
+    panel_store.record_diagnostics(
+        store,
+        "last_publish",
+        {
+            "itemId": published.get("id"),
+            "ok": True,
+            "status": "published",
+            "channel": target,
+            "reason": published.get("statusReason") or data.get("reason") or "",
+        },
+        now=now_dt,
+        counter="published" if target == "main" else "published_test",
+    )
     return {"ok": True, "item": published}
 
 
@@ -1552,31 +1810,63 @@ def write_github_output(path: str, values: Dict[str, Any]) -> None:
         fh.write("\n".join(lines) + "\n")
 
 
+def classify_queue_items(
+    store: Dict[str, Any],
+    state: Dict[str, Any],
+    now: Optional[datetime] = None,
+) -> List[Dict[str, Any]]:
+    """Evaluate every queued panel item with the same rules as planner.py."""
+    now_dt = now or now_utc()
+    schedule_cache = {
+        slot["slot_key"]: slot
+        for slot in planner.upcoming_slots(now_dt, days_back=2, days_forward=10)
+    }
+    rows: List[Dict[str, Any]] = []
+    for item in store.get("items") or []:
+        if not isinstance(item, dict):
+            continue
+        if panel_store.canonical_status(item.get("status")) != "queued":
+            continue
+        evaluation = planner.queue_item_evaluation(
+            state,
+            item,
+            now_dt,
+            schedule_cache=schedule_cache,
+        )
+        rows.append({"item": item, "evaluation": evaluation})
+    return rows
+
+
+def _sorted_due_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    return sorted(
+        rows,
+        key=lambda row: (
+            0 if (row["evaluation"].get("slot") or {}).get("scheduled_msk") else 1,
+            str((row["evaluation"].get("slot") or {}).get("scheduled_msk") or ""),
+            str(row["item"].get("createdAt") or ""),
+        ),
+    )
+
+
 def due_queue_items(
     store: Dict[str, Any],
     state: Dict[str, Any],
     now: Optional[datetime] = None,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     now_dt = now or now_utc()
-    due: List[Dict[str, Any]] = []
-    expired: List[Dict[str, Any]] = []
-    for item in store.get("items") or []:
-        if not isinstance(item, dict) or item.get("status") != "queued":
-            continue
-        slot_key = str(item.get("slotKey") or "")
-        slot_dt = parse_iso(item.get("scheduledFor") or item.get("scheduled_at"))
-        if not slot_key or slot_dt is None:
-            due.append(item)
-            continue
-        delta = (now_dt - slot_dt).total_seconds() / 60.0
-        if delta > planner.WINDOW_MINUTES:
-            expired.append(item)
-        elif delta >= -planner.EARLY_MINUTES:
-            if state_store.is_slot_handled(state, slot_key):
-                expired.append(item)
-            else:
-                due.append(item)
-    return due, expired
+    rows = classify_queue_items(store, state, now_dt)
+    due_rows = _sorted_due_rows(
+        [row for row in rows if row["evaluation"].get("state") == "due"]
+    )
+    closed_rows = [
+        row
+        for row in rows
+        if row["evaluation"].get("state") in ("expired", "handled")
+    ]
+    return (
+        [row["item"] for row in due_rows],
+        [row["item"] for row in closed_rows],
+    )
 
 
 def action_tick(
@@ -1587,16 +1877,46 @@ def action_tick(
     store: Dict[str, Any],
     state: Dict[str, Any],
     now: Optional[datetime] = None,
+    store_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     now_dt = now or now_utc()
-    due, expired = due_queue_items(store, state, now_dt)
+    stamp = iso(now_dt)
+    rows = classify_queue_items(store, state, now_dt)
+    due_rows = _sorted_due_rows(
+        [row for row in rows if row["evaluation"].get("state") == "due"]
+    )
+    expired_rows = [
+        row for row in rows if row["evaluation"].get("state") == "expired"
+    ]
+    handled_rows = [
+        row for row in rows if row["evaluation"].get("state") == "handled"
+    ]
+    waiting_rows = [
+        row for row in rows if row["evaluation"].get("state") == "waiting"
+    ]
+    unknown_rows = [
+        row for row in rows if row["evaluation"].get("state") == "unknown_slot"
+    ]
+
     results: List[Dict[str, Any]] = []
     errors: List[str] = []
-    stamp = iso(now_dt)
-    for item in expired:
-        slot = descriptor_from_item(item)
-        reason = "Слот истёк или уже занят другим постом — очередь не опубликована"
+    blocked_ids: List[str] = []
+    closed_ids: List[str] = []
+    state_dirty = False
+
+    for row in expired_rows:
+        item = row["item"]
+        evaluation = row["evaluation"]
+        reason = (
+            "Слот истёк — окно публикации "
+            f"{planner.WINDOW_MINUTES} минут прошло, очередь не опубликована"
+        )
+        if evaluation.get("delta_minutes") is not None:
+            reason += f" (просрочен на {round(abs(float(evaluation['delta_minutes'])))} мин)"
         _touch(item, "skipped", reason, now_dt)
+        _clear_queue_state(item)
+        closed_ids.append(str(item.get("id")))
+        slot = descriptor_from_item(item)
         if slot and not state_store.is_slot_handled(state, slot["slotKey"]):
             state_store.record_slot(
                 state,
@@ -1611,30 +1931,162 @@ def action_tick(
                 headline=item.get("headline"),
                 rubric=item.get("rubric"),
             )
-            state_store.save_state(state_path, state)
-    for item in due:
+            state_dirty = True
+
+    for row in handled_rows:
+        item = row["item"]
+        evaluation = row["evaluation"]
+        reason = (
+            f"Слот уже обработан ({str(evaluation.get('reason') or 'handled')}) — "
+            "очередь закрыта без публикации"
+        )
+        _touch(item, "skipped", reason, now_dt)
+        _clear_queue_state(item)
+        closed_ids.append(str(item.get("id")))
+
+    if state_dirty:
+        state_store.save_state(state_path, state)
+
+    for row in waiting_rows:
+        item = row["item"]
+        evaluation = row["evaluation"]
+        delta = evaluation.get("delta_minutes")
+        queue_reason = "Ожидает наступления слота"
+        if evaluation.get("due_dt"):
+            queue_reason += f" ({evaluation.get('due_dt')})"
+        if delta is not None:
+            queue_reason += f", до слота {round(abs(float(delta)))} мин"
+        item["queueState"] = "waiting"
+        item["queueReason"] = queue_reason
+        if delta is not None:
+            item["queueDeltaMinutes"] = delta
+
+    for row in unknown_rows:
+        item = row["item"]
+        evaluation = row["evaluation"]
+        item["queueState"] = "unknown_slot"
+        item["queueReason"] = (
+            f"Слот {evaluation.get('slot_key') or item.get('slotKey') or '—'} "
+            "не найден в окне расписания — назначьте слот или добавьте время"
+        )
+
+    for row in due_rows:
+        item = row["item"]
+        item_id = str(item.get("id"))
+        before_tries = int(item.get("publishAttempts") or 0)
         try:
-            action_publish_item(
+            outcome = action_publish_item(
                 {"itemId": item["id"], "reason": "Опубликовано из очереди панели"},
                 config=config,
                 config_path=config_path,
                 state_path=state_path,
                 store=store,
                 now=now_dt,
+                store_path=store_path,
             )
-            results.append({"itemId": item["id"], "ok": True})
-        except ControlError as exc:
-            errors.append(f"{item.get('id')}: {exc}")
-            current = panel_store.find_item(store, str(item.get("id")))
+            _clear_queue_state(item)
+            results.append(
+                {
+                    "itemId": item_id,
+                    "ok": True,
+                    "alreadyPublished": bool(outcome.get("alreadyPublished")),
+                }
+            )
+        except PublishBlockedError as exc:
+            errors.append(f"{item_id}: {exc}")
+            blocked_ids.append(item_id)
+            current = panel_store.find_item(store, item_id)
             if current is not None:
-                tries = int(current.get("publishAttempts") or 0) + 1
-                current["publishAttempts"] = tries
+                if panel_store.canonical_status(current.get("status")) == "queued":
+                    _touch(current, "failed", str(exc), now_dt)
+                    _clear_queue_state(current)
                 current["lastError"] = str(exc)
-                current["updatedAt"] = iso(now_utc())
-                panel_store.record_history(current, str(current.get("status") or "queued"), str(exc), current["updatedAt"])
-                if tries >= 3:
-                    _touch(current, "failed", "Не удалось опубликовать после 3 попыток: " + str(exc), now_dt)
-    return {"ok": not errors, "published": results, "expired": [it.get("id") for it in expired], "errors": errors}
+                current["updatedAt"] = iso(now_dt)
+        except ControlError as exc:
+            errors.append(f"{item_id}: {exc}")
+            current = panel_store.find_item(store, item_id)
+            if current is not None:
+                tries = int(current.get("publishAttempts") or 0)
+                if tries <= before_tries:
+                    # Fallback for custom/mocked action failures that did not
+                    # increment publishAttempts themselves.
+                    tries = before_tries + 1
+                    current["publishAttempts"] = tries
+                    current["lastError"] = str(exc)
+                    current["updatedAt"] = iso(now_utc())
+                    panel_store.record_history(
+                        current,
+                        str(current.get("status") or "queued"),
+                        str(exc),
+                        current["updatedAt"],
+                    )
+                    if tries >= 3:
+                        _touch(
+                            current,
+                            "failed",
+                            f"Не удалось опубликовать после {tries} попыток: {exc}",
+                            now_dt,
+                        )
+                        _clear_queue_state(current)
+
+    waiting_summary = [
+        {
+            "itemId": row["item"].get("id"),
+            "slotKey": row["evaluation"].get("slot_key"),
+            "reason": row["evaluation"].get("reason"),
+            "deltaMinutes": row["evaluation"].get("delta_minutes"),
+            "dueAt": row["evaluation"].get("due_dt"),
+        }
+        for row in waiting_rows
+    ]
+    unknown_summary = [
+        {
+            "itemId": row["item"].get("id"),
+            "slotKey": row["evaluation"].get("slot_key") or row["item"].get("slotKey"),
+            "reason": row["evaluation"].get("reason"),
+        }
+        for row in unknown_rows
+    ]
+    summary = {
+        "ok": not errors,
+        "published": [entry["itemId"] for entry in results],
+        "closed": closed_ids,
+        "expired": [row["item"].get("id") for row in expired_rows],
+        "handled": [row["item"].get("id") for row in handled_rows],
+        "blocked": blocked_ids,
+        "waiting": waiting_summary,
+        "unknown": unknown_summary,
+        "errors": errors[-10:],
+        "counts": {
+            "due": len(due_rows),
+            "published": len(results),
+            "closed": len(closed_ids),
+            "waiting": len(waiting_rows),
+            "unknown": len(unknown_rows),
+            "errors": len(errors),
+        },
+    }
+    panel_store.record_diagnostics(
+        store, "action_tick", summary, now=now_dt, counter="ticks"
+    )
+    try:
+        fresh_state = state_store.load_state(state_path)
+        state_store.record_diagnostic(
+            fresh_state, "action_tick", summary, now_iso=stamp, counter="ticks"
+        )
+        state_store.save_state(state_path, fresh_state)
+    except OSError as exc:  # pragma: no cover - diagnostics must not break tick
+        log.warning("Could not persist action_tick diagnostics: %s", type(exc).__name__)
+    return {
+        "ok": not errors,
+        "published": results,
+        "expired": closed_ids,
+        "errors": errors,
+        "blocked": blocked_ids,
+        "waiting": waiting_summary,
+        "unknown": unknown_summary,
+        "diagnostics": summary,
+    }
 
 
 def _find_store_item_by_slot(store: Dict[str, Any], slot_key: str) -> Optional[Dict[str, Any]]:
@@ -1667,6 +2119,7 @@ def run_action(
             store=store,
             state=state,
             now=now_dt,
+            store_path=store_path,
         )
         panel_store.save_store(store_path, store, now_dt)
         return result
@@ -1716,6 +2169,7 @@ def run_action(
             state_path=state_path,
             store=store,
             now=now_dt,
+            store_path=store_path,
         )
     elif action == "update_settings":
         settings = data.get("settings") if isinstance(data.get("settings"), dict) else data
@@ -1785,6 +2239,21 @@ def main() -> int:
             state_path=state_path,
             store_path=store_path,
         )
+    except PublishBlockedError as exc:
+        # A deterministic block (quality gate / already published slot) is a
+        # completed processing result, not a transient failure: persist the
+        # saved store/state and exit 0 so the workflow commit step still runs.
+        log.warning("Publish blocked: %s", exc)
+        write_github_output(
+            args.github_output, {"result": "blocked", "error": str(exc)}
+        )
+        print(
+            json.dumps(
+                {"ok": False, "blocked": True, "error": str(exc)},
+                ensure_ascii=False,
+            )
+        )
+        return 0
     except ControlError as exc:
         log.error("%s", exc)
         write_github_output(args.github_output, {"result": "error", "error": str(exc)})

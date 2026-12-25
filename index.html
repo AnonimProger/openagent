@@ -714,7 +714,7 @@
       <div class="agent-head-main">
         <span class="agent-kicker">AI-агент</span>
         <h2 id="agent-title">Агент</h2>
-        <p class="agent-sub">Вопросы и задачи для сайта</p>
+        <p class="agent-sub">Вопросы, задачи и автономные изменения системы</p>
         <div class="agent-warm" id="warm-badge" hidden>
           <span class="agent-warm-dot" aria-hidden="true"></span>
           <span id="warm-countdown">Раннер готов: 00:00</span>
@@ -778,6 +778,10 @@
         <label class="context-toggle" for="history-context-toggle">
           <input type="checkbox" id="history-context-toggle" checked>
           <span id="history-context-label">Учитывать историю (0/20)</span>
+        </label>
+        <label class="context-toggle self-improve-toggle" for="self-improve-toggle" title="Автономное изменение системы: отдельная ветка, проверки, независимое ревью и merge в main только при успехе">
+          <input type="checkbox" id="self-improve-toggle">
+          <span>Изменить систему</span>
         </label>
         <span class="agent-api-limit" id="api-rate-limit">API: —</span>
         <button id="history-send" type="button">Отправить</button>

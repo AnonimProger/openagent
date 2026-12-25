@@ -1857,6 +1857,8 @@
       accent-color: var(--accent);
       cursor: pointer;
     }
+    .self-improve-toggle span { color: var(--text); font-weight: 600; }
+    .self-improve-toggle input:checked + span { color: var(--accent); }
 
     .task-status { flex-wrap: wrap; }
     .task-status #task-status-text { flex: 1 1 180px; min-width: 0; }
@@ -2769,6 +2771,16 @@ html[data-theme="dark"] .final-btn.is-primary { background: var(--app-accent); c
 }
 .final-reason strong { color: var(--app-muted); font-weight: 650; }
 .final-reason.is-error { border-left: 3px solid var(--app-danger); }
+.final-item .final-reason + .final-reason,
+.final-item .final-reason + .final-explain { margin-top: 7px; }
+.final-diagnostics-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--app-danger);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 .final-explain { border-top: 1px dashed var(--app-border); padding-top: 9px; }
 .final-explain summary { cursor: pointer; color: var(--app-muted); font-size: 12.5px; font-weight: 650; }
 .final-explain-body { display: flex; flex-direction: column; gap: 8px; margin-top: 9px; font-size: 12.5px; color: var(--app-muted); line-height: 1.5; }

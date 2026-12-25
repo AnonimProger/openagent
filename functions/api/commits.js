@@ -113,9 +113,9 @@ export async function onRequestPost({ request, env }) {
     prefix,
     '',
     `ЗАДАЧА: Безопасно откатить изменения коммита ${sha}.`,
-    `Сначала изучи коммит ${sha} (git show --stat ${sha} и diff), затем отмени его изменения, не переписывая историю: используй git revert --no-commit ${sha} (или аккуратно восстанови затронутые файлы к состоянию до этого коммита), разреши конфликты и закоммить результат.`,
+    `Сначала изучи коммит ${sha} (git show --stat ${sha} и diff), затем отмени его изменения, не переписывая историю: используй git revert --no-commit ${sha} (или аккуратно восстанови затронутые файлы к состоянию до этого коммита) и разреши конфликты. Коммит, проверки и merge в main выполнит раннер.`,
     'Если коммит уже отменён, пуст или отсутствует — не ломай репозиторий, просто объясни это в отчёте.',
-    'Запрещено изменять защищённые файлы: functions/, .github/workflows/ai-agent.yml, scripts/agent-runner.mjs, opencode.json и блок #ai-chat в index.html. Если откат требует правки защищённого файла — не трогай его, остановись и опиши это в отчёте.',
+    'Разрешено изменять любые файлы проекта, включая functions/, .github/workflows/*, scripts/agent-runner.mjs, opencode.json, opencode_catalog.json и index.html: откат выполняется в отдельной ветке и попадёт в main только после зелёных проверок и независимого ревью.',
     `После завершения обязательно запиши отчёт в last_reply.json в корне репозитория с "id": "${requestId}" и "mode": "edit".`
   ].join('\n');
 
@@ -123,6 +123,7 @@ export async function onRequestPost({ request, env }) {
     prompt,
     mode: 'edit',
     requestId,
+    source: 'website-commits-revert',
     dispatchedAt
   };
 

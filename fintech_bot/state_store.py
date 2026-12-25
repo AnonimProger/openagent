@@ -123,6 +123,61 @@ def save_state(path: Path, state: Dict[str, Any]) -> None:
     atomic_write_json(path, ensure_state(state))
 
 
+def sanitize_diagnostic_text(value: Any, limit: int = 300) -> str:
+    """Keep persisted diagnostics readable and free of bot tokens."""
+    text = re.sub(r"bot\d+:[A-Za-z0-9_\-]+", "bot***", str(value or ""))
+    text = re.sub(r"https?://api\.telegram\.org/\S+", "https://api.telegram.org/***", text)
+    return text[: max(1, int(limit))]
+
+
+def scrub_diagnostic_value(value: Any, depth: int = 0) -> Any:
+    return _scrub_diagnostic_value(value, depth)
+
+
+def _scrub_diagnostic_value(value: Any, depth: int = 0) -> Any:
+    if depth > 3:
+        return sanitize_diagnostic_text(value)
+    if isinstance(value, str):
+        return sanitize_diagnostic_text(value)
+    if isinstance(value, list):
+        return [_scrub_diagnostic_value(item, depth + 1) for item in value[:20]]
+    if isinstance(value, dict):
+        return {
+            sanitize_diagnostic_text(key, 60): _scrub_diagnostic_value(item, depth + 1)
+            for key, item in list(value.items())[:30]
+        }
+    return value
+
+
+def record_diagnostic(
+    state: Dict[str, Any],
+    key: str,
+    payload: Optional[Dict[str, Any]] = None,
+    *,
+    now_iso: Optional[str] = None,
+    counter: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Persist the latest decision/result for one runtime subsystem in state.json."""
+    ensure_state(state)
+    stamp = now_iso or utc_now_iso()
+    diag = state.get("diagnostics")
+    if not isinstance(diag, dict):
+        diag = {}
+        state["diagnostics"] = diag
+    entry: Dict[str, Any] = {"at": stamp}
+    for key_name, value in (payload or {}).items():
+        entry[str(key_name)] = _scrub_diagnostic_value(value)
+    diag[key] = entry
+    if counter:
+        counters = diag.get("counters")
+        if not isinstance(counters, dict):
+            counters = {}
+            diag["counters"] = counters
+        counters[counter] = int(counters.get(counter) or 0) + 1
+    diag["updatedAt"] = stamp
+    return entry
+
+
 def make_slot_key(scheduled_msk: str, label: str) -> str:
     """Return a stable slot identifier such as `2026-12-25:mon_evening`."""
     date_part = (scheduled_msk or "")[:10]
@@ -153,6 +208,29 @@ def slot_from_env(environ: Optional[Dict[str, str]] = None) -> Optional[Dict[str
         "kind": kind or "main",
         "rubric": rubric or None,
     }
+
+
+def is_slot_published(state: Dict[str, Any], slot_key: str) -> bool:
+    """Return True only when the slot was actually published (not skipped)."""
+    if not slot_key or not isinstance(state, dict):
+        return False
+    slots = state.get("slots") or {}
+    entry = slots.get(slot_key) if isinstance(slots, dict) else None
+    if isinstance(entry, dict) and str(entry.get("status") or "") == "published":
+        return True
+    for post in state.get("publishedPosts") or []:
+        if isinstance(post, dict) and post.get("slotKey") == slot_key:
+            return True
+    return False
+
+
+def is_post_published(state: Dict[str, Any], post_id: Optional[str]) -> bool:
+    if not post_id or not isinstance(state, dict):
+        return False
+    for post in state.get("publishedPosts") or []:
+        if isinstance(post, dict) and str(post.get("id") or "") == str(post_id):
+            return True
+    return False
 
 
 def is_slot_handled(state: Dict[str, Any], slot_key: str) -> bool:

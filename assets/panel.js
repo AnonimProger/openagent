@@ -61,6 +61,7 @@
       const agentFoot = document.getElementById('agent-foot');
       const contextToggle = document.getElementById('history-context-toggle');
       const contextLabel = document.getElementById('history-context-label');
+      const selfImproveToggle = document.getElementById('self-improve-toggle');
       const apiRateLimit = document.getElementById('api-rate-limit');
       const modelPickerToggle = document.getElementById('model-picker-toggle');
       const modelPickerCurrent = document.getElementById('model-picker-current');
@@ -113,6 +114,10 @@
         const savedMode = localStorage.getItem('ai_agent_mode');
         if (savedMode === 'chat' || savedMode === 'edit') agentMode = savedMode;
       } catch (e) {}
+      let selfImproveEnabled = false;
+      try {
+        selfImproveEnabled = agentMode === 'edit' && localStorage.getItem('ai_self_improve') === '1';
+      } catch (e) {}
 
       let activePollGen = 0;
       let pollTimer = null;
@@ -160,6 +165,22 @@
 
       function normalizeMode(mode) {
         return mode === 'edit' ? 'edit' : 'chat';
+      }
+
+      const SELF_IMPROVE_VERB = '(?:измени|измените|изменить|поменяй|поменяйте|поменять|доработай|доработайте|доработать|улучши|улучшите|улучшить|исправь|исправьте|исправить|почини|почините|починить|добавь|добавьте|добавить|удали|удалите|удалить|обнови|обновите|обновить|реализуй|реализуйте|реализовать|внедри|внедрите|внедрить|переделай|переделайте|переделать|настрой|настройте|настроить|разреши|разрешите|разрешить)';
+      const SELF_IMPROVE_TARGET = '(?:систем|проект|сайт|агент|раннер|openagent|функци|панел|чат|workflow|скрипт|api|код|интерфейс|страниц|стил|дизайн)';
+      const SELF_IMPROVE_INTENT_RE = new RegExp(
+        `(?:^|[.!?,;:\\n]\\s*)(?:(?:пожалуйста|можешь|можете|нужно|надо|прошу|сделай|сделайте|давай)\\s+)*${SELF_IMPROVE_VERB}\\s+[^.!?\\n]{0,100}${SELF_IMPROVE_TARGET}`,
+        'i'
+      );
+
+      function detectSelfImproveIntent(text) {
+        const value = String(text || '').replace(/\s+/g, ' ').trim();
+        if (!value) return false;
+        if (/\/self[-_ ]?improve\b/i.test(value)) return true;
+        if (/самоулучшен/i.test(value)) return true;
+        if (/(?:измени|доработай|улучши)\s+(?:самого\s+себя|себя|систему)/i.test(value)) return true;
+        return SELF_IMPROVE_INTENT_RE.test(value);
       }
 
       function readStoredValue(key) {
@@ -1219,6 +1240,18 @@
         const runId = data.runId != null && Number.isFinite(Number(data.runId)) ? Number(data.runId) : null;
         const reportModel = data.model != null ? String(data.model).trim() : '';
         const reportAgent = data.agent != null ? String(data.agent).trim() : '';
+        const branch = typeof data.branch === 'string' ? data.branch.trim() : '';
+        const rawVerification = data.verification && typeof data.verification === 'object' ? data.verification : null;
+        const verification = rawVerification ? {
+          status: String(rawVerification.status || ''),
+          summary: String(rawVerification.summary || ''),
+          reviewer: rawVerification.reviewer && typeof rawVerification.reviewer === 'object'
+            ? {
+                verdict: String(rawVerification.reviewer.verdict || ''),
+                detail: String(rawVerification.reviewer.detail || '')
+              }
+            : null
+        } : null;
 
         return {
           id,
@@ -1235,7 +1268,11 @@
           attemptsUsed,
           runId,
           model: reportModel,
-          agent: reportAgent
+          agent: reportAgent,
+          selfImprove: Boolean(data.selfImprove),
+          branch,
+          verification,
+          merged: Boolean(data.merged)
         };
       }
 
@@ -1684,6 +1721,27 @@
             note.textContent = `Заметка: ${message.note}`;
             item.append(note);
           }
+          if (message.selfImprove || message.branch || message.verification) {
+            const pipeline = document.createElement('div');
+            pipeline.className = 'report-note report-pipeline';
+            const parts = [];
+            if (message.selfImprove) parts.push('Автономное изменение системы');
+            if (message.branch) parts.push(`Ветка: ${message.branch}`);
+            const verification = message.verification && typeof message.verification === 'object'
+              ? message.verification
+              : null;
+            if (verification) {
+              if (verification.status) {
+                parts.push(verification.status === 'passed' ? 'Проверки пройдены' : `Проверки: ${verification.status}`);
+              }
+              if (verification.reviewer && verification.reviewer.verdict) {
+                parts.push(`Ревью: ${verification.reviewer.verdict}`);
+              }
+            }
+            if (message.merged) parts.push('Merge в main выполнен');
+            pipeline.textContent = parts.join(' · ');
+            if (parts.length) item.append(pipeline);
+          }
 
           const files = Array.isArray(message.changedFiles) ? message.changedFiles.filter(Boolean) : [];
           if (files.length) {
@@ -1837,6 +1895,10 @@
           durationMs: report.durationMs,
           model: report.model || '',
           agent: report.agent || '',
+          selfImprove: Boolean(report.selfImprove),
+          branch: report.branch || '',
+          verification: report.verification || null,
+          merged: Boolean(report.merged),
           ts: report.ts || Date.now(),
           isFallback: report.isFallback,
           deployState: isError || isCancelled ? '' : ''
@@ -2010,6 +2072,7 @@
 
       function applyMode(mode, options = {}) {
         const nextMode = mode === 'edit' ? 'edit' : 'chat';
+        if (nextMode === 'chat') selfImproveEnabled = false;
         if (!options.initial && nextMode !== agentMode) {
           saveDraft(agentMode, historyPrompt.value);
           agentMode = nextMode;
@@ -2023,11 +2086,15 @@
           const active = button.dataset.agentMode === agentMode;
           button.setAttribute('aria-checked', String(active));
         });
+        if (selfImproveToggle) selfImproveToggle.checked = Boolean(selfImproveEnabled);
         historyPrompt.placeholder = agentMode === 'chat'
           ? 'Задайте вопрос агенту…'
-          : 'Опишите, что нужно изменить…';
+          : (selfImproveEnabled
+            ? 'Опишите автономное изменение системы…'
+            : 'Опишите, что нужно изменить…');
         try {
           localStorage.setItem('ai_agent_mode', agentMode);
+          localStorage.setItem('ai_self_improve', selfImproveEnabled ? '1' : '0');
         } catch (e) {}
         updateContextLabel();
         renderModelUI();
@@ -2105,6 +2172,7 @@
           clientRetryCount: Number(activeTask.clientRetryCount || 0),
           model: activeTask.model || '',
           agent: activeTask.agent || '',
+          selfImprove: Boolean(activeTask.selfImprove),
           userMessageUid: activeTask.userMessageUid || ''
         };
         try {
@@ -2136,6 +2204,7 @@
             clientRetryCount: Number(parsed.clientRetryCount || 0),
             model: parsed.model ? String(parsed.model) : '',
             agent: parsed.agent ? String(parsed.agent) : '',
+            selfImprove: Boolean(parsed.selfImprove),
             userMessageUid: parsed.userMessageUid ? String(parsed.userMessageUid) : ''
           };
         } catch (e) {
@@ -2290,7 +2359,7 @@
         }
       }
 
-      async function postAgentTask(mode, prompt, requestId, forceNewRun, taskSecret, model, agent) {
+      async function postAgentTask(mode, prompt, requestId, forceNewRun, taskSecret, model, agent, selfImprove) {
         const body = {
           prompt,
           mode,
@@ -2299,6 +2368,7 @@
         };
         if (model) body.model = model;
         if (agent) body.agent = agent;
+        if (selfImprove) body.selfImprove = true;
         const res = await fetch('/api/agent', {
           method: 'POST',
           headers: {
@@ -2347,6 +2417,9 @@
               durationMs: durationValue,
               model: reportModel,
               agent: reportAgent,
+              selfImprove: Boolean(report.selfImprove),
+              branch: report.branch || '',
+              verification: report.verification || null,
               ts: Date.now()
             }, reportMode);
           }
@@ -2374,6 +2447,9 @@
               isFallback: Boolean(data.isFallback || report.isFallback),
               model: reportModel,
               agent: reportAgent,
+              selfImprove: Boolean(report.selfImprove),
+              branch: report.branch || '',
+              verification: report.verification || null,
               retryPrompt: task.prompt || findLastUserPrompt(reportMode),
               retryMode: reportMode,
               ts: Date.now()
@@ -2399,6 +2475,10 @@
             isFallback: Boolean(data.isFallback || report.isFallback),
             model: reportModel,
             agent: reportAgent,
+            selfImprove: Boolean(report.selfImprove),
+            branch: report.branch || '',
+            verification: report.verification || null,
+            merged: Boolean(report.merged || data.merged),
             deployState: reportMode === 'edit' ? 'waiting' : '',
             ts: Date.now()
           }, reportMode);
@@ -2435,7 +2515,7 @@
         historySend.disabled = true;
 
         try {
-          const { res, data } = await postAgentTask(selectedMode, rawPrompt, requestId, Boolean(forceNewRun), secret, task.model || getSelectedModel(selectedMode), task.agent || getSelectedAgent(selectedMode));
+          const { res, data } = await postAgentTask(selectedMode, rawPrompt, requestId, Boolean(forceNewRun), secret, task.model || getSelectedModel(selectedMode), task.agent || getSelectedAgent(selectedMode), Boolean(task.selfImprove));
           if (res.ok) {
             const via = data.via || 'dispatch';
             const newTask = {
@@ -2458,6 +2538,7 @@
               autoRetrying: false,
               model: task.model || getSelectedModel(selectedMode),
               agent: task.agent || getSelectedAgent(selectedMode),
+              selfImprove: Boolean(task.selfImprove || data.selfImprove),
               userMessageUid: task.userMessageUid || ''
             };
             if (newTask.userMessageUid) {
@@ -2759,6 +2840,7 @@
           autoRetrying: false,
           model: stored.model || getSelectedModel(mode),
           agent: stored.agent || getSelectedAgent(mode),
+          selfImprove: Boolean(stored.selfImprove),
           userMessageUid: linkedUid || ''
         };
         saveActiveTask();
@@ -2781,12 +2863,20 @@
           historyStatus.textContent = 'Дождитесь завершения текущей задачи или остановите её.';
           return;
         }
-        const mode = normalizeMode(options.mode || agentMode);
+        let mode = normalizeMode(options.mode || agentMode);
         const trimmed = String(rawPrompt || '').trim();
         if (!trimmed) {
           historyStatus.textContent = mode === 'chat' ? 'Задайте вопрос агенту.' : 'Опишите, что нужно изменить.';
           historyPrompt.focus();
           return;
+        }
+        let selfImprove = options.selfImprove !== undefined
+          ? Boolean(options.selfImprove)
+          : Boolean(selfImproveEnabled && mode === 'edit');
+        if (!selfImprove && mode === 'chat' && detectSelfImproveIntent(trimmed)) {
+          selfImprove = true;
+          mode = 'edit';
+          if (agentMode !== 'edit') applyMode('edit');
         }
 
         const requestId = options.requestId || generateRequestId();
@@ -2828,7 +2918,7 @@
             }, mode);
             historyStatus.textContent = 'Отправка задачи…';
           }
-          const { res, data } = await postAgentTask(mode, promptToSend, requestId, forceNewRun, secret, modelToSend, agentToSend);
+          const { res, data } = await postAgentTask(mode, promptToSend, requestId, forceNewRun, secret, modelToSend, agentToSend, selfImprove);
 
           if (res.ok) {
             sendOk = true;
@@ -2846,25 +2936,41 @@
             const serverRequestId = data.requestId || requestId;
             const sentModel = data.model || modelToSend;
             const sentAgent = data.agent || agentToSend;
+            const effectiveSelfImprove = Boolean(data.selfImprove || selfImprove);
+            const effectiveMode = normalizeMode(data.mode || mode);
+            if (effectiveMode !== mode) {
+              const oldList = getHistory(mode);
+              const userIndex = oldList.findIndex((m) => m && m.role === 'user' && String(m.uid) === String(userMessageUid));
+              if (userIndex >= 0) {
+                const moved = oldList.splice(userIndex, 1)[0];
+                getHistory(effectiveMode).push(moved);
+                saveHistory(mode);
+                saveHistory(effectiveMode);
+                if (agentMode !== effectiveMode) applyMode(effectiveMode);
+              }
+              mode = effectiveMode;
+            }
             const replyText = via === 'warm_runner'
               ? 'Передано в активный раннер...'
-              : (mode === 'chat'
+              : (effectiveMode === 'chat'
                 ? 'Вопрос отправлен агенту. Ответ появится в чате после завершения.'
-                : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.');
+                : (effectiveSelfImprove
+                  ? 'Автономное изменение системы запущено: ветка, проверки, ревью и merge в main только при успехе.'
+                  : 'Задача запущена. Агент обновит сайт в течение 1–2 минут.'));
             historyStatus.textContent = replyText;
-            if (options.addUserMessage !== false) addMessage('assistant', replyText, null, mode);
+            if (options.addUserMessage !== false) addMessage('assistant', replyText, null, effectiveMode);
 
             if (userMessageUid) {
-              const linked = getHistory(mode).find((m) => m && m.role === 'user' && String(m.uid) === String(userMessageUid));
+              const linked = getHistory(effectiveMode).find((m) => m && m.role === 'user' && String(m.uid) === String(userMessageUid));
               if (linked) {
                 linked.requestId = serverRequestId;
-                saveHistory(mode);
+                saveHistory(effectiveMode);
               }
             }
 
             activeTask = {
               requestId: serverRequestId,
-              mode,
+              mode: effectiveMode,
               prompt: trimmed,
               dispatchedAt,
               runId: data.runId || null,
@@ -2882,6 +2988,7 @@
               autoRetrying: false,
               model: sentModel,
               agent: sentAgent,
+              selfImprove: effectiveSelfImprove,
               userMessageUid: userMessageUid || ''
             };
             saveActiveTask();
@@ -2895,7 +3002,7 @@
               });
             }
             renderLiveTask();
-            startStatusPolling(secret, dispatchedAt, { requestId: serverRequestId, mode, prompt: trimmed });
+            startStatusPolling(secret, dispatchedAt, { requestId: serverRequestId, mode: effectiveMode, prompt: trimmed });
           } else {
             let errorText = data && (data.error || data.message) ? String(data.error || data.message) : `HTTP ${res.status}`;
             if (res.status === 401 || res.status === 403) {
@@ -2946,6 +3053,7 @@
         }
         await submitPrompt(prompt, {
           mode: agentMode,
+          selfImprove: Boolean(selfImproveEnabled && agentMode === 'edit'),
           addUserMessage: true,
           forceNewRun: false,
           useContext: Boolean(contextToggle && contextToggle.checked)
@@ -2967,6 +3075,7 @@
         if (agentMode !== mode) applyMode(mode);
         await submitPrompt(rawPrompt.trim(), {
           mode,
+          selfImprove: Boolean(message && message.selfImprove),
           addUserMessage: true,
           forceNewRun: false,
           clientRetryCount: 0,
@@ -3037,7 +3146,7 @@
         const mode = 'edit';
         if (agentMode !== mode) applyMode(mode);
         const shortSha = commit.shortSha || String(commit.sha || '').slice(0, 7);
-        const rawPrompt = `Безопасно откатить изменения коммита ${shortSha} (${commit.sha}). Отмени изменения новым коммитом (git revert), не переписывая историю. Защищённые файлы менять нельзя: functions/, .github/workflows/ai-agent.yml, scripts/agent-runner.mjs, opencode.json, блок #ai-chat в index.html. После завершения запиши отчёт в last_reply.json.`;
+        const rawPrompt = `Безопасно откатить изменения коммита ${shortSha} (${commit.sha}). Отмени изменения новым коммитом (git revert), не переписывая историю. Разрешено менять любые файлы проекта; откат выполняется в отдельной ветке, проверки и merge в main выполнит раннер. После завершения запиши отчёт в last_reply.json.`;
         const requestId = data.requestId || generateRequestId();
         const dispatchedAt = data.dispatchedAt || new Date().toISOString();
         const userText = `Откатить коммит ${shortSha}: ${commit.message || ''}`.trim();
@@ -3071,6 +3180,7 @@
           autoRetrying: false,
           model: getSelectedModel(mode),
           agent: getSelectedAgent(mode),
+          selfImprove: false,
           userMessageUid: revertUser && revertUser.uid ? revertUser.uid : ''
         };
         saveActiveTask();
@@ -3522,6 +3632,24 @@
       contextToggle.addEventListener('change', () => {
         updateContextLabel();
       });
+
+      if (selfImproveToggle) {
+        selfImproveToggle.addEventListener('change', () => {
+          selfImproveEnabled = Boolean(selfImproveToggle.checked);
+          if (selfImproveEnabled && agentMode === 'chat') applyMode('edit');
+          try {
+            localStorage.setItem('ai_self_improve', selfImproveEnabled ? '1' : '0');
+          } catch (e) {}
+          historyPrompt.placeholder = agentMode === 'chat'
+            ? 'Задайте вопрос агенту…'
+            : (selfImproveEnabled
+              ? 'Опишите автономное изменение системы…'
+              : 'Опишите, что нужно изменить…');
+          historyStatus.textContent = selfImproveEnabled
+            ? 'Включено автономное изменение системы: ветка, проверки, ревью и merge в main только при успехе.'
+            : (agentMode === 'chat' ? 'Обычный режим чата: только вопросы.' : 'Обычный режим задач.');
+        });
+      }
 
       historyPrompt.addEventListener('input', () => {
         saveDraft(agentMode, historyPrompt.value);
@@ -5138,6 +5266,21 @@
   function renderItemExplain(item) {
     const breakdown = item.signal_breakdown || (item.post && item.post.signal_breakdown) || null;
     const report = item.verifier_report || (item.post && item.post.verifier_report) || null;
+    const reportNli = report && report.nli && typeof report.nli === 'object' ? report.nli : null;
+    const reportErrors = report && Array.isArray(report.errors)
+      ? report.errors.map((err) => (
+        typeof err === 'string'
+          ? err
+          : [err && err.code, err && err.message].filter(Boolean).join(': ')
+      )).filter(Boolean)
+      : [];
+    const reportState = report
+      ? (report.passed === false ? 'не пройдена' : report.passed === true ? 'пройдена' : 'есть отчёт')
+      : 'нет отчёта';
+    const lastError = String(item.lastError || '').trim();
+    const attempts = Number(item.publishAttempts || 0) || 0;
+    const queueState = String(item.queueState || '').trim();
+    const queueReason = String(item.queueReason || '').trim();
     const rel = item.relevance || {};
     const urls = (Array.isArray(item.sourceUrls) ? item.sourceUrls : (Array.isArray(item.post && item.post.source_urls) ? item.post.source_urls : []))
       .map((u) => safeUrl(u)).filter(Boolean);
@@ -5156,9 +5299,13 @@
           <dt>Формат</dt><dd>${escapeHtml(item.visualFormat || '—')}</dd>
           <dt>SignalScore</dt><dd>${item.signalScore != null ? escapeHtml(String(item.signalScore)) : '—'}</dd>
           <dt>Слот</dt><dd>${escapeHtml(item.scheduledLabel || item.slotKey || '—')}</dd>
+          <dt>Верификатор</dt><dd>${escapeHtml(reportState)}${reportNli ? ' · NLI: ' + escapeHtml(String(reportNli.verdict || (reportNli.skipped ? 'nli_skipped' : '—'))) : ''}</dd>
+          <dt>Попытки публикации</dt><dd>${escapeHtml(String(attempts))}</dd>
+          ${queueState || queueReason ? `<dt>Очередь</dt><dd>${escapeHtml(queueState || '—')}${queueReason ? ' — ' + escapeHtml(queueReason) : ''}</dd>` : ''}
+          ${lastError ? `<dt>Последняя ошибка</dt><dd>${escapeHtml(lastError)}</dd>` : ''}
         </dl>
         ${breakdown ? `<div><strong>Signal breakdown</strong><pre class="final-code">${escapeHtml(JSON.stringify(breakdown, null, 2))}</pre></div>` : ''}
-        ${report ? `<div><strong>Verifier report${report.nli ? ' · NLI Level 3' : ''}</strong><pre class="final-code">${escapeHtml(JSON.stringify(report, null, 2))}</pre></div>` : ''}
+        ${report ? `<div><strong>Verifier report${reportNli ? ' · NLI Level 3' : ''} · ${escapeHtml(reportState)}</strong>${reportErrors.length ? `<ul class="final-diagnostics-list">${reportErrors.slice(0, 6).map((err) => `<li>${escapeHtml(err)}</li>`).join('')}</ul>` : ''}<pre class="final-code">${escapeHtml(JSON.stringify(report, null, 2))}</pre></div>` : ''}
         ${urls.length ? `<div><strong>Источники</strong><div>${urls.map((u) => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener">${escapeHtml(u)}</a>`).join('<br>')}</div></div>` : ''}
         ${historyHtml ? `<div><strong>История причин</strong><div class="final-list">${historyHtml}</div></div>` : ''}
       </div>
@@ -5177,7 +5324,7 @@
     const opts = options || {};
     const status = item.status || 'proposal';
     const rel = item.relevance || {};
-    const canQueue = ['proposal', 'draft', 'skipped'].includes(status);
+    const canQueue = ['proposal', 'draft', 'skipped', 'failed'].includes(status);
     const canUnqueue = status === 'queued';
     const canSkip = !['published', 'publishing'].includes(status);
     const canRemove = !['published', 'publishing'].includes(status);
@@ -5205,6 +5352,11 @@
       actions.push(`<button class="final-btn is-small is-danger" type="button" data-final-action="remove_item" data-item-id="${escapeHtml(item.id)}">Удалить</button>`);
     }
     const text = String(item.text || item.textPreview || '').slice(0, 340);
+    const lastError = String(item.lastError || '').trim();
+    const attempts = Number(item.publishAttempts || 0) || 0;
+    const queueState = String(item.queueState || '').trim();
+    const queueReason = String(item.queueReason || '').trim();
+    const reasonText = String(item.decision_reason || item.statusReason || '').trim();
     return `<article class="final-item" data-item-id="${escapeHtml(item.id)}">
       <div class="final-item-top">
         <div>
@@ -5216,6 +5368,9 @@
             ${item.visualFormat ? `<span class="final-chip is-square">${escapeHtml(item.visualFormat)}</span>` : ''}
             <span class="final-chip is-square">${escapeHtml(item.origin || 'ai')}</span>
             ${item.signalScore != null ? `<span class="final-chip is-square">Signal ${escapeHtml(String(item.signalScore))}</span>` : ''}
+            ${queueState ? `<span class="final-chip is-square">Очередь: ${escapeHtml(queueState)}</span>` : ''}
+            ${attempts > 0 && status !== 'published' ? `<span class="final-chip ${attempts >= 2 ? 'is-bad' : 'is-warn'}">Попыток: ${escapeHtml(String(attempts))}</span>` : ''}
+            ${lastError ? `<span class="final-chip is-bad">Есть ошибка</span>` : ''}
           </div>
         </div>
         <span class="final-hint">${escapeHtml(fmtDate(item.updatedAt || item.createdAt))}</span>
@@ -5223,7 +5378,9 @@
       ${item.scheduledLabel || item.slotKey ? `<div class="final-item-meta"><span class="final-chip is-square">Слот: ${escapeHtml(item.scheduledLabel || item.slotKey)}</span>${item.slotKey ? `<span class="final-hint">${escapeHtml(item.slotKey)}</span>` : ''}</div>` : ''}
       ${text ? `<div class="final-item-text">${escapeHtml(text)}</div>` : ''}
       ${mediaHtml(item)}
-      <div class="final-reason"><strong>Причина решения:</strong> ${escapeHtml(item.decision_reason || '—')}</div>
+      <div class="final-reason ${lastError ? 'is-error' : ''}"><strong>Причина решения:</strong> ${escapeHtml(reasonText || '—')}</div>
+      ${queueReason && queueReason !== reasonText ? `<div class="final-reason"><strong>Очередь:</strong> ${escapeHtml(queueReason)}</div>` : ''}
+      ${lastError && lastError !== reasonText ? `<div class="final-reason is-error"><strong>Последняя ошибка${attempts ? ' (попытка ' + escapeHtml(String(attempts)) + ')' : ''}:</strong> ${escapeHtml(lastError)}</div>` : ''}
       ${renderItemExplain(item)}
       <div class="final-actions">${actions.join('')}</div>
     </article>`;
@@ -5233,6 +5390,16 @@
     const link = slot.itemId
       ? `<a class="final-btn is-small" href="#/final/composer?item=${encodeURIComponent(slot.itemId)}">Открыть пост</a>`
       : '';
+    const delta = slot.delta_minutes;
+    const deltaLine = (
+      delta != null && ['upcoming', 'due', 'queued'].includes(slot.status)
+    )
+      ? (delta < 0
+        ? `До слота: ${Math.round(Math.abs(delta))} мин`
+        : delta > 0
+          ? `Слот наступил ${Math.round(delta)} мин назад`
+          : 'Слот наступил сейчас')
+      : '';
     return `<div class="final-slot ${slot.status === 'due' ? 'is-due' : ''}">
       <div class="final-slot-top">
         <strong>${escapeHtml(slot.scheduled_msk_label || slot.scheduledLabel || slot.slot_key || '')}</strong>
@@ -5240,6 +5407,7 @@
       </div>
       <small>${escapeHtml(slot.label || slot.slot_key || '')} · ${escapeHtml(slot.kind || '')}${slot.rubric ? ' · ' + escapeHtml(slot.rubric) : ''}</small>
       ${slot.reason ? `<small>${escapeHtml(slot.reason)}</small>` : ''}
+      ${deltaLine ? `<small>${escapeHtml(deltaLine)}</small>` : ''}
       ${link ? `<div class="final-actions">${link}</div>` : ''}
     </div>`;
   }
@@ -5562,7 +5730,9 @@
         historyBox.innerHTML = '<p class="final-hint">Черновик ещё не сохранён — история решений и проверки появятся после сохранения.</p>';
       } else {
         const rel = item.relevance || {};
-        historyBox.innerHTML = `<div class="final-reason"><strong>Причина решения:</strong> ${escapeHtml(item.decision_reason || item.statusReason || '—')}</div>
+        historyBox.innerHTML = `<div class="final-reason ${item.lastError ? 'is-error' : ''}"><strong>Причина решения:</strong> ${escapeHtml(item.decision_reason || item.statusReason || '—')}</div>
+          ${item.lastError ? `<div class="final-reason is-error"><strong>Последняя ошибка:</strong> ${escapeHtml(item.lastError)}</div>` : ''}
+          ${item.queueReason ? `<div class="final-reason"><strong>Очередь:</strong> ${escapeHtml(item.queueReason)}</div>` : ''}
           ${rel.level ? `<div class="final-reason"><strong>Актуальность (${escapeHtml(rel.label || rel.level)}):</strong> ${escapeHtml(rel.reason || '—')}</div>` : ''}
           ${renderItemExplain(item)}`;
       }

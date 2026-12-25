@@ -258,6 +258,89 @@ def _date_part_to_msk(value: Any) -> Optional[datetime]:
     return state_store_parse_iso(value)
 
 
+def queue_item_evaluation(
+    state: Optional[Dict[str, Any]],
+    item: Optional[Dict[str, Any]],
+    now_utc: datetime,
+    *,
+    schedule_cache: Optional[Dict[str, Dict[str, Any]]] = None,
+    window_minutes: int = WINDOW_MINUTES,
+    allow_recent: bool = False,
+) -> Dict[str, Any]:
+    """Classify one queued panel item consistently for planner and control tick.
+
+    Result states:
+      * `due`          — publish now;
+      * `waiting`      — scheduled in the future (early tolerance not reached);
+      * `expired`      — catch-up window exceeded;
+      * `handled`      — slot is already handled in state.json;
+      * `unknown_slot` — slot key is not in the schedule and no explicit time;
+      * `not_queued`   — item is not queued.
+    """
+    if not isinstance(item, dict) or state_store_canonical(item.get("status")) != "queued":
+        return {"state": "not_queued", "reason": "not_queued", "delta_minutes": None}
+    now_msk = now_utc.astimezone(MSK)
+    if schedule_cache is None:
+        schedule_cache = {
+            slot["slot_key"]: slot
+            for slot in upcoming_slots(now_utc, days_back=2, days_forward=10)
+        }
+    slot_key = str(item.get("slotKey") or "")
+    explicit = item.get("scheduled_at") or item.get("scheduledFor")
+    schedule_entry = schedule_cache.get(slot_key) or {}
+    handled = _handled_reason(state, slot_key) if slot_key else ""
+    if handled:
+        return {
+            "state": "handled",
+            "reason": handled,
+            "slot_key": slot_key,
+            "slot": schedule_entry or None,
+            "delta_minutes": None,
+        }
+    due_dt = _queue_due_dt(item, now_msk, schedule_cache)
+    if due_dt is None:
+        if slot_key and not explicit:
+            return {
+                "state": "unknown_slot",
+                "reason": "slot_key_not_in_schedule",
+                "slot_key": slot_key,
+                "slot": None,
+                "delta_minutes": None,
+            }
+        # No schedule at all: an unassigned queued item is ready now.
+        delta = 0.0
+        reason = "queued_item_due"
+    else:
+        delta = (now_msk - due_dt).total_seconds() / 60.0
+        if delta < -EARLY_MINUTES:
+            return {
+                "state": "waiting",
+                "reason": "scheduled_in_future",
+                "slot_key": slot_key,
+                "slot": schedule_entry or None,
+                "delta_minutes": round(delta, 2),
+                "due_dt": due_dt.isoformat(),
+            }
+        if delta > window_minutes and not allow_recent:
+            return {
+                "state": "expired",
+                "reason": "catch_up_window_exceeded",
+                "slot_key": slot_key,
+                "slot": schedule_entry or None,
+                "delta_minutes": round(delta, 2),
+                "due_dt": due_dt.isoformat(),
+            }
+        reason = "queued_item_due"
+    return {
+        "state": "due",
+        "reason": reason,
+        "slot_key": slot_key,
+        "slot": schedule_entry or None,
+        "delta_minutes": round(delta, 2),
+        "due_dt": due_dt.isoformat() if due_dt is not None else None,
+    }
+
+
 def find_due_queue_item(
     state: Optional[Dict[str, Any]],
     store: Optional[Dict[str, Any]],
@@ -267,51 +350,40 @@ def find_due_queue_item(
     allow_recent: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Return the highest-priority queued item that is due for publishing."""
-    now_msk = now_utc.astimezone(MSK)
     schedule_cache = {
         slot["slot_key"]: slot
         for slot in upcoming_slots(now_utc, days_back=2, days_forward=10)
     }
     candidates: List[Dict[str, Any]] = []
     for item in _queued_items(store):
+        evaluation = queue_item_evaluation(
+            state,
+            item,
+            now_utc,
+            schedule_cache=schedule_cache,
+            window_minutes=window_minutes,
+            allow_recent=allow_recent,
+        )
+        if evaluation.get("state") != "due":
+            continue
         item_id = str(item.get("id") or "")
-        status = state_store_canonical(item.get("status"))
-        if status != "queued":
-            continue
-        slot_key = item.get("slotKey")
-        if slot_key and _handled_reason(state, slot_key):
-            continue
-        explicit = item.get("scheduled_at") or item.get("scheduledFor")
-        due_dt = _queue_due_dt(item, now_msk, schedule_cache)
-        if due_dt is None:
-            if slot_key and not explicit:
-                # Unknown slot key without explicit timestamp: never publish early.
-                continue
-            # No explicit schedule: treat an unassigned queued item as ready now.
-            delta = 0.0
-        else:
-            delta = (now_msk - due_dt).total_seconds() / 60.0
-            if delta < -EARLY_MINUTES:
-                continue
-            if delta > window_minutes and not allow_recent:
-                continue
-        schedule_entry = schedule_cache.get(str(slot_key or "")) or {}
         candidates.append(
             {
                 "item": item,
                 "id": item_id,
-                "slot_key": slot_key,
-                "slot": schedule_entry,
-                "delta_minutes": round(delta, 2),
+                "slot_key": str(item.get("slotKey") or ""),
+                "slot": evaluation.get("slot") or {},
+                "delta_minutes": evaluation.get("delta_minutes") or 0.0,
             }
         )
     if not candidates:
         return None
-    # Earlier due time wins; unassigned items (delta=0) sort after explicit due.
+    # Explicit scheduled slots first (earliest due time wins); unassigned
+    # queued items (no slot/timestamp) sort after them.
     candidates.sort(
         key=lambda c: (
-            c["slot"].get("scheduled_msk") or "",
-            0 if c["slot"] else 1,
+            0 if c["slot"].get("scheduled_msk") else 1,
+            str(c["slot"].get("scheduled_msk") or ""),
             str(c["item"].get("createdAt") or ""),
         )
     )
@@ -404,7 +476,7 @@ def plan(
             store,
             now_utc,
             window_minutes=window_minutes,
-            allow_recent=True,
+            allow_recent=False,
         )
         if due_item is not None:
             if burst and not force:

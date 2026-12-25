@@ -455,6 +455,53 @@ class PlannerTests(unittest.TestCase):
         self.assertFalse(disabled["should_run"])
         self.assertEqual(disabled["reason"], "autopost_disabled")
 
+    def test_plan_does_not_publish_expired_or_unknown_queued_items(self):
+        # 15:00 MSK Monday: mon_morning started 375 min ago (past the 360-min
+        # catch-up window), while mon_evening is still in the future.
+        expired_store = {
+            "items": [
+                {
+                    "id": "expired-q",
+                    "status": "queued",
+                    "slotKey": "2026-12-21:mon_morning",
+                    "headline": "Просроченный пост",
+                    "post": {"rubric": "market_fintech"},
+                }
+            ],
+            "settings": {},
+        }
+        expired = planner.plan(
+            datetime.fromisoformat("2026-12-21T12:00:00+00:00"),
+            state={},
+            store=expired_store,
+            config={"autopostEnabled": True},
+        )
+        self.assertFalse(expired["should_run"])
+        self.assertNotEqual(expired.get("mode"), "publish_queued")
+
+        # 09:00 MSK Monday: the morning window is open, but an unknown slot
+        # without an explicit timestamp must not silently publish early.
+        unknown_store = {
+            "items": [
+                {
+                    "id": "unknown-q",
+                    "status": "queued",
+                    "slotKey": "2099-01-01:future_slot",
+                    "headline": "Неизвестный слот",
+                    "post": {"rubric": "market_fintech"},
+                }
+            ],
+            "settings": {},
+        }
+        unknown = planner.plan(
+            datetime.fromisoformat("2026-12-21T06:00:00+00:00"),
+            state={},
+            store=unknown_store,
+            config={"autopostEnabled": True},
+        )
+        self.assertNotEqual(unknown.get("mode"), "publish_queued")
+        self.assertNotEqual(unknown.get("queue_item_id"), "unknown-q")
+
     def test_anti_burst_and_slot_idempotency(self):
         recent = {"lastPublishedAt": "2026-12-21T06:00:00+00:00"}
         burst = planner.plan(
