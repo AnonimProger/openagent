@@ -3,12 +3,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runProjectVerification } from './verify-project.mjs';
 import {
+  DEFAULT_MAX_FIXES,
+  DEFAULT_MODEL,
   MAIN_BRANCH,
+  MAX_PIPELINE_ROUNDS,
   SELF_IMPROVE_SCOPE_RULES,
+  buildModelPlan,
   buildReviewPrompt,
+  classifyOpenCodeFailure,
+  formatAttemptHistory,
+  formatPipelineHistory,
+  isModelFallbackErrorType,
+  isModelUnavailableOutput,
   isRateLimitOutput,
   makeFeatureBranchName,
-  parseReviewVerdict
+  parseReviewVerdict,
+  validModelId
 } from './self-improve-lib.mjs';
 
 const TOKEN = process.env.GITHUB_TOKEN || '';
@@ -20,11 +30,12 @@ const INITIAL_PAYLOAD_B64 = process.env.INITIAL_PAYLOAD_B64 || '';
 const WARM_TTL_SEC = Number(process.env.WARM_TTL_SEC || 300);
 const OPENCODE_TIMEOUT_SEC = Number(process.env.OPENCODE_TIMEOUT_SEC || 240);
 const REVIEW_TIMEOUT_SEC = Number(process.env.REVIEW_TIMEOUT_SEC || 150);
-const SELF_IMPROVE_MAX_FIXES = Math.max(0, Math.min(3, Number(process.env.SELF_IMPROVE_MAX_FIXES || 1)));
+const SELF_IMPROVE_MAX_FIXES = Math.max(0, Math.min(MAX_PIPELINE_ROUNDS, Number(process.env.SELF_IMPROVE_MAX_ROUNDS || process.env.SELF_IMPROVE_MAX_FIXES || DEFAULT_MAX_FIXES)));
+const SELF_IMPROVE_TEST_RETRIES = Math.max(0, Math.min(2, Number(process.env.SELF_IMPROVE_TEST_RETRIES || 1)));
 const SELF_IMPROVE_REVIEW = String(process.env.SELF_IMPROVE_REVIEW || '1').trim() !== '0';
 const OPENCODE_REVIEW_AGENT = process.env.OPENCODE_REVIEW_AGENT || 'plan';
 const BUSY_HOLD_MS = Math.max(600000, (OPENCODE_TIMEOUT_SEC + 180) * 1000);
-const OPENCODE_MODEL = process.env.OPENCODE_MODEL || 'opencode/deepseek-v4.1-flash-free';
+const OPENCODE_MODEL = process.env.OPENCODE_MODEL || DEFAULT_MODEL;
 const OPENCODE_AGENT = process.env.OPENCODE_AGENT || 'build';
 const OUTPUT_FILE = process.env.GITHUB_OUTPUT || '';
 const WORKSPACE = process.cwd();
@@ -92,7 +103,7 @@ const DAILY_SELF_IMPROVE_FALLBACK = 'Проведи ежедневное авт�
 const SELF_IMPROVE_PREFIX = [
   'РЕЖИМ РАБОТЫ: АВТОНОМНОЕ УЛУЧШЕНИЕ СИСТЕМЫ (self-improve).',
   'Ты выполняешь автономную доработку проекта по запросу пользователя или ежедневному расписанию. Сам принимай инженерные решения, но не добавляй внешние сервисы, секреты и обязательные переменные окружения.',
-  'Реализуй задачу полностью, обнови или добавь тесты и документацию, проверь результат. Раннер затем выполнит тесты, независимую проверку и смержит зелёные изменения из отдельной ветки в main; красные изменения в main не попадут.',
+  'Реализуй задачу полностью, обнови или добавь тесты и документацию, проверь результат. Если с первого раза проверки или ревью не прошли, раннер вернёт историю раундов и попросит продолжить: дорабатывай до корректного состояния без ошибок, учитывай предыдущие этапы разработки и тестирования (их может быть несколько подряд), не отключай и не ослабляй тесты. Раннер затем выполнит тесты, независимую проверку и смержит зелёные изменения из отдельной ветки в main; красные изменения в main не попадут.',
   SELF_IMPROVE_SCOPE_RULES
 ].join('\n');
 
@@ -139,18 +150,116 @@ function validateAgentArg(value) {
 }
 
 function resolveTaskModelAgent(task) {
-  const modelCheck = validateModelArg(task && task.model ? task.model : OPENCODE_MODEL);
-  if (!modelCheck.ok) {
-    return { ok: false, error: `Некорректная модель: ${truncate(modelCheck.value, 80)}` };
+  const explicit = validateModelArg(task && task.model ? task.model : '');
+  if (!explicit.ok) {
+    return { ok: false, error: `Некорректная модель: ${truncate(explicit.value, 80)}` };
   }
+  const catalog = readExistingCatalog();
+  let requestedModel = explicit.value;
+  if (!requestedModel) {
+    const catalogDefault = validateModelArg(catalog && catalog.defaultModel ? catalog.defaultModel : '');
+    if (catalogDefault.ok && catalogDefault.value) requestedModel = catalogDefault.value;
+  }
+  if (!requestedModel) {
+    const envDefault = validateModelArg(OPENCODE_MODEL);
+    requestedModel = envDefault.ok && envDefault.value ? envDefault.value : DEFAULT_MODEL;
+  }
+  const plan = buildModelPlan(requestedModel, catalog);
   const agentCheck = validateAgentArg(task && task.agent ? task.agent : OPENCODE_AGENT);
   if (!agentCheck.ok) {
     return { ok: false, error: `Некорректный агент: ${truncate(agentCheck.value, 80)}` };
   }
+  let agent = agentCheck.value || OPENCODE_AGENT || 'build';
+  const catalogAgents = catalog && Array.isArray(catalog.agents) ? catalog.agents : [];
+  if (catalogAgents.length && !catalogAgents.some((item) => item && item.id === agent)) {
+    const fallback = [catalog.defaultAgent, 'build', ...catalogAgents.map((item) => item && item.id)]
+      .filter(Boolean)
+      .find((id) => catalogAgents.some((item) => item && item.id === id));
+    if (fallback) agent = fallback;
+  }
   return {
     ok: true,
-    model: modelCheck.value || OPENCODE_MODEL,
-    agent: agentCheck.value || OPENCODE_AGENT || 'build'
+    model: plan.effectiveModel,
+    requestedModel: requestedModel,
+    modelPlan: plan,
+    agent
+  };
+}
+
+function createModelState(resolved) {
+  const plan = resolved.modelPlan || buildModelPlan(resolved.model || resolved.requestedModel, null);
+  const requested = resolved.requestedModel || plan.requestedModel || resolved.model;
+  const active = resolved.model || plan.effectiveModel || requested || DEFAULT_MODEL;
+  const state = {
+    requested,
+    active,
+    candidates: Array.isArray(plan.candidates) && plan.candidates.length ? plan.candidates.slice() : [active],
+    transitions: [],
+    tried: [],
+    shouldPersist: false
+  };
+  if (requested && active && requested !== active) {
+    state.transitions.push({
+      from: requested,
+      to: active,
+      reason: plan.reason || 'model_unavailable',
+      at: new Date().toISOString()
+    });
+    state.shouldPersist = true;
+  }
+  if (!state.candidates.includes(active)) state.candidates.unshift(active);
+  return state;
+}
+
+function noteModelTransition(modelState, from, to, reason) {
+  if (!modelState || !from || !to || from === to) return;
+  const last = modelState.transitions[modelState.transitions.length - 1];
+  if (last && last.from === from && last.to === to) return;
+  modelState.transitions.push({
+    from,
+    to,
+    reason: reason || 'model_unavailable',
+    at: new Date().toISOString()
+  });
+  modelState.active = to;
+  modelState.shouldPersist = true;
+}
+
+function modelCandidatesForState(modelState, fallbackModel) {
+  const base = modelState && Array.isArray(modelState.candidates) ? modelState.candidates : [];
+  const list = [];
+  const push = (value) => {
+    const valid = validModelId(value);
+    if (valid && !list.includes(valid)) list.push(valid);
+  };
+  push(modelState && modelState.active);
+  push(fallbackModel);
+  base.forEach(push);
+  return list.slice(0, 8);
+}
+
+function buildModelFallbackInfo(modelState, usedModel) {
+  if (!modelState) return null;
+  const active = usedModel || modelState.active;
+  const transitions = Array.isArray(modelState.transitions) ? modelState.transitions.slice() : [];
+  const requested = modelState.requested || active;
+  if (requested === active && !transitions.length) return null;
+  const first = transitions[0] || { from: requested, to: active, reason: 'model_unavailable' };
+  return {
+    from: first.from || requested,
+    to: active,
+    reason: first.reason || 'model_unavailable',
+    steps: transitions.slice(-6).map((item) => ({
+      from: item.from,
+      to: item.to,
+      reason: item.reason || 'model_unavailable'
+    })),
+    tried: Array.isArray(modelState.tried)
+      ? modelState.tried.slice(-8).map((item) => ({
+          model: item.model,
+          errorType: item.errorType || 'runtime_error'
+        }))
+      : []
   };
 }
 
