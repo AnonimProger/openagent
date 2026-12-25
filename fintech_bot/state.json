@@ -1,6 +1,7 @@
 {
   "seenUrls": [
-    "https://news.google.com/rss/articles/CBMi3wFBVV95cUxQenRVbHlCenhBY0dqbFFVX1N0bV9jXzBTUmE3UXRyN21PcFlBSG5CcUJnQU1tdklESnNia3JPR3VQbUdKcnpVbVFaUHBaSWZHQWI3WnhlMS1vOHlBYU4yckxsQXBfRElrSmk1N0h3dGFUdFhUd2lkZVZpeE5hdG0wWGRKMGxWSUlhZVBaVEZRbVhIUE1XcGlRYTROQ1VkckZxMkFubW1RVm01dFVTb0g1SHRScGFKc1JXUEVaYUVOWmE4QnVnN3dTa1RTSzg0cnE5eHVsVG9ld1hmSTVTUnVZ?oc=5"
+    "https://news.google.com/rss/articles/CBMi3wFBVV95cUxQenRVbHlCenhBY0dqbFFVX1N0bV9jXzBTUmE3UXRyN21PcFlBSG5CcUJnQU1tdklESnNia3JPR3VQbUdKcnpVbVFaUHBaSWZHQWI3WnhlMS1vOHlBYU4yckxsQXBfRElrSmk1N0h3dGFUdFhUd2lkZVZpeE5hdG0wWGRKMGxWSUlhZVBaVEZRbVhIUE1XcGlRYTROQ1VkckZxMkFubW1RVm01dFVTb0g1SHRScGFKc1JXUEVaYUVOWmE4QnVnN3dTa1RTSzg0cnE5eHVsVG9ld1hmSTVTUnVZ?oc=5",
+    "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5"
   ],
   "telegramLastIds": {
     "banksta": 108418,
@@ -21,9 +22,54 @@
       "modelUsed": "opencode/deepseek-v4.1-flash-free",
       "visualFormat": "plain_text",
       "signalScore": null
+    },
+    {
+      "id": "proposal-20261225-204929-5d2d",
+      "date": "2026-12-25T21:02:13.090897+00:00",
+      "publishedAt": "2026-12-25T21:02:13.090897+00:00",
+      "slotKey": "manual:proposal-20261225-204929-5d2d",
+      "slotLabel": "Пост из панели",
+      "status": "published",
+      "reason": "Опубликовано вручную из панели",
+      "origin": "panel_manual",
+      "channel": "main",
+      "rubric": "market_fintech",
+      "topic_fingerprint": "Сбер запустил крипту без вывода",
+      "headline": "Сбер и крипта без вывода",
+      "urls": [
+        "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "image_chart",
+      "signalScore": null,
+      "preview": "Сбер включил крипту, но закрыл выход В «Сбербанк Онлайн» запущена покупка биткоина и эфира. Вывод запрещён: клиент получает позицию в приложении, но не может отправить активы на внешний кошелёк. Это закрытый контур, а не открытый кастоди. Банк держит актив у себя, зарабатывает на спреде и комиссии, а внешний вывод отсечён. Клиент ставит на BTC и ETH, но не управляет активом. Сигнал рынку: спрос на"
     }
   ],
-  "lastRunAt": "2026-12-25T17:05:42.323564+00:00",
-  "lastPublishedAt": "2026-12-25T17:05:42.323564+00:00",
-  "slots": {}
+  "lastRunAt": "2026-12-25T21:02:13.090897+00:00",
+  "lastPublishedAt": "2026-12-25T21:02:13.090897+00:00",
+  "slots": {
+    "manual:proposal-20261225-204929-5d2d": {
+      "slotKey": "manual:proposal-20261225-204929-5d2d",
+      "label": "Пост из панели",
+      "kind": "main",
+      "rubric": "market_fintech",
+      "scheduledFor": null,
+      "scheduledLabel": "Ручная публикация",
+      "status": "published",
+      "reason": "Опубликовано вручную из панели",
+      "updatedAt": "2026-12-25T21:02:13.090897+00:00",
+      "origin": "panel_manual",
+      "channel": "main",
+      "postId": "proposal-20261225-204929-5d2d",
+      "headline": "Сбер и крипта без вывода",
+      "visualFormat": "image_chart",
+      "history": [
+        {
+          "at": "2026-12-25T21:02:13.090897+00:00",
+          "status": "published",
+          "reason": "Опубликовано вручную из панели"
+        }
+      ]
+    }
+  }
 }
