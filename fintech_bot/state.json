@@ -1,7 +1,28 @@
 {
-  "seenUrls": [],
-  "telegramLastIds": {},
-  "publishedPosts": [],
-  "lastRunAt": null,
-  "lastPublishedAt": null
+  "seenUrls": [
+    "https://news.google.com/rss/articles/CBMi3wFBVV95cUxQenRVbHlCenhBY0dqbFFVX1N0bV9jXzBTUmE3UXRyN21PcFlBSG5CcUJnQU1tdklESnNia3JPR3VQbUdKcnpVbVFaUHBaSWZHQWI3WnhlMS1vOHlBYU4yckxsQXBfRElrSmk1N0h3dGFUdFhUd2lkZVZpeE5hdG0wWGRKMGxWSUlhZVBaVEZRbVhIUE1XcGlRYTROQ1VkckZxMkFubW1RVm01dFVTb0g1SHRScGFKc1JXUEVaYUVOWmE4QnVnN3dTa1RTSzg0cnE5eHVsVG9ld1hmSTVTUnVZ?oc=5"
+  ],
+  "telegramLastIds": {
+    "banksta": 108418,
+    "markettwits": 398455,
+    "smartlab": 26,
+    "mmi": 0,
+    "addmeto": 6248
+  },
+  "publishedPosts": [
+    {
+      "date": "2026-12-25T17:05:42.323564+00:00",
+      "rubric": "it_hype",
+      "topic_fingerprint": "Капекс техногигантов на AI-дата-центры",
+      "headline": "AI-капекс: стройка дата-центров",
+      "urls": [
+        "https://news.google.com/rss/articles/CBMi3wFBVV95cUxQenRVbHlCenhBY0dqbFFVX1N0bV9jXzBTUmE3UXRyN21PcFlBSG5CcUJnQU1tdklESnNia3JPR3VQbUdKcnpVbVFaUHBaSWZHQWI3WnhlMS1vOHlBYU4yckxsQXBfRElrSmk1N0h3dGFUdFhUd2lkZVZpeE5hdG0wWGRKMGxWSUlhZVBaVEZRbVhIUE1XcGlRYTROQ1VkckZxMkFubW1RVm01dFVTb0g1SHRScGFKc1JXUEVaYUVOWmE4QnVnN3dTa1RTSzg0cnE5eHVsVG9ld1hmSTVTUnVZ?oc=5"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "plain_text",
+      "signalScore": null
+    }
+  ],
+  "lastRunAt": "2026-12-25T17:05:42.323564+00:00",
+  "lastPublishedAt": "2026-12-25T17:05:42.323564+00:00"
 }
