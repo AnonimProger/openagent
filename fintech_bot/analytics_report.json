@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-12-25T17:07:06.694216+00:00",
+  "channel": "StonksFinAl",
+  "subscribers": 2,
+  "stabilizationHours": 48,
+  "eligiblePosts": 0,
+  "posts": [],
+  "diagnostics": {
+    "minPostsPerRubric": 5,
+    "alpha": 0.25,
+    "maxStepPp": 4.0,
+    "bounds": {
+      "market_fintech": [
+        15,
+        40
+      ],
+      "it_hype": [
+        12,
+        35
+      ],
+      "deep_signal": [
+        15,
+        40
+      ],
+      "light_irony": [
+        8,
+        20
+      ]
+    },
+    "eligibleRubrics": [],
+    "coldStartFrozen": true,
+    "rubricStats": {},
+    "changed": false
+  },
+  "weightsBefore": {
+    "market_fintech": 30.0,
+    "it_hype": 25.0,
+    "deep_signal": 25.0,
+    "light_irony": 10.0
+  },
+  "weightsAfter": {
+    "market_fintech": 30.0,
+    "it_hype": 25.0,
+    "deep_signal": 25.0,
+    "light_irony": 10.0
+  },
+  "applied": false
+}
