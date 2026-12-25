@@ -12,12 +12,13 @@ id = "REPLACE_WITH_KV_NAMESPACE_ID"
 
 [vars]
 TG_MAIN_CHANNEL_ID = "@StonksFinAl"
-GITHUB_REPO = ""
+GITHUB_REPO = "AnonimProger/openagent"
 
 # Non-secret configuration examples (set as Cloudflare secrets / vars):
 #   wrangler secret put TG_BOT_TOKEN
 #   wrangler secret put WEBHOOK_SECRET
 #   wrangler secret put MODERATION_SECRET
+#   wrangler secret put PANEL_SECRET          # ключ доступа к веб-панели (или MODERATION_SECRET)
 #   wrangler secret put ADMIN_TG_USER_IDS      # comma-separated numeric IDs
 #   wrangler secret put TG_TEST_CHANNEL_ID
 #   wrangler secret put TG_ADMIN_CHAT_ID

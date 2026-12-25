@@ -2315,7 +2315,156 @@
         animation-duration: 0.01ms !important;
       }
     }
-</style>
+
+    /* ============================================================
+       FinAl control panel
+       ============================================================ */
+    #final-panel {
+      padding: 72px 0 84px;
+      border-top: 1px solid var(--border);
+      background:
+        radial-gradient(900px 420px at 85% 0%, rgba(232, 139, 123, 0.09), transparent 65%),
+        var(--bg);
+    }
+    .fp-shell { display: flex; flex-direction: column; gap: 22px; }
+    .fp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+    .fp-kicker {
+      display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px;
+      font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--accent);
+    }
+    .fp-head h2 { font-size: clamp(26px, 3vw, 38px); line-height: 1.12; margin: 0 0 10px; }
+    .fp-lead { color: var(--muted); max-width: 720px; margin: 0; line-height: 1.6; }
+    .fp-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .fp-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; border: 1px solid var(--border);
+      background: var(--surface); color: var(--muted); white-space: nowrap;
+    }
+    .fp-pill.is-ok { color: var(--success); border-color: rgba(125, 211, 168, 0.35); background: var(--success-soft); }
+    .fp-pill.is-warn { color: #f0c36a; border-color: rgba(240, 195, 106, 0.35); background: rgba(240, 195, 106, 0.1); }
+    .fp-pill.is-bad { color: var(--danger); border-color: rgba(242, 139, 130, 0.35); background: var(--danger-soft); }
+    .fp-pill.is-muted { color: var(--faint); }
+    .fp-settings {
+      display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 12px; align-items: end;
+      padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+    }
+    .fp-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .fp-field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .fp-field input, .fp-field select, .fp-field textarea {
+      width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px;
+      background: var(--surface-2); color: var(--text); padding: 9px 11px; font: inherit; font-size: 14px;
+    }
+    .fp-field textarea { min-height: 120px; resize: vertical; line-height: 1.55; }
+    .fp-field input:focus, .fp-field select:focus, .fp-field textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    .fp-hint { font-size: 12px; color: var(--faint); line-height: 1.5; }
+    .fp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .fp-stat {
+      padding: 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface);
+      display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    }
+    .fp-stat span { font-size: 12px; color: var(--muted); }
+    .fp-stat strong { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+    .fp-stat small { color: var(--faint); font-size: 12px; }
+    .fp-tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    .fp-tab {
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 600;
+    }
+    .fp-tab.is-active { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
+    .fp-alert {
+      padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(242, 139, 130, 0.4);
+      background: var(--danger-soft); color: var(--text); font-size: 14px; line-height: 1.5;
+    }
+    .fp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+    .fp-list { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .fp-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .fp-list-head h3 { margin: 0; font-size: 18px; }
+    .fp-list-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .fp-card {
+      border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+      padding: 18px; display: flex; flex-direction: column; gap: 12px; min-width: 0;
+    }
+    .fp-card.is-compact { padding: 14px 16px; }
+    .fp-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .fp-card-title { margin: 0; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+    .fp-card-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .fp-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 8px;
+      background: var(--surface-2); color: var(--muted); font-size: 12px; border: 1px solid var(--border);
+    }
+    .fp-text { color: var(--muted); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .fp-reason { font-size: 13px; color: var(--text); background: var(--surface-2); border-radius: 10px; padding: 9px 11px; line-height: 1.45; }
+    .fp-reason strong { color: var(--muted); font-weight: 600; }
+    .fp-reason.is-error { border-left: 3px solid var(--danger); }
+    .fp-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .fp-btn {
+      border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text);
+      padding: 7px 12px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+    .fp-btn:hover { border-color: var(--accent); }
+    .fp-btn:active { transform: translateY(1px); }
+    .fp-btn:disabled { opacity: 0.55; cursor: wait; }
+    .fp-btn.is-primary { background: var(--button-bg); color: var(--button-text); border-color: transparent; }
+    .fp-btn.is-accent { background: var(--accent); color: var(--accent-contrast); border-color: transparent; }
+    .fp-btn.is-danger { color: var(--danger); border-color: rgba(242, 139, 130, 0.35); background: var(--danger-soft); }
+    .fp-btn.is-ghost { background: transparent; }
+    .fp-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 84px; min-width: 0; }
+    .fp-panel {
+      border: 1px solid var(--border); border-radius: 16px; background: var(--surface); padding: 16px;
+      display: flex; flex-direction: column; gap: 10px; min-width: 0;
+    }
+    .fp-panel h3 { margin: 0; font-size: 15px; }
+    .fp-slot { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; background: var(--surface-2); }
+    .fp-slot-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .fp-slot small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .fp-media { border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); max-width: 100%; }
+    .fp-media img, .fp-media video { display: block; width: 100%; max-height: 320px; object-fit: cover; background: #000; }
+    .fp-media-link { font-size: 12px; color: var(--accent); word-break: break-all; }
+    .fp-empty {
+      border: 1px dashed var(--border-strong); border-radius: 16px; padding: 28px 18px; text-align: center;
+      color: var(--muted); background: rgba(255,255,255,0.015); line-height: 1.55;
+    }
+    .fp-create { display: none; }
+    .fp-create.is-active { display: block; }
+    .fp-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .fp-form-grid .fp-field.is-wide { grid-column: 1 / -1; }
+    .fp-modal {
+      position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-start; justify-content: center;
+      padding: 28px 16px; overflow-y: auto; background: var(--overlay); backdrop-filter: blur(4px);
+    }
+    .fp-modal[hidden] { display: none; }
+    .fp-dialog {
+      width: min(880px, 100%); border: 1px solid var(--border-strong); border-radius: 18px;
+      background: var(--surface); color: var(--text); box-shadow: 0 24px 70px rgba(0,0,0,0.45);
+      padding: 20px; display: flex; flex-direction: column; gap: 16px;
+    }
+    .fp-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+    .fp-dialog-head h3 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; overflow-wrap: anywhere; }
+    .fp-editor-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .fp-editor-actions .fp-hint { flex: 1 1 220px; }
+    .fp-toast {
+      position: fixed; right: 18px; bottom: 18px; z-index: 140; max-width: min(420px, calc(100vw - 36px));
+      padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-strong);
+      background: var(--surface-3); color: var(--text); font-size: 14px; line-height: 1.45;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.4); display: none;
+    }
+    .fp-toast.is-visible { display: block; }
+    .fp-toast.is-error { border-color: rgba(242, 139, 130, 0.5); }
+    @media (max-width: 980px) {
+      .fp-layout { grid-template-columns: minmax(0, 1fr); }
+      .fp-side { position: static; }
+      .fp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .fp-settings { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 620px) {
+      .fp-form-grid { grid-template-columns: minmax(0, 1fr); }
+      .fp-stats { grid-template-columns: minmax(0, 1fr); }
+      .fp-card { padding: 14px; }
+    }
+
+  </style>
 </head>
 <body>
   <a class="skip-link" href="#top">Перейти к содержимому</a>
@@ -2335,6 +2484,7 @@
         <a href="#files">Файлы</a>
         <a href="#commits">Коммиты</a>
         <a href="#start">Начать</a>
+        <a href="#final-panel">FinAl</a>
       </nav>
 
       <div class="header-actions">
@@ -2626,6 +2776,218 @@
   </footer>
 
   <!-- Защищённый блок чата -->
+
+  <!-- FinAl channel control panel (outside protected #ai-chat block) -->
+  <section id="final-panel" aria-labelledby="final-panel-title">
+    <div class="container fp-shell">
+      <div class="fp-head">
+        <div>
+          <span class="fp-kicker">FinAl Control</span>
+          <h2 id="final-panel-title">Панель управления каналом</h2>
+          <p class="fp-lead">Статусы публикаций, предложения нейросети, очередь, ручная редактура и медиа для <strong>@StonksFinAl</strong>. Если вы не вмешиваетесь, планировщик продолжает публиковать посты сам.</p>
+        </div>
+        <div class="fp-head-actions">
+          <span id="fp-conn" class="fp-pill is-muted">Загрузка...</span>
+          <button id="fp-refresh" class="fp-btn is-ghost" type="button">Обновить</button>
+          <button id="fp-settings-toggle" class="fp-btn is-ghost" type="button">Настройки</button>
+        </div>
+      </div>
+
+      <div id="fp-settings" class="fp-settings" hidden>
+        <div class="fp-field">
+          <label for="fp-worker-url">URL Cloudflare Worker</label>
+          <input id="fp-worker-url" type="url" placeholder="https://final-moderation-worker.example.workers.dev" autocomplete="off">
+        </div>
+        <div class="fp-field">
+          <label for="fp-panel-key">Ключ доступа (PANEL_SECRET)</label>
+          <input id="fp-panel-key" type="password" placeholder="Bearer-ключ панели" autocomplete="off">
+        </div>
+        <button id="fp-settings-save" class="fp-btn is-primary" type="button">Сохранить</button>
+        <p class="fp-hint" style="grid-column:1/-1;margin:0">URL можно не указывать, если он уже прописан в <code>final_panel.json</code> (переменная <code>PANEL_WORKER_URL</code> или <code>MODERATION_WORKER_URL</code> в GitHub Secrets). Ключ хранится только в вашем браузере.</p>
+      </div>
+
+      <div id="fp-error" class="fp-alert" hidden></div>
+      <div id="fp-stats" class="fp-stats"></div>
+
+      <div class="fp-tabs" role="tablist" aria-label="Разделы панели FinAl">
+        <button class="fp-tab is-active" type="button" data-fp-tab="proposals">Предложения ИИ</button>
+        <button class="fp-tab" type="button" data-fp-tab="queue">Очередь</button>
+        <button class="fp-tab" type="button" data-fp-tab="schedule">Расписание</button>
+        <button class="fp-tab" type="button" data-fp-tab="history">История</button>
+        <button class="fp-tab" type="button" data-fp-tab="create">Создать пост</button>
+      </div>
+
+      <div id="fp-pane-main" class="fp-layout">
+        <div class="fp-list">
+          <div class="fp-list-head">
+            <h3 id="fp-list-title">Предложения нейросети</h3>
+            <div class="fp-list-actions">
+              <label class="fp-hint" for="fp-proposal-count">Штук:</label>
+              <select id="fp-proposal-count" class="fp-btn" aria-label="Сколько предложений сгенерировать">
+                <option value="1">1</option>
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+              </select>
+              <button id="fp-generate" class="fp-btn is-accent" type="button">Сгенерировать предложения</button>
+            </div>
+          </div>
+          <div id="fp-list"></div>
+        </div>
+        <aside class="fp-side">
+          <div class="fp-panel">
+            <h3>Ближайшее расписание</h3>
+            <div id="fp-schedule"></div>
+          </div>
+          <div class="fp-panel">
+            <h3>Как это работает</h3>
+            <p class="fp-hint" style="margin:0">Предложение можно отредактировать, попросить ИИ доработать текст, заменить фото или видео, поставить в свободный слот или опубликовать сразу. Причины публикации, отклонения и устаревания видны на каждой карточке.</p>
+          </div>
+        </aside>
+      </div>
+
+      <div id="fp-pane-create" class="fp-create">
+        <div class="fp-panel">
+          <div class="fp-list-head">
+            <h3>Новый пост вручную</h3>
+            <span class="fp-hint">Текст, рубрика и фото/видео как в официальном Telegram</span>
+          </div>
+          <div class="fp-form-grid">
+            <div class="fp-field">
+              <label for="fp-new-headline">Заголовок / тема</label>
+              <input id="fp-new-headline" type="text" maxlength="200" placeholder="О чём пост">
+            </div>
+            <div class="fp-field">
+              <label for="fp-new-rubric">Рубрика</label>
+              <select id="fp-new-rubric">
+                <option value="market_fintech">ФИНТЕХ</option>
+                <option value="it_hype">IT-ТРЕНД</option>
+                <option value="deep_signal">РАЗБОР</option>
+                <option value="light_irony">ИРОНИЯ</option>
+                <option value="poll_interactive">ОПРОС</option>
+                <option value="weekly_digest">ДАЙДЖЕСТ</option>
+              </select>
+            </div>
+            <div class="fp-field is-wide">
+              <label for="fp-new-text">Текст поста</label>
+              <textarea id="fp-new-text" placeholder="Текст в формате Telegram (можно использовать HTML: &lt;b&gt;, &lt;i&gt;, &lt;a href=&quot;...&quot;&gt;)" style="min-height:160px"></textarea>
+            </div>
+            <div class="fp-field">
+              <label for="fp-new-visual">Визуальный формат</label>
+              <select id="fp-new-visual">
+                <option value="kpi_card">Карточка / обложка</option>
+                <option value="plain_text">Только текст</option>
+                <option value="video_chart">Видео-график</option>
+                <option value="poll">Опрос</option>
+              </select>
+            </div>
+            <div class="fp-field">
+              <label for="fp-new-media">Фото или видео (необязательно)</label>
+              <input id="fp-new-media" type="file" accept="image/*,video/*">
+              <span id="fp-new-media-info" class="fp-hint">Файл загрузится в Worker и заменит обложку.</span>
+            </div>
+            <div class="fp-field">
+              <label for="fp-new-cover">Заголовок на обложке</label>
+              <input id="fp-new-cover" type="text" maxlength="200" placeholder="Если пусто — берётся заголовок поста">
+            </div>
+            <div class="fp-field">
+              <label for="fp-new-sub">Подзаголовок обложки</label>
+              <input id="fp-new-sub" type="text" maxlength="200" placeholder="Короткая суть">
+            </div>
+          </div>
+          <div id="fp-new-media-preview" class="fp-media" hidden></div>
+          <div class="fp-card-actions">
+            <button id="fp-new-proposal" class="fp-btn" type="button">Сохранить как предложение</button>
+            <button id="fp-new-queue" class="fp-btn is-accent" type="button">Поставить в очередь</button>
+            <button id="fp-new-publish" class="fp-btn is-primary" type="button">Опубликовать сейчас</button>
+            <span id="fp-new-status" class="fp-hint"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Редактор поста панели FinAl -->
+  <div id="fp-editor" class="fp-modal" hidden role="dialog" aria-modal="true" aria-labelledby="fp-editor-title">
+    <div class="fp-dialog">
+      <div class="fp-dialog-head">
+        <div>
+          <h3 id="fp-editor-title">Редактор поста</h3>
+          <div id="fp-editor-meta" class="fp-card-meta"></div>
+        </div>
+        <button id="fp-editor-close" class="fp-btn is-ghost" type="button">Закрыть</button>
+      </div>
+      <div id="fp-editor-reason" class="fp-reason" hidden></div>
+      <div class="fp-form-grid">
+        <div class="fp-field is-wide">
+          <label for="fp-editor-headline">Заголовок</label>
+          <input id="fp-editor-headline" type="text" maxlength="200">
+        </div>
+        <div class="fp-field is-wide">
+          <label for="fp-editor-text">Текст (Telegram HTML или обычный текст)</label>
+          <textarea id="fp-editor-text" style="min-height:180px"></textarea>
+        </div>
+        <div class="fp-field">
+          <label for="fp-editor-rubric">Рубрика</label>
+          <select id="fp-editor-rubric">
+            <option value="market_fintech">ФИНТЕХ</option>
+            <option value="it_hype">IT-ТРЕНД</option>
+            <option value="deep_signal">РАЗБОР</option>
+            <option value="light_irony">ИРОНИЯ</option>
+            <option value="poll_interactive">ОПРОС</option>
+            <option value="weekly_digest">ДАЙДЖЕСТ</option>
+          </select>
+        </div>
+        <div class="fp-field">
+          <label for="fp-editor-visual">Визуальный формат</label>
+          <select id="fp-editor-visual">
+            <option value="kpi_card">Карточка / обложка</option>
+            <option value="plain_text">Только текст</option>
+            <option value="video_chart">Видео-график</option>
+            <option value="poll">Опрос</option>
+          </select>
+        </div>
+        <div class="fp-field">
+          <label for="fp-editor-slot">Слот при постановке в очередь</label>
+          <select id="fp-editor-slot">
+            <option value="">Авто — ближайший свободный</option>
+          </select>
+        </div>
+        <div class="fp-field">
+          <label for="fp-editor-ai-model">Модель ИИ (необязательно)</label>
+          <input id="fp-editor-ai-model" type="text" placeholder="По умолчанию из config.json">
+        </div>
+        <div class="fp-field is-wide">
+          <label for="fp-editor-ai">Просьба к нейросети: что исправить или добавить</label>
+          <textarea id="fp-editor-ai" placeholder="Например: сократи до 700 знаков, сделай цепляющий первый абзац, добавь практический вывод, перепиши официальнее…" style="min-height:84px"></textarea>
+        </div>
+        <div class="fp-field is-wide">
+          <label for="fp-editor-image-prompt">Промпт для новой обложки (английский, необязательно)</label>
+          <input id="fp-editor-image-prompt" type="text" placeholder="minimalist fintech editorial illustration, dark palette, no text">
+        </div>
+        <div class="fp-field is-wide">
+          <label for="fp-editor-media">Заменить фото или видео</label>
+          <input id="fp-editor-media" type="file" accept="image/*,video/*">
+          <span id="fp-editor-media-info" class="fp-hint">Можно загрузить своё изображение или видео — оно будет отправлено в Telegram.</span>
+        </div>
+      </div>
+      <div id="fp-editor-media-preview" class="fp-media" hidden></div>
+      <div class="fp-editor-actions">
+        <button id="fp-editor-save" class="fp-btn" type="button">Сохранить изменения</button>
+        <button id="fp-editor-ai-run" class="fp-btn is-accent" type="button">ИИ-доработка текста</button>
+        <button id="fp-editor-regen-text" class="fp-btn" type="button">Перегенерировать текст</button>
+        <button id="fp-editor-cover" class="fp-btn" type="button">Перегенерировать картинку</button>
+        <button id="fp-editor-video" class="fp-btn" type="button">Перегенерировать видео</button>
+        <button id="fp-editor-queue" class="fp-btn" type="button">В очередь</button>
+        <button id="fp-editor-unqueue" class="fp-btn" type="button">Снять с очереди</button>
+        <button id="fp-editor-publish" class="fp-btn is-primary" type="button">Опубликовать сейчас</button>
+        <button id="fp-editor-skip" class="fp-btn is-danger" type="button">Отклонить</button>
+        <button id="fp-editor-remove" class="fp-btn is-danger" type="button">Удалить</button>
+      </div>
+      <div id="fp-editor-status" class="fp-hint" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  <div id="fp-toast" class="fp-toast" role="status" aria-live="polite"></div>
+
   <div id="ai-chat" style="position:fixed;bottom:16px;right:16px;width:300px;background:#fff;border:1px solid #ccc;border-radius:8px;padding:12px;box-shadow:0 4px 12px rgba(0,0,0,.15);font-family:sans-serif;">
     <input id="ai-secret" type="password" placeholder="Пароль (ADMIN_SECRET)" style="width:100%;margin-bottom:6px;box-sizing:border-box;padding:6px;">
     <textarea id="ai-prompt" rows="3" placeholder="Что изменить на сайте?" style="width:100%;margin-bottom:6px;box-sizing:border-box;padding:6px;"></textarea>
@@ -7457,5 +7819,786 @@
       lockFiles();
     })();
   </script>
+
+  <script>
+    (() => {
+      const STORAGE_API = 'final_panel_api_v1';
+      const STORAGE_KEY = 'final_panel_key_v1';
+      const MSK_TZ = 'Europe/Moscow';
+      const state = {
+        snapshot: null,
+        worker: null,
+        pendingActions: [],
+        tab: 'proposals',
+        apiBase: '',
+        panelKey: '',
+        loading: false,
+        busy: false,
+        editorItemId: null,
+        editorMedia: null,
+        newMedia: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      const fmtDate = (value) => {
+        if (!value) return '—';
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        try {
+          return date.toLocaleString('ru-RU', { timeZone: MSK_TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' МСК';
+        } catch {
+          return date.toLocaleString('ru-RU');
+        }
+      };
+      const shortText = (value, max = 320) => {
+        const text = String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        return text.length > max ? text.slice(0, max - 1) + '…' : text;
+      };
+      const statusClass = (status) => {
+        if (['published', 'published_test'].includes(status)) return 'is-ok';
+        if (['queued', 'moderation', 'publishing', 'regenerating'].includes(status)) return 'is-warn';
+        if (['failed', 'skipped'].includes(status)) return 'is-bad';
+        if (status === 'proposed') return '';
+        return 'is-muted';
+      };
+      const relevanceBadge = (item) => {
+        const rel = item.relevance || {};
+        const cls = rel.relevant ? 'is-ok' : 'is-bad';
+        return `<span class="fp-pill ${cls}" title="${esc(rel.reason || '')}">${esc(rel.label || (rel.relevant ? 'Актуален' : 'Неактуален'))}</span>`;
+      };
+
+      let toastTimer = null;
+      function toast(message, isError = false) {
+        const el = $('fp-toast');
+        if (!el) return;
+        el.textContent = message;
+        el.classList.toggle('is-error', isError);
+        el.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('is-visible'), 5200);
+      }
+
+      function showError(message) {
+        const el = $('fp-error');
+        if (!message) { el.hidden = true; el.textContent = ''; return; }
+        el.hidden = false;
+        el.textContent = message;
+      }
+
+      function loadSettings() {
+        try {
+          state.apiBase = (localStorage.getItem(STORAGE_API) || '').replace(/\/+$/, '');
+          state.panelKey = localStorage.getItem(STORAGE_KEY) || '';
+        } catch {
+          state.apiBase = '';
+          state.panelKey = '';
+        }
+        $('fp-worker-url').value = state.apiBase;
+        $('fp-panel-key').value = state.panelKey;
+      }
+
+      function saveSettings() {
+        const api = $('fp-worker-url').value.trim().replace(/\/+$/, '');
+        const key = $('fp-panel-key').value.trim();
+        state.apiBase = api;
+        state.panelKey = key;
+        try {
+          localStorage.setItem(STORAGE_API, api);
+          localStorage.setItem(STORAGE_KEY, key);
+        } catch {}
+        $('fp-settings').hidden = true;
+        refresh();
+      }
+
+      function authHeaders() {
+        const headers = { 'content-type': 'application/json' };
+        if (state.panelKey) headers.authorization = 'Bearer ' + state.panelKey;
+        return headers;
+      }
+
+      function resolveWorkerUrl(snapshot) {
+        if (state.apiBase) return state.apiBase;
+        const fromSnapshot = snapshot && snapshot.workerUrl ? String(snapshot.workerUrl).trim().replace(/\/+$/, '') : '';
+        if (fromSnapshot) return fromSnapshot;
+        return '';
+      }
+
+      async function fetchJson(url, options) {
+        const response = await fetch(url, Object.assign({ cache: 'no-store' }, options || {}));
+        let body = null;
+        try { body = await response.json(); } catch {}
+        if (!response.ok) {
+          const error = new Error((body && (body.error || body.message)) || `HTTP ${response.status}`);
+          error.status = response.status;
+          error.body = body;
+          throw error;
+        }
+        return body;
+      }
+
+      async function refresh() {
+        if (state.loading) return;
+        state.loading = true;
+        $('fp-conn').textContent = 'Обновление...';
+        $('fp-conn').className = 'fp-pill is-muted';
+        showError('');
+        try {
+          let staticSnapshot = null;
+          try {
+            staticSnapshot = await fetchJson(`final_panel.json?t=${Date.now()}`);
+          } catch {
+            staticSnapshot = null;
+          }
+          const workerUrl = resolveWorkerUrl(staticSnapshot);
+          let snapshot = staticSnapshot && staticSnapshot.snapshot ? staticSnapshot.snapshot : staticSnapshot;
+          let worker = null;
+          let pending = [];
+          if (workerUrl) {
+            try {
+              const live = await fetchJson(`${workerUrl}/panel/state?t=${Date.now()}`);
+              if (live && live.snapshot) {
+                snapshot = live.snapshot;
+                worker = live.worker || null;
+                pending = Array.isArray(live.pendingActions) ? live.pendingActions : [];
+              }
+            } catch (error) {
+              if (state.apiBase || workerUrl) {
+                showError(`Worker недоступен (${error.message}). Показан последний сохранённый снимок панели. Действия сейчас недоступны.`);
+              }
+            }
+          } else {
+            showError('Worker ещё не указан: показан только снимок final_panel.json. Укажите URL Worker и ключ в «Настройках», чтобы управлять публикациями.');
+          }
+          state.snapshot = snapshot || { items: [], schedule: [], stats: {}, channel: {} };
+          state.worker = worker;
+          state.pendingActions = pending;
+          state.apiBase = workerUrl || state.apiBase;
+          $('fp-worker-url').value = state.apiBase || '';
+          render();
+          const connected = Boolean(workerUrl && worker);
+          $('fp-conn').textContent = connected ? 'Worker подключён' : (snapshot ? 'Только просмотр' : 'Нет данных');
+          $('fp-conn').className = 'fp-pill ' + (connected ? 'is-ok' : 'is-warn');
+        } catch (error) {
+          showError('Не удалось загрузить панель: ' + error.message);
+          $('fp-conn').textContent = 'Ошибка';
+          $('fp-conn').className = 'fp-pill is-bad';
+        } finally {
+          state.loading = false;
+        }
+      }
+
+      function itemsByStatus(statuses) {
+        const items = (state.snapshot && state.snapshot.items) || [];
+        return items.filter((item) => statuses.includes(item.status));
+      }
+
+      function render() {
+        const snapshot = state.snapshot || {};
+        const stats = snapshot.stats || {};
+        const channel = snapshot.channel || {};
+        renderStats(stats, channel);
+        renderScheduleSide();
+        renderList();
+        if (state.editorItemId) {
+          const item = findItem(state.editorItemId);
+          if (item) renderEditorMeta(item);
+        }
+      }
+
+      function renderStats(stats, channel) {
+        const counts = stats.counts || {};
+        const nextSlot = stats.nextSlot;
+        $('fp-stats').innerHTML = `
+          <div class="fp-stat"><span>Канал</span><strong>${esc(channel.handle || '@StonksFinAl')}</strong><small>${esc(channel.name || 'FinAl')} · ${esc(channel.tagline || '')}</small></div>
+          <div class="fp-stat"><span>Предложений и очереди</span><strong>${Number(counts.proposed || 0) + Number(counts.queued || 0) + Number(counts.moderation || 0)}</strong><small>ИИ: ${Number(counts.proposed || 0)} · очередь: ${Number(counts.queued || 0)} · модерация: ${Number(counts.moderation || 0)}</small></div>
+          <div class="fp-stat"><span>Ближайший слот</span><strong>${nextSlot ? esc(nextSlot.scheduled_msk_label || nextSlot.label || '') : '—'}</strong><small>${nextSlot ? esc(nextSlot.statusLabel || nextSlot.status || '') : 'Нет запланированных слотов'}</small></div>
+          <div class="fp-stat"><span>Последняя публикация</span><strong>${esc(fmtDate(stats.lastPublishedAt))}</strong><small>Опубликовано: ${Number(counts.published || 0)} · отклонено: ${Number(counts.skipped || 0)}</small></div>
+        `;
+      }
+
+      function renderScheduleList(container, limit) {
+        const schedule = (state.snapshot && state.snapshot.schedule) || [];
+        if (!schedule.length) {
+          container.innerHTML = '<div class="fp-hint">Расписание пока пусто.</div>';
+          return;
+        }
+        const now = Date.now();
+        const interesting = schedule.filter((slot) => {
+          const ts = Date.parse(slot.scheduled_msk || '');
+          if (!Number.isFinite(ts)) return true;
+          if (['published', 'skipped', 'cancelled', 'moderation_pending'].includes(slot.status)) {
+            return now - ts < 36 * 3600 * 1000;
+          }
+          return now - ts < 3 * 3600 * 1000 || ts > now - 3600 * 1000;
+        }).slice(0, limit || 8);
+        container.innerHTML = interesting.map((slot) => `
+          <div class="fp-slot">
+            <div class="fp-slot-top">
+              <strong>${esc(fmtDate(slot.scheduled_msk))}</strong>
+              <span class="fp-pill ${statusClass(slot.status)}">${esc(slot.statusLabel || slot.status)}</span>
+            </div>
+            <small>${esc(slot.label || slot.kind || '')}${slot.rubric ? ' · ' + esc(slot.rubric) : ''}</small>
+            ${slot.reason ? `<small>${esc(slot.reason)}</small>` : ''}
+          </div>
+        `).join('');
+      }
+
+      function renderScheduleSide() {
+        renderScheduleList($('fp-schedule'), 7);
+        const slotSelect = $('fp-editor-slot');
+        if (slotSelect) {
+          const current = slotSelect.value;
+          const schedule = (state.snapshot && state.snapshot.schedule) || [];
+          const options = ['<option value="">Авто — ближайший свободный</option>'];
+          for (const slot of schedule) {
+            const ts = Date.parse(slot.scheduled_msk || '');
+            if (!Number.isFinite(ts) || ts <= Date.now() - 5 * 60 * 1000) continue;
+            if (['published', 'skipped', 'cancelled', 'moderation_pending', 'queued'].includes(slot.status)) continue;
+            options.push(`<option value="${esc(slot.slot_key)}">${esc(fmtDate(slot.scheduled_msk))} · ${esc(slot.label || '')}</option>`);
+          }
+          slotSelect.innerHTML = options.join('');
+          if ([...slotSelect.options].some((opt) => opt.value === current)) slotSelect.value = current;
+        }
+      }
+
+      function listTitle(tab) {
+        return {
+          proposals: 'Предложения нейросети',
+          queue: 'Очередь публикаций',
+          schedule: 'Расписание слотов',
+          history: 'История публикаций',
+          create: 'Новый пост вручную',
+        }[tab] || 'Посты';
+      }
+
+      function renderList() {
+        const tab = state.tab;
+        $('fp-list-title').textContent = listTitle(tab);
+        $('fp-generate').style.display = tab === 'proposals' ? '' : 'none';
+        $('fp-proposal-count').style.display = tab === 'proposals' ? '' : 'none';
+        const container = $('fp-list');
+        if (tab === 'schedule') {
+          const schedule = (state.snapshot && state.snapshot.schedule) || [];
+          if (!schedule.length) {
+            container.innerHTML = '<div class="fp-empty">Слотов пока нет.</div>';
+            return;
+          }
+          container.innerHTML = schedule.map((slot) => `
+            <div class="fp-card is-compact">
+              <div class="fp-card-top">
+                <h4 class="fp-card-title">${esc(fmtDate(slot.scheduled_msk))} · ${esc(slot.label || slot.kind || '')}</h4>
+                <span class="fp-pill ${statusClass(slot.status)}">${esc(slot.statusLabel || slot.status)}</span>
+              </div>
+              <div class="fp-card-meta">
+                <span class="fp-chip">${esc(slot.kind || 'main')}</span>
+                ${slot.rubric ? `<span class="fp-chip">${esc(slot.rubric)}</span>` : ''}
+                ${slot.slotKey ? `<span class="fp-chip">${esc(slot.slotKey)}</span>` : ''}
+              </div>
+              ${slot.reason ? `<div class="fp-reason"><strong>Причина:</strong> ${esc(slot.reason)}</div>` : ''}
+              ${slot.source ? `<div class="fp-hint">Источник статуса: ${esc(slot.source)}</div>` : ''}
+            </div>
+          `).join('');
+          return;
+        }
+        let items = [];
+        if (tab === 'proposals') items = itemsByStatus(['proposed', 'regenerating', 'failed']);
+        else if (tab === 'queue') items = itemsByStatus(['queued', 'moderation', 'publishing']);
+        else if (tab === 'history') items = itemsByStatus(['published', 'published_test', 'skipped']);
+        if (!items.length) {
+          const messages = {
+            proposals: 'Предложений пока нет. Нажмите «Сгенерировать предложения», чтобы нейросеть собрала свежие темы из источников.',
+            queue: 'Очередь пуста. Поставьте предложение или ручной пост в свободный слот.',
+            history: 'История публикаций пока пуста.',
+          };
+          container.innerHTML = `<div class="fp-empty">${esc(messages[tab] || 'Пусто')}</div>`;
+          return;
+        }
+        container.innerHTML = items.map(cardHtml).join('');
+      }
+
+      function mediaHtml(item) {
+        const media = item.media || {};
+        const url = media.url || media.ref || '';
+        if (!url) return '';
+        if (String(media.type || '').startsWith('video') || url.match(/\.(mp4|webm|mov)(\?|$)/i)) {
+          return `<div class="fp-media"><video src="${esc(url)}" controls preload="metadata" playsinline></video></div>`;
+        }
+        return `<div class="fp-media"><img src="${esc(url)}" alt="Медиа поста ${esc(item.headline || '')}" loading="lazy"></div>`;
+      }
+
+      function cardHtml(item) {
+        const rel = item.relevance || {};
+        const meta = [];
+        meta.push(`<span class="fp-pill ${statusClass(item.status)}">${esc(item.statusLabel || item.status)}</span>`);
+        meta.push(relevanceBadge(item));
+        if (item.rubricLabel || item.rubric) meta.push(`<span class="fp-chip">${esc(item.rubricLabel || item.rubric)}</span>`);
+        if (item.visualFormat) meta.push(`<span class="fp-chip">${esc(item.visualFormat)}</span>`);
+        if (item.signalScore != null) meta.push(`<span class="fp-chip">Signal ${esc(item.signalScore)}</span>`);
+        if (item.scheduledLabel || item.slotLabel) meta.push(`<span class="fp-chip">${esc(item.scheduledLabel || item.slotLabel)}</span>`);
+        if (item.origin === 'manual') meta.push('<span class="fp-chip">вручную</span>');
+        if (item.origin === 'ai') meta.push('<span class="fp-chip">ИИ</span>');
+        const preview = item.text || item.textPreview || shortText((item.post && item.post.post_html) || '');
+        const sourceLinks = (item.sourceUrls || []).slice(0, 3).map((url) => `<a class="fp-media-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(url.replace(/^https?:\/\//, '').slice(0, 60))}</a>`).join(' · ');
+        const actions = [];
+        actions.push(`<button class="fp-btn is-primary" type="button" data-fp-action="open-editor" data-id="${esc(item.id)}">Редактировать</button>`);
+        if (item.status === 'proposed' || item.status === 'failed') {
+          actions.push(`<button class="fp-btn is-accent" type="button" data-fp-action="queue" data-id="${esc(item.id)}">В очередь</button>`);
+          actions.push(`<button class="fp-btn" type="button" data-fp-action="publish" data-id="${esc(item.id)}">Опубликовать</button>`);
+        }
+        if (item.status === 'queued') {
+          actions.push(`<button class="fp-btn" type="button" data-fp-action="publish" data-id="${esc(item.id)}">Опубликовать сейчас</button>`);
+          actions.push(`<button class="fp-btn" type="button" data-fp-action="unqueue" data-id="${esc(item.id)}">Снять с очереди</button>`);
+        }
+        if (item.status === 'moderation') {
+          actions.push(`<button class="fp-btn is-primary" type="button" data-fp-action="publish-draft" data-id="${esc(item.id)}" data-draft="${esc(item.draftId || '')}">Опубликовать черновик</button>`);
+        }
+        if (['proposed', 'queued', 'moderation', 'failed', 'regenerating'].includes(item.status)) {
+          actions.push(`<button class="fp-btn is-danger" type="button" data-fp-action="skip" data-id="${esc(item.id)}" data-draft="${esc(item.draftId || '')}">Отклонить</button>`);
+        }
+        if (['proposed', 'failed', 'skipped'].includes(item.status)) {
+          actions.push(`<button class="fp-btn is-ghost" type="button" data-fp-action="remove" data-id="${esc(item.id)}">Удалить</button>`);
+        }
+        const reason = item.statusReason || rel.reason || '';
+        const error = item.lastError ? `<div class="fp-reason is-error"><strong>Ошибка:</strong> ${esc(item.lastError)}</div>` : '';
+        const draftInfo = item.hasPendingDraft ? '<span class="fp-chip">черновик ждёт решения в Telegram</span>' : '';
+        return `
+          <article class="fp-card" data-item-id="${esc(item.id)}">
+            <div class="fp-card-top">
+              <h4 class="fp-card-title">${esc(item.headline || 'Без заголовка')}</h4>
+            </div>
+            <div class="fp-card-meta">${meta.join('')}${draftInfo}</div>
+            ${mediaHtml(item)}
+            ${preview ? `<div class="fp-text">${esc(shortText(preview, 460))}</div>` : ''}
+            ${sourceLinks ? `<div class="fp-hint">Источники: ${sourceLinks}</div>` : ''}
+            ${reason ? `<div class="fp-reason"><strong>${esc(item.status === 'published' ? 'Почему опубликован:' : 'Статус:')}</strong> ${esc(reason)}${item.publishedAt ? ` · ${esc(fmtDate(item.publishedAt))}` : ''}</div>` : ''}
+            ${error}
+            <div class="fp-card-actions">${actions.join('')}</div>
+          </article>
+        `;
+      }
+
+      function findItem(id) {
+        const items = (state.snapshot && state.snapshot.items) || [];
+        return items.find((item) => item.id === id) || null;
+      }
+
+      function openEditor(id) {
+        const item = findItem(id);
+        if (!item) return;
+        state.editorItemId = id;
+        state.editorMedia = null;
+        $('fp-editor-title').textContent = item.headline || 'Редактор поста';
+        $('fp-editor-headline').value = item.headline || '';
+        const post = item.post || {};
+        $('fp-editor-text').value = post.post_html || item.text || '';
+        $('fp-editor-rubric').value = (post.rubric || item.rubric || 'market_fintech');
+        $('fp-editor-visual').value = (post.visual_format || item.visualFormat || 'plain_text');
+        $('fp-editor-ai').value = '';
+        $('fp-editor-ai-model').value = '';
+        $('fp-editor-image-prompt').value = '';
+        $('fp-editor-media-info').textContent = 'Можно загрузить своё изображение или видео — оно будет отправлено в Telegram.';
+        $('fp-editor-media').value = '';
+        $('fp-editor-status').textContent = '';
+        renderEditorMeta(item);
+        renderEditorMedia(item.media || {});
+        $('fp-editor').hidden = false;
+        document.body.style.overflow = 'hidden';
+        renderScheduleSide();
+      }
+
+      function renderEditorMeta(item) {
+        $('fp-editor-title').textContent = item.headline || 'Редактор поста';
+        const meta = [`<span class="fp-pill ${statusClass(item.status)}">${esc(item.statusLabel || item.status)}</span>`, relevanceBadge(item)];
+        if (item.rubricLabel || item.rubric) meta.push(`<span class="fp-chip">${esc(item.rubricLabel || item.rubric)}</span>`);
+        if (item.scheduledLabel || item.slotLabel) meta.push(`<span class="fp-chip">${esc(item.scheduledLabel || item.slotLabel)}</span>`);
+        if (item.origin) meta.push(`<span class="fp-chip">${esc(item.origin)}</span>`);
+        $('fp-editor-meta').innerHTML = meta.join('');
+        const reasonBox = $('fp-editor-reason');
+        const reason = item.statusReason || (item.relevance && item.relevance.reason) || '';
+        const error = item.lastError ? ` Ошибка: ${item.lastError}` : '';
+        if (reason || error) {
+          reasonBox.hidden = false;
+          reasonBox.innerHTML = `<strong>Пояснение:</strong> ${esc(reason + error)}`;
+        } else {
+          reasonBox.hidden = true;
+        }
+        const published = ['published', 'published_test'].includes(item.status);
+        $('fp-editor-publish').disabled = published || item.status === 'publishing';
+        $('fp-editor-queue').disabled = published || ['moderation', 'publishing'].includes(item.status);
+        $('fp-editor-unqueue').style.display = item.status === 'queued' ? '' : 'none';
+        $('fp-editor-remove').style.display = ['published', 'published_test', 'moderation'].includes(item.status) ? 'none' : '';
+      }
+
+      function renderEditorMedia(media) {
+        const box = $('fp-editor-media-preview');
+        const url = media && (media.url || media.ref) ? (media.url || media.ref) : '';
+        if (!url) {
+          box.hidden = true;
+          box.innerHTML = '';
+          return;
+        }
+        box.hidden = false;
+        const type = media.type || '';
+        if (type.startsWith('video') || /\.(mp4|webm|mov)(\?|$)/i.test(url)) {
+          box.innerHTML = `<video src="${esc(url)}" controls preload="metadata" playsinline></video>`;
+        } else {
+          box.innerHTML = `<img src="${esc(url)}" alt="Медиа поста" loading="lazy">`;
+        }
+      }
+
+      function closeEditor() {
+        state.editorItemId = null;
+        state.editorMedia = null;
+        $('fp-editor').hidden = true;
+        document.body.style.overflow = '';
+      }
+
+      async function fileToBase64(file) {
+        return await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = String(reader.result || '');
+            resolve(result.includes(',') ? result.slice(result.indexOf(',') + 1) : result);
+          };
+          reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function uploadMediaFile(file) {
+        const workerUrl = state.apiBase || (state.snapshot && state.snapshot.workerUrl) || '';
+        if (!workerUrl) throw new Error('Сначала укажите URL Worker в настройках');
+        if (!state.panelKey) throw new Error('Сначала укажите ключ доступа панели в настройках');
+        const base64 = await fileToBase64(file);
+        const result = await fetchJson(`${workerUrl}/panel/media`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({ name: file.name, mime: file.type || 'application/octet-stream', base64 }),
+        });
+        if (!result || !result.ok || !result.url) throw new Error((result && result.error) || 'Загрузка медиа не удалась');
+        return {
+          type: result.type || (String(result.mime || '').startsWith('video/') ? 'video' : 'image'),
+          ref: result.url,
+          url: result.url,
+          name: result.name || file.name,
+          mime: result.mime || file.type,
+        };
+      }
+
+      function setBusy(busy) {
+        state.busy = Boolean(busy);
+        document.querySelectorAll('#final-panel .fp-btn, #fp-editor .fp-btn').forEach((btn) => {
+          if (busy) {
+            btn.dataset.wasDisabled = btn.disabled ? '1' : '';
+            btn.disabled = true;
+          } else if (btn.dataset.wasDisabled !== undefined) {
+            btn.disabled = btn.dataset.wasDisabled === '1';
+            delete btn.dataset.wasDisabled;
+          }
+        });
+      }
+
+      async function callAction(action, payload, options) {
+        const opts = options || {};
+        const workerUrl = state.apiBase || (state.snapshot && state.snapshot.workerUrl) || '';
+        if (!workerUrl) {
+          toast('Сначала укажите URL Worker и ключ доступа в «Настройках».', true);
+          return { ok: false, error: 'worker_not_configured' };
+        }
+        if (!state.panelKey) {
+          toast('Введите ключ доступа панели в «Настройках».', true);
+          $('fp-settings').hidden = false;
+          return { ok: false, error: 'panel_key_required' };
+        }
+        if (state.busy) {
+          toast('Предыдущее действие ещё выполняется…');
+          return { ok: false, error: 'busy' };
+        }
+        setBusy(true);
+        try {
+          const result = await fetchJson(`${workerUrl}/panel/action`, {
+            method: 'POST',
+            headers: authHeaders(),
+            body: JSON.stringify({ action, payload: payload || {} }),
+          });
+          if (result && result.done) {
+            toast(opts.doneMessage || 'Готово');
+            await refresh();
+          } else if (result && result.accepted) {
+            toast(opts.acceptedMessage || 'Действие отправлено в обработку. Через несколько секунд нажмите «Обновить».');
+            setTimeout(refresh, 3500);
+            setTimeout(refresh, 9000);
+          } else {
+            toast('Действие принято');
+            setTimeout(refresh, 2500);
+          }
+          return result;
+        } catch (error) {
+          toast('Ошибка: ' + error.message, true);
+          return { ok: false, error: error.message };
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      function editorPayload() {
+        const payload = {
+          itemId: state.editorItemId,
+          headline: $('fp-editor-headline').value.trim(),
+          text_html: $('fp-editor-text').value,
+          rubric: $('fp-editor-rubric').value,
+          visualFormat: $('fp-editor-visual').value,
+        };
+        if (state.editorMedia) payload.media = state.editorMedia;
+        return payload;
+      }
+
+      async function saveEditor() {
+        const result = await callAction('edit_item', editorPayload(), {
+          acceptedMessage: 'Сохранение отправлено. Обновите панель через несколько секунд.',
+        });
+        if (result && result.accepted) $('fp-editor-status').textContent = 'Сохранение отправлено в обработку';
+      }
+
+      async function aiEdit() {
+        const instruction = $('fp-editor-ai').value.trim();
+        if (!instruction) {
+          toast('Опишите, что должна сделать нейросеть', true);
+          return;
+        }
+        $('fp-editor-status').textContent = 'Нейросеть дорабатывает пост…';
+        const payload = { itemId: state.editorItemId, instruction };
+        const model = $('fp-editor-ai-model').value.trim();
+        if (model) payload.model = model;
+        // Save current manual edits first so AI edits what the user sees.
+        const current = findItem(state.editorItemId);
+        const textChanged = current && ($('fp-editor-headline').value.trim() !== (current.headline || '') || $('fp-editor-text').value !== ((current.post && current.post.post_html) || current.text || ''));
+        if (textChanged) {
+          await callAction('edit_item', editorPayload(), { acceptedMessage: 'Сначала сохранены правки, затем запустится ИИ.' });
+          $('fp-editor-status').textContent = 'Правки отправлены, ИИ-доработка начнётся после сохранения. Нажмите «Обновить» через 10–20 секунд и повторите при необходимости.';
+          return;
+        }
+        const result = await callAction('ai_edit', payload, { acceptedMessage: 'ИИ-доработка запущена. Обновите панель через 15–40 секунд.' });
+        if (result && result.accepted) $('fp-editor-status').textContent = 'ИИ-доработка запущена в GitHub Actions';
+      }
+
+      async function editorRegenerate(kind) {
+        const item = findItem(state.editorItemId);
+        if (!item) return;
+        const payload = { itemId: state.editorItemId };
+        const model = $('fp-editor-ai-model').value.trim();
+        if (model) payload.model = model;
+        if (kind === 'cover') payload.image_prompt = $('fp-editor-image-prompt').value.trim();
+        const action = kind === 'text' ? 'regenerate_text' : kind === 'video' ? 'regenerate_video' : 'regenerate_cover';
+        const labels = { text: 'Перегенерация текста', cover: 'Генерация обложки', video: 'Генерация видео' };
+        $('fp-editor-status').textContent = labels[kind] + ' запущена…';
+        const result = await callAction(action, payload, { acceptedMessage: labels[kind] + ' запущена. Обновите панель через 15–30 секунд.' });
+        if (result && result.accepted) $('fp-editor-status').textContent = labels[kind] + ' выполняется в GitHub Actions';
+      }
+
+      async function editorPublish() {
+        const item = findItem(state.editorItemId);
+        if (!item) return;
+        const payload = { itemId: item.id };
+        if (item.draftId) payload.draftId = item.draftId;
+        const result = await callAction('publish_item', payload, { doneMessage: 'Опубликовано', acceptedMessage: 'Публикация запущена. Обновите панель через 15–30 секунд.' });
+        if (result && result.accepted) $('fp-editor-status').textContent = 'Публикация запущена в GitHub Actions';
+        if (result && result.done) closeEditor();
+      }
+
+      async function handleListItemAction(action, id, draftId) {
+        const item = findItem(id);
+        if (!item) return;
+        if (action === 'open-editor') { openEditor(id); return; }
+        if (action === 'queue') {
+          await callAction('queue_item', { itemId: id }, { acceptedMessage: 'Пост ставится в очередь. Обновите панель через несколько секунд.' });
+          return;
+        }
+        if (action === 'unqueue') {
+          await callAction('unqueue_item', { itemId: id }, { acceptedMessage: 'Пост возвращается в предложения.' });
+          return;
+        }
+        if (action === 'publish' || action === 'publish-draft') {
+          const payload = { itemId: id };
+          if (draftId || item.draftId) payload.draftId = draftId || item.draftId;
+          await callAction('publish_item', payload, { doneMessage: 'Опубликовано в Telegram', acceptedMessage: 'Публикация запущена. Обновите панель через 15–30 секунд.' });
+          return;
+        }
+        if (action === 'skip') {
+          const reason = 'Отклонено в панели';
+          await callAction('skip_item', { itemId: id, reason }, { acceptedMessage: 'Пост отклоняется.' });
+          return;
+        }
+        if (action === 'remove') {
+          if (!window.confirm('Удалить этот пост из панели?')) return;
+          await callAction('remove_item', { itemId: id }, { acceptedMessage: 'Удаление отправлено.' });
+        }
+      }
+
+      async function generateProposals() {
+        const count = Number($('fp-proposal-count').value || 2);
+        const result = await callAction('generate_proposals', { count }, {
+          acceptedMessage: 'Нейросеть генерирует предложения в GitHub Actions. Это может занять 1–3 минуты — нажмите «Обновить» позже.',
+        });
+        if (result && result.accepted) setTab('proposals');
+      }
+
+      function resetCreateForm() {
+        $('fp-new-headline').value = '';
+        $('fp-new-text').value = '';
+        $('fp-new-rubric').value = 'market_fintech';
+        $('fp-new-visual').value = 'kpi_card';
+        $('fp-new-cover').value = '';
+        $('fp-new-sub').value = '';
+        $('fp-new-media').value = '';
+        $('fp-new-media-info').textContent = 'Файл загрузится в Worker и заменит обложку.';
+        $('fp-new-media-preview').hidden = true;
+        $('fp-new-media-preview').innerHTML = '';
+        state.newMedia = null;
+        $('fp-new-status').textContent = '';
+      }
+
+      function createPayload(target) {
+        const media = state.newMedia ? Object.assign({}, state.newMedia) : undefined;
+        const payload = {
+          headline: $('fp-new-headline').value.trim(),
+          text: $('fp-new-text').value,
+          rubric: $('fp-new-rubric').value,
+          visualFormat: $('fp-new-visual').value,
+          cover: {
+            headline: $('fp-new-cover').value.trim() || $('fp-new-headline').value.trim(),
+            subheadline: $('fp-new-sub').value.trim(),
+          },
+          target,
+        };
+        if (media) payload.media = media;
+        return payload;
+      }
+
+      async function submitManual(target) {
+        if (!createPayload(target).headline || !createPayload(target).text.trim()) {
+          toast('Заполните заголовок и текст поста', true);
+          return;
+        }
+        const result = await callAction('create_manual', createPayload(target), {
+          acceptedMessage: target === 'proposal' ? 'Ручной пост сохраняется как предложение.' : target === 'queue' ? 'Пост ставится в очередь.' : 'Публикация запущена. Обновите панель через 15–30 секунд.',
+        });
+        if (result && (result.accepted || result.ok)) {
+          $('fp-new-status').textContent = 'Отправлено в обработку';
+          setTimeout(() => { resetCreateForm(); setTab(target === 'proposal' ? 'proposals' : 'queue'); }, 600);
+        }
+      }
+
+      function setTab(tab) {
+        state.tab = tab;
+        document.querySelectorAll('[data-fp-tab]').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.fpTab === tab);
+        });
+        const isCreate = tab === 'create';
+        $('fp-pane-main').style.display = isCreate ? 'none' : '';
+        $('fp-pane-create').classList.toggle('is-active', isCreate);
+        if (!isCreate) renderList();
+      }
+
+      function bindEvents() {
+        $('fp-settings-toggle').addEventListener('click', () => { $('fp-settings').hidden = !$('fp-settings').hidden; });
+        $('fp-settings-save').addEventListener('click', saveSettings);
+        $('fp-refresh').addEventListener('click', refresh);
+        document.querySelectorAll('[data-fp-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => setTab(btn.dataset.fpTab));
+        });
+        $('fp-generate').addEventListener('click', generateProposals);
+        $('fp-list').addEventListener('click', (event) => {
+          const btn = event.target.closest('[data-fp-action]');
+          if (!btn) return;
+          const action = btn.dataset.fpAction;
+          const id = btn.dataset.id || (btn.closest('[data-item-id]') && btn.closest('[data-item-id]').dataset.itemId);
+          handleListItemAction(action, id, btn.dataset.draft || '');
+        });
+        $('fp-new-proposal').addEventListener('click', () => submitManual('proposal'));
+        $('fp-new-queue').addEventListener('click', () => submitManual('queue'));
+        $('fp-new-publish').addEventListener('click', () => submitManual('publish'));
+        $('fp-new-media').addEventListener('change', async (event) => {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          $('fp-new-media-info').textContent = 'Загрузка файла…';
+          try {
+            const media = await uploadMediaFile(file);
+            state.newMedia = media;
+            $('fp-new-media-info').textContent = `Загружено: ${media.name || file.name}`;
+            $('fp-new-media-preview').hidden = false;
+            $('fp-new-media-preview').innerHTML = media.type === 'video'
+              ? `<video src="${esc(media.url)}" controls preload="metadata" playsinline></video>`
+              : `<img src="${esc(media.url)}" alt="Загруженное медиа" loading="lazy">`;
+          } catch (error) {
+            $('fp-new-media-info').textContent = 'Ошибка: ' + error.message;
+            state.newMedia = null;
+            toast('Не удалось загрузить файл: ' + error.message, true);
+          }
+        });
+        $('fp-editor-close').addEventListener('click', closeEditor);
+        $('fp-editor').addEventListener('click', (event) => { if (event.target === $('fp-editor')) closeEditor(); });
+        $('fp-editor-save').addEventListener('click', saveEditor);
+        $('fp-editor-ai-run').addEventListener('click', aiEdit);
+        $('fp-editor-regen-text').addEventListener('click', () => editorRegenerate('text'));
+        $('fp-editor-cover').addEventListener('click', () => editorRegenerate('cover'));
+        $('fp-editor-video').addEventListener('click', () => editorRegenerate('video'));
+        $('fp-editor-publish').addEventListener('click', editorPublish);
+        $('fp-editor-queue').addEventListener('click', async () => {
+          await callAction('edit_item', editorPayload(), { acceptedMessage: 'Сохранение перед постановкой в очередь.' });
+          const slotKey = $('fp-editor-slot').value;
+          const payload = { itemId: state.editorItemId };
+          if (slotKey) payload.slotKey = slotKey;
+          await callAction('queue_item', payload, { acceptedMessage: 'Пост ставится в очередь. Обновите панель через несколько секунд.' });
+        });
+        $('fp-editor-unqueue').addEventListener('click', async () => {
+          await callAction('unqueue_item', { itemId: state.editorItemId }, { acceptedMessage: 'Пост снимается с очереди.' });
+          closeEditor();
+        });
+        $('fp-editor-skip').addEventListener('click', async () => {
+          const item = findItem(state.editorItemId);
+          if (!item) return;
+          const payload = { itemId: item.id, reason: 'Отклонено в панели' };
+          if (item.draftId) payload.draftId = item.draftId;
+          await callAction('skip_item', payload, { acceptedMessage: 'Пост отклоняется.' });
+          closeEditor();
+        });
+        $('fp-editor-remove').addEventListener('click', async () => {
+          if (!window.confirm('Удалить этот пост из панели?')) return;
+          await callAction('remove_item', { itemId: state.editorItemId }, { acceptedMessage: 'Удаление отправлено.' });
+          closeEditor();
+        });
+        $('fp-editor-media').addEventListener('change', async (event) => {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          $('fp-editor-media-info').textContent = 'Загрузка файла…';
+          try {
+            const media = await uploadMediaFile(file);
+            state.editorMedia = media;
+            $('fp-editor-media-info').textContent = `Файл загружен: ${media.name || file.name}. Нажмите «Сохранить изменения».`;
+            renderEditorMedia(media);
+          } catch (error) {
+            $('fp-editor-media-info').textContent = 'Ошибка: ' + error.message;
+            toast('Не удалось загрузить файл: ' + error.message, true);
+          }
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && !$('fp-editor').hidden) closeEditor();
+        });
+      }
+
+      loadSettings();
+      bindEvents();
+      refresh();
+      window.setInterval(() => {
+        // Keep lightweight background refresh every 60 seconds unless editing.
+        if (!document.hidden && !state.loading && !state.busy && $('fp-editor').hidden) refresh();
+      }, 60000);
+    })();
+  </script>
+
 </body>
 </html>

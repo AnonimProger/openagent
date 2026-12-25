@@ -2,11 +2,12 @@ name: FinAl Planner Autopost
 
 on:
   schedule:
-    # Content-plan slots in Moscow time (UTC = MSK - 3).
-    - cron: "45 5 * * 1-5"     # 08:45 MSK Mon-Fri: main morning post
-    - cron: "0 10 * * 2-4"     # 13:00 MSK Tue-Thu: midday main post
-    - cron: "0 16 * * 0,1,3,5" # 19:00 MSK Sun/Mon/Wed/Fri: evening post, poll, digest
-    - cron: "0 9 * * 6"        # 12:00 MSK Sat: native poll
+    # Frequent heartbeat instead of one cron per slot: GitHub Actions can delay
+    # or drop a cron trigger by hours. The planner matches any due content-plan
+    # slot inside a 180-minute catch-up window and is idempotent via state.json.
+    - cron: "*/15 * * * *"
+  repository_dispatch:
+    types: [final_auto_slot]
   workflow_dispatch:
     inputs:
       target_channel:
@@ -40,7 +41,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: final-planner-autopost
+  group: final-fintech-autopost
   cancel-in-progress: false
 
 env:
@@ -58,6 +59,9 @@ jobs:
       post_kind: ${{ steps.plan.outputs.post_kind }}
       slot_label: ${{ steps.plan.outputs.slot_label }}
       slot_msk: ${{ steps.plan.outputs.slot_msk }}
+      slot_key: ${{ steps.plan.outputs.slot_key }}
+      scheduled_msk: ${{ steps.plan.outputs.scheduled_msk }}
+      scheduled_label: ${{ steps.plan.outputs.scheduled_label }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -212,11 +216,18 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
           TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
-          TARGET_CHANNEL: ${{ github.event_name == 'schedule' && 'main' || inputs.target_channel }}
-          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          TARGET_CHANNEL: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'main' || inputs.target_channel }}
+          DRY_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'false' || inputs.dry_run }}
           MODERATION_ENABLED: ${{ secrets.MODERATION_ENABLED || 'true' }}
           MODERATION_WORKER_URL: ${{ secrets.MODERATION_WORKER_URL }}
           MODERATION_SECRET: ${{ secrets.MODERATION_SECRET }}
+          PANEL_WORKER_URL: ${{ secrets.PANEL_WORKER_URL || secrets.MODERATION_WORKER_URL }}
+          FINAL_SLOT_KEY: ${{ needs.plan.outputs.slot_key }}
+          FINAL_SLOT_LABEL: ${{ needs.plan.outputs.slot_label }}
+          FINAL_SLOT_SCHEDULED_MSK: ${{ needs.plan.outputs.scheduled_msk }}
+          FINAL_SLOT_SCHEDULED_LABEL: ${{ needs.plan.outputs.scheduled_label }}
+          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
+          FINAL_SLOT_RUBRIC: ${{ needs.plan.outputs.rubric_hint }}
         run: |
           python fintech_bot/publisher.py \
             --post /tmp/fintech_post.json \
@@ -230,8 +241,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain fintech_bot/state.json)" ]; then
-            git add fintech_bot/state.json
+          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json fintech_bot/panel_media final_panel.json)" ]; then
+            git add fintech_bot/state.json fintech_bot/panel_store.json final_panel.json
+            if [ -d fintech_bot/panel_media ]; then git add fintech_bot/panel_media; fi
             git commit -m "chore(final): update state [skip ci]"
             git push || (git pull --rebase && git push)
           fi
@@ -362,11 +374,18 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
           TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
-          TARGET_CHANNEL: ${{ github.event_name == 'schedule' && 'main' || inputs.target_channel }}
-          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          TARGET_CHANNEL: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'main' || inputs.target_channel }}
+          DRY_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'false' || inputs.dry_run }}
           MODERATION_ENABLED: ${{ secrets.MODERATION_ENABLED || 'true' }}
           MODERATION_WORKER_URL: ${{ secrets.MODERATION_WORKER_URL }}
           MODERATION_SECRET: ${{ secrets.MODERATION_SECRET }}
+          PANEL_WORKER_URL: ${{ secrets.PANEL_WORKER_URL || secrets.MODERATION_WORKER_URL }}
+          FINAL_SLOT_KEY: ${{ needs.plan.outputs.slot_key }}
+          FINAL_SLOT_LABEL: ${{ needs.plan.outputs.slot_label }}
+          FINAL_SLOT_SCHEDULED_MSK: ${{ needs.plan.outputs.scheduled_msk }}
+          FINAL_SLOT_SCHEDULED_LABEL: ${{ needs.plan.outputs.scheduled_label }}
+          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
+          FINAL_SLOT_RUBRIC: ${{ needs.plan.outputs.rubric_hint }}
         run: |
           python fintech_bot/publisher.py \
             --post /tmp/fintech_post.json \
@@ -380,8 +399,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain fintech_bot/state.json)" ]; then
-            git add fintech_bot/state.json
+          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json fintech_bot/panel_media final_panel.json)" ]; then
+            git add fintech_bot/state.json fintech_bot/panel_store.json final_panel.json
+            if [ -d fintech_bot/panel_media ]; then git add fintech_bot/panel_media; fi
             git commit -m "chore(final): update state [skip ci]"
             git push || (git pull --rebase && git push)
           fi
@@ -507,11 +527,18 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
           TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
-          TARGET_CHANNEL: ${{ github.event_name == 'schedule' && 'main' || inputs.target_channel }}
-          DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run }}
+          TARGET_CHANNEL: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'main' || inputs.target_channel }}
+          DRY_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'false' || inputs.dry_run }}
           MODERATION_ENABLED: ${{ secrets.MODERATION_ENABLED || 'true' }}
           MODERATION_WORKER_URL: ${{ secrets.MODERATION_WORKER_URL }}
           MODERATION_SECRET: ${{ secrets.MODERATION_SECRET }}
+          PANEL_WORKER_URL: ${{ secrets.PANEL_WORKER_URL || secrets.MODERATION_WORKER_URL }}
+          FINAL_SLOT_KEY: ${{ needs.plan.outputs.slot_key }}
+          FINAL_SLOT_LABEL: ${{ needs.plan.outputs.slot_label }}
+          FINAL_SLOT_SCHEDULED_MSK: ${{ needs.plan.outputs.scheduled_msk }}
+          FINAL_SLOT_SCHEDULED_LABEL: ${{ needs.plan.outputs.scheduled_label }}
+          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
+          FINAL_SLOT_RUBRIC: ${{ needs.plan.outputs.rubric_hint }}
         run: |
           python fintech_bot/publisher.py \
             --post /tmp/fintech_post.json \
@@ -525,8 +552,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain fintech_bot/state.json)" ]; then
-            git add fintech_bot/state.json
+          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json fintech_bot/panel_media final_panel.json)" ]; then
+            git add fintech_bot/state.json fintech_bot/panel_store.json final_panel.json
+            if [ -d fintech_bot/panel_media ]; then git add fintech_bot/panel_media; fi
             git commit -m "chore(final): update state [skip ci]"
             git push || (git pull --rebase && git push)
           fi

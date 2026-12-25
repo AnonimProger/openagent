@@ -7,6 +7,7 @@ import argparse
 import html
 import json
 import logging
+import mimetypes
 import os
 import re
 import sys
@@ -18,6 +19,12 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import requests
+
+try:
+    import panel_store
+    import state_store
+except ImportError:  # pragma: no cover
+    from fintech_bot import panel_store, state_store  # type: ignore
 
 TRACKING_PARAMS = {"fbclid", "gclid", "yclid", "ref"}
 PHOTO_TEXT_LIMIT = 1000
@@ -199,23 +206,16 @@ def update_state(
     post: Optional[Dict[str, Any]],
     published: bool,
     now_iso: str,
-) -> None:
-    default_state = {
-        "seenUrls": [],
-        "telegramLastIds": {},
-        "publishedPosts": [],
-        "lastRunAt": None,
-        "lastPublishedAt": None,
-    }
-    state = load_json_file(state_path, default_state)
-    if not isinstance(state, dict):
-        state = default_state
-    for key, value in default_state.items():
-        state.setdefault(key, value)
-
-    dedup = config.get("dedup") or {}
-    max_urls = int(dedup.get("maxStoredUrls", 400))
-    max_topics = int(dedup.get("maxStoredTopics", 40))
+    *,
+    slot: Optional[Dict[str, Any]] = None,
+    status: Optional[str] = None,
+    reason: str = "",
+    draft_id: Optional[str] = None,
+    origin: str = "auto",
+    channel: str = "main",
+    post_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    state = state_store.ensure_state(state_store.load_state(state_path))
 
     new_tg = (candidates or {}).get("newTelegramLastIds") or {}
     tg_ids = dict(state.get("telegramLastIds") or {})
@@ -233,43 +233,60 @@ def update_state(
     state["telegramLastIds"] = tg_ids
 
     if published and post:
-        source_urls = post.get("source_urls") or []
-        if not isinstance(source_urls, list):
-            source_urls = []
-        seen = list(state.get("seenUrls") or [])
-        seen_set = set(seen)
-        normalized_urls: List[str] = []
-        for url in source_urls:
-            if not isinstance(url, str) or not url.strip():
-                continue
-            normalized = normalize_url(url)
-            if normalized and normalized not in normalized_urls:
-                normalized_urls.append(normalized)
-            if normalized and normalized not in seen_set:
-                seen.append(normalized)
-                seen_set.add(normalized)
-        state["seenUrls"] = seen[-max_urls:] if max_urls > 0 else []
-
-        cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
-        headline = cover.get("headline") or post.get("topic_fingerprint") or ""
-        posts = list(state.get("publishedPosts") or [])
-        posts.append(
-            {
-                "date": now_iso,
-                "rubric": post.get("rubric"),
-                "topic_fingerprint": post.get("topic_fingerprint"),
-                "headline": headline,
-                "urls": normalized_urls,
-                "modelUsed": post.get("modelUsed"),
-                "visualFormat": post.get("visual_format") or "kpi_card",
-                "signalScore": post.get("signal_score"),
-            }
+        state_store.append_published_post(
+            state,
+            config,
+            post,
+            now_iso,
+            slot=slot,
+            origin=origin,
+            reason=reason or "Опубликовано автоматически",
+            channel=channel,
+            post_id=post_id,
         )
-        state["publishedPosts"] = posts[-max_topics:] if max_topics > 0 else []
-        state["lastPublishedAt"] = now_iso
+    elif slot and status:
+        cover = post.get("cover") if isinstance((post or {}).get("cover"), dict) else {}
+        state_store.record_slot(
+            state,
+            slot["slotKey"],
+            status,
+            reason=reason or status,
+            slot=slot,
+            now_iso=now_iso,
+            origin=origin,
+            channel=channel,
+            draft_id=draft_id,
+            post_id=post_id,
+            headline=(post or {}).get("topic_fingerprint")
+            or cover.get("headline")
+            or reason,
+            rubric=(post or {}).get("rubric") or slot.get("rubric"),
+            visual_format=(post or {}).get("visual_format"),
+            signal_score=(post or {}).get("signal_score"),
+        )
 
     state["lastRunAt"] = now_iso
-    atomic_write_json(state_path, state)
+    state_store.save_state(state_path, state)
+    return state
+
+
+def refresh_panel_snapshot(
+    store_path: Path,
+    snapshot_path: Path,
+    state_path: Optional[Path] = None,
+    config_path: Optional[Path] = None,
+) -> None:
+    try:
+        panel_store.build_snapshot(
+            state_path or store_path.with_name("state.json"),
+            store_path,
+            config_path or store_path.with_name("config.json"),
+            snapshot_path,
+            worker_url=os.environ.get("PANEL_WORKER_URL", "").strip()
+            or os.environ.get("MODERATION_WORKER_URL", "").strip(),
+        )
+    except Exception as exc:  # noqa: BLE001 - dashboard snapshot must not break publishing
+        log.warning("Panel snapshot refresh skipped: %s", type(exc).__name__)
 
 
 def telegram_call(
@@ -296,11 +313,16 @@ def telegram_call(
     return False, sanitize_error_text(description or f"HTTP {response.status_code}", token)
 
 
+def _mime_for(path: Path, default: str) -> str:
+    return mimetypes.guess_type(str(path))[0] or default
+
+
 def send_photo(
     token: str, chat_id: str, cover_path: Path, caption: str
 ) -> Tuple[bool, str]:
     try:
         with cover_path.open("rb") as photo:
+            mime = _mime_for(cover_path, "image/png")
             return telegram_call(
                 token,
                 "sendPhoto",
@@ -309,7 +331,7 @@ def send_photo(
                     "caption": caption,
                     "parse_mode": "HTML",
                 },
-                files={"photo": (cover_path.name, photo, "image/png")},
+                files={"photo": (cover_path.name, photo, mime)},
                 timeout=40,
             )
     except OSError as exc:
@@ -335,6 +357,7 @@ def send_video(
 ) -> Tuple[bool, str]:
     try:
         with video_path.open("rb") as video:
+            mime = _mime_for(video_path, "video/mp4")
             return telegram_call(
                 token,
                 "sendVideo",
@@ -346,7 +369,7 @@ def send_video(
                     "width": "1200",
                     "height": "676",
                 },
-                files={"video": (video_path.name, video, "video/mp4")},
+                files={"video": (video_path.name, video, mime)},
                 timeout=90,
             )
     except OSError as exc:
@@ -395,8 +418,28 @@ def publish_to_telegram(
     post: Dict[str, Any],
     clean_html: str,
     cover_path: Path,
+    media_path: Optional[Path] = None,
+    media_type: Optional[str] = None,
 ) -> Tuple[bool, str]:
+    """Publish a post, optionally using a custom photo/video from the panel."""
     visual_format = str(post.get("visual_format") or "").strip()
+    if media_path is not None and media_path.is_file() and media_type in ("image", "video"):
+        plain = re.sub(r"<[^>]+>", "", clean_html).strip()
+        cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
+        headline = html.escape(str(cover.get("headline") or post.get("topic_fingerprint") or "FinAl")[:200])
+        sender = send_video if media_type == "video" else send_photo
+        if len(clean_html) <= PHOTO_TEXT_LIMIT:
+            ok, err = sender(token, chat_id, media_path, clean_html)
+            if ok:
+                return True, ""
+            log.warning("Custom media upload failed: %s; falling back to text", err)
+            return send_message(token, chat_id, clean_html)
+        ok, err = sender(token, chat_id, media_path, f"<b>{headline}</b>\n@StonksFinAl")
+        if ok:
+            ok_text, err_text = send_message(token, chat_id, clean_html)
+            return (True, "") if ok_text else (False, err_text)
+        log.warning("Custom media upload failed: %s; falling back to text", err)
+        return send_message(token, chat_id, clean_html)
     if visual_format == "plain_text":
         return send_message(token, chat_id, clean_html)
     if visual_format == "poll":
@@ -458,24 +501,36 @@ def submit_for_moderation(
     post: Dict[str, Any],
     clean_html: str,
     cover_path: Path,
+    *,
+    media_path: Optional[Path] = None,
+    media_type: Optional[str] = None,
+    slot: Optional[Dict[str, Any]] = None,
 ) -> Tuple[bool, str]:
     """Send a ready draft to the Cloudflare Worker for one-click approval."""
     import base64
 
     payload: Dict[str, Any] = {"post": post, "clean_html": clean_html}
-    for path in (cover_path, cover_path.with_suffix(".mp4")):
-        if path.is_file():
-            try:
-                if path.stat().st_size > 45 * 1024 * 1024:
-                    continue
-                payload["media_name"] = path.name
-                payload["media_mime"] = "video/mp4" if path.suffix == ".mp4" else "image/png"
-                payload["media_base64"] = base64.b64encode(path.read_bytes()).decode("ascii")
-                if path.suffix == ".mp4":
-                    payload["media_name"] = path.name
-                    break
-            except OSError:
+    if slot:
+        payload["slot_key"] = slot.get("slotKey")
+        payload["slot_label"] = slot.get("label") or slot.get("scheduledLabel")
+    candidates = []
+    if media_path is not None and media_path.is_file():
+        candidates.append((media_path, media_type))
+    candidates.extend([(cover_path.with_suffix(".mp4"), "video"), (cover_path, "image")])
+    for path, kind in candidates:
+        if not path.is_file():
+            continue
+        try:
+            if path.stat().st_size > 45 * 1024 * 1024:
                 continue
+            payload["media_name"] = path.name
+            payload["media_mime"] = _mime_for(
+                path, "video/mp4" if kind == "video" or path.suffix == ".mp4" else "image/png"
+            )
+            payload["media_base64"] = base64.b64encode(path.read_bytes()).decode("ascii")
+            break
+        except OSError:
+            continue
     try:
         response = requests.post(
             worker_url.rstrip("/") + "/draft",
@@ -512,6 +567,13 @@ def main() -> int:
     )
     parser.add_argument("--state", default=str(script_dir / "state.json"))
     parser.add_argument("--config", default=str(script_dir / "config.json"))
+    parser.add_argument("--panel-store", default=str(script_dir / "panel_store.json"))
+    parser.add_argument(
+        "--panel-output", default=str(script_dir.parent / "final_panel.json")
+    )
+    parser.add_argument("--media", default="", help="Optional custom photo/video path")
+    parser.add_argument("--media-type", default="", choices=("", "image", "video"))
+    parser.add_argument("--reason", default="", help="Human-readable publication reason")
     args = parser.parse_args()
 
     post_path = Path(args.post)
@@ -519,6 +581,10 @@ def main() -> int:
     candidates_path = Path(args.candidates)
     state_path = Path(args.state)
     config_path = Path(args.config)
+    panel_store_path = Path(args.panel_store)
+    panel_output_path = Path(args.panel_output)
+    media_path = Path(args.media) if args.media else None
+    media_type = args.media_type or ""
 
     config = load_json_file(config_path, {})
     post = load_json_file(post_path, {})
@@ -530,20 +596,40 @@ def main() -> int:
         log.error("TARGET_CHANNEL must be 'test' or 'main'")
         return 1
 
+    slot = state_store.slot_from_env()
+    origin = os.environ.get("FINAL_POST_ORIGIN", "").strip() or "auto"
+    reason = args.reason or os.environ.get("FINAL_PUBLISH_REASON", "").strip()
+    post_id = os.environ.get("FINAL_POST_ID", "").strip() or None
+    if slot and slot.get("slotKey") and post:
+        post["slotKey"] = slot["slotKey"]
+
     now_iso = datetime.now(timezone.utc).isoformat()
 
     if not post.get("should_post", False):
         skip_reason = post.get("skip_reason") or "skipped"
         print(f"skip_reason: {skip_reason}")
-        if (
-            not dry_run
-            and target == "main"
-            and not str(skip_reason).startswith(("legacy_schedule", "no_candidates", "signal_gate"))
-        ):
+        has_slot = bool(slot and slot.get("slotKey"))
+        legacy_skip = str(skip_reason).startswith(
+            ("legacy_schedule", "no_candidates", "signal_gate")
+        )
+        if not dry_run and target == "main" and (has_slot or not legacy_skip):
             update_state(
-                state_path, config, candidates, post, published=False, now_iso=now_iso
+                state_path,
+                config,
+                candidates,
+                post,
+                published=False,
+                now_iso=now_iso,
+                slot=slot,
+                status="skipped" if has_slot else None,
+                reason=skip_reason,
+                origin=origin,
+                post_id=post_id,
             )
-            log.info("State updated (lastRunAt, telegramLastIds)")
+            refresh_panel_snapshot(
+                panel_store_path, panel_output_path, state_path, config_path
+            )
+            log.info("State updated (lastRunAt, telegramLastIds%s)", ", slot skipped" if has_slot else "")
         return 0
 
     clean_html = sanitize_telegram_html(str(post.get("post_html") or ""))
@@ -555,6 +641,8 @@ def main() -> int:
         print(f"verifier_passed: {post.get('verifier_passed')}")
         print(f"post_html length: {len(clean_html)}")
         print(f"cover exists: {cover_path.is_file()}")
+        if media_path:
+            print(f"custom media: {media_type} {media_path.name} ({media_path.is_file()})")
         print("---")
         print(clean_html)
         return 0
@@ -568,12 +656,51 @@ def main() -> int:
             log.error("MODERATION_SECRET is required when MODERATION_WORKER_URL is set")
             return 1
         ok, result = submit_for_moderation(
-            worker_url, moderation_secret, post, clean_html, cover_path
+            worker_url,
+            moderation_secret,
+            post,
+            clean_html,
+            cover_path,
+            media_path=media_path,
+            media_type=media_type or None,
+            slot=slot,
         )
         if not ok:
             log.error("Moderation submission failed: %s", result)
             return 1
-        log.info("Submitted to moderation worker, awaiting approval (id=%s)", result)
+        draft_id = result
+        update_state(
+            state_path,
+            config,
+            candidates,
+            post,
+            published=False,
+            now_iso=now_iso,
+            slot=slot,
+            status="moderation_pending",
+            reason="Отправлено на премодерацию в FinAlTesting",
+            draft_id=draft_id,
+            origin=origin,
+            post_id=post_id,
+        )
+        try:
+            panel_store.register_moderation_item(
+                panel_store_path,
+                post,
+                clean_html,
+                draft_id,
+                slot=slot,
+                origin=origin,
+                snapshot_path=panel_output_path,
+                state_path=state_path,
+                config_path=config_path,
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Panel item registration skipped: %s", type(exc).__name__)
+            refresh_panel_snapshot(
+                panel_store_path, panel_output_path, state_path, config_path
+            )
+        log.info("Submitted to moderation worker, awaiting approval (id=%s)", draft_id)
         return 0
 
     token = os.environ.get("TG_BOT_TOKEN", "")
@@ -593,14 +720,42 @@ def main() -> int:
         )
         full_html = clean_html
 
-    ok, error = publish_to_telegram(token, chat_id, post, full_html, cover_path)
+    ok, error = publish_to_telegram(
+        token,
+        chat_id,
+        post,
+        full_html,
+        cover_path,
+        media_path=media_path,
+        media_type=media_type or None,
+    )
     if not ok:
         log.error("Telegram publish failed: %s", error)
         return 1
 
     if target == "main":
+        publish_reason = reason or (
+            "Опубликовано из очереди панели"
+            if origin == "panel_queue"
+            else "Опубликовано вручную из панели"
+            if origin == "panel_manual"
+            else "Опубликовано автоматически по расписанию"
+        )
         update_state(
-            state_path, config, candidates, post, published=True, now_iso=now_iso
+            state_path,
+            config,
+            candidates,
+            post,
+            published=True,
+            now_iso=now_iso,
+            slot=slot,
+            reason=publish_reason,
+            origin=origin,
+            channel="main",
+            post_id=post_id,
+        )
+        refresh_panel_snapshot(
+            panel_store_path, panel_output_path, state_path, config_path
         )
         log.info("Published to main channel and state updated")
     else:

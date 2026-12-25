@@ -91,10 +91,13 @@ class ConfigAndWorkflowTests(unittest.TestCase):
             workflow = yaml.safe_load(fh)
         self.assertIsInstance(workflow, dict)
         crons = [item["cron"] for item in workflow[True]["schedule"]]
-        self.assertEqual(
-            crons,
-            ["45 5 * * 1-5", "0 10 * * 2-4", "0 16 * * 0,1,3,5", "0 9 * * 6"],
-        )
+        self.assertEqual(crons, ["*/15 * * * *"])
+        dispatch = workflow[True]["repository_dispatch"]
+        self.assertIn("final_auto_slot", dispatch["types"])
+        self.assertEqual(workflow["concurrency"]["group"], "final-fintech-autopost")
+        plan = workflow["jobs"]["plan"]
+        for key in ("slot_key", "scheduled_msk", "scheduled_label"):
+            self.assertIn(key, plan["outputs"])
         jobs = workflow["jobs"]
         for job_name in ("plan", "attempt_1", "attempt_2", "attempt_3"):
             self.assertIn(job_name, jobs)
@@ -109,6 +112,9 @@ class ConfigAndWorkflowTests(unittest.TestCase):
             publish_env = publish.get("env", {})
             self.assertIn("MODERATION_WORKER_URL", publish_env)
             self.assertIn("MODERATION_SECRET", publish_env)
+            self.assertIn("PANEL_WORKER_URL", publish_env)
+            self.assertIn("FINAL_SLOT_KEY", publish_env)
+            self.assertIn("FINAL_SLOT_SCHEDULED_LABEL", publish_env)
             for step in steps:
                 step_text = json.dumps(step, ensure_ascii=False)
                 if "TG_BOT_TOKEN" in step_text:

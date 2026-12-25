@@ -1,11 +1,25 @@
 {
-  "id": "f46d7fad-2e2c-4327-997f-a9c6107986f4",
-  "mode": "chat",
+  "mode": "edit",
   "status": "ok",
-  "reply": "Проверил код и фактические запуски в GitHub Actions на 25.12 около 20:10 МСК.\n\nПо коду логика автозапуска корректна:\n- FinAl Planner Autopost активен, блок schedule на месте: 4 cron-расписания дают 13 слотов в неделю и совпадают с SCHEDULE в fintech_bot/planner.py (Пн–Пт 08:45, Вт–Чт 13:00, Вс/Пн/Ср/Пт 19:00, Сб 12:00 МСК).\n- Для schedule workflow передаёт auto/force=false, TARGET_CHANNEL=main, DRY_RUN=false, FINAL_SCHEDULE_CONTROL=true. planner.py выбирает слот в окне от −5 до +100 минут; если тик опоздал сильнее, вернёт outside_schedule_window и пост не выйдет. В остальном цепочка plan → attempt_1/2/3 → публикация рабочая.\n- Нюанс: planner не сверяется с state.json на «этот слот уже опубликован». При ручном запуске force выбирает ближайший слот, поэтому повторные ручные запуски в один вечер могут дать ещё один пост (защита только на уровне дедупа источников/тем в генерации).\n\nПо факту самостоятельный запуск сейчас не подтверждается:\n- У FinAl Planner Autopost всего 2 запуска, и оба — workflow_dispatch от AnonimProger: 17:02 UTC (20:02 МСК) и 17:08 UTC (20:08 МСК). Ни одного запуска с event=schedule нет.\n- Плановый слот 19:00 МСК (16:00 UTC) сам не стартовал. Сейчас уже больше 70 минут задержки; окно для этого слота закрывается в 20:40 МСК (17:40 UTC), так что даже если GitHub его досрочно запустит, он может быть уже отброшен как outside_schedule_window.\n- FinAl Longread Draft с пятничным cron 15:00 UTC (18:00 МСК) тоже не имел schedule-запуска — только ручной в 17:06 UTC.\n- Единственный schedule-запуск за всю историю репозитория — старый FinAl Autopost в 15:54 UTC по утреннему cron 08:30 UTC, то есть с задержкой около 7 часов 24 минут. Старый workflow сейчас disabled_manually.\n\nВывод: код к самостоятельному запуску готов, но планировщик GitHub в этом репозитории фактически сильно опаздывает или пропускает cron-тики. На 25.12 автономных запусков Planner не было, поэтому «само сейчас» он не запустился. Следующий плановый слот — суббота 12:00 МСК (09:00 UTC 26.12); если и он не появится, автономность придётся чинить на стороне GitHub/расписания либо запускать вручную. Текущий запуск в 20:08 МСК — ручной workflow_dispatch, а не признак автозапуска. Файлы проекта я не изменял, записан только last_reply.json.",
-  "model": "opencode/deepseek-v4.1-flash-free",
-  "agent": "build",
-  "attemptsUsed": 1,
-  "runId": 51819422921,
-  "completedAt": "2026-12-25T17:09:40.168Z"
+  "reply": "Реализована полноценная панель управления FinAl и устойчивый автопостинг:\n\n1. Идемпотентный планировщик и состояние: добавлен state_store.py (слоты, история статусов, дедупликация публикаций), planner.py теперь учитывает state.json и очередь panel_store.json, поддерживает catch-up окно 180 минут, force/allow-repeat и выдаёт slot_key/scheduled_msk/scheduled_label.\n\n2. Хранилище панели: panel_store.py хранит предложения ИИ, очередь, ручные посты и историю; формирует публичный снимок final_panel.json с расписанием, статусами, причинами, актуальностью, медиа и статистикой; поддерживает оверлей статусов из state.json и синтетические записи по опубликованным постам.\n\n3. Управление из панели: добавлен control.py с действиями generate_proposals, create_manual, edit_item, ai_edit, regenerate_text, regenerate_cover, regenerate_video, queue_item, unqueue_item, skip_item, remove_item, publish_item, refresh, а также обработкой callback'ов Telegram (final_published/final_skipped/final_regenerate), тиком очереди, preflight-режимом для экономии ресурсов и генерацией обложек/видео/публикацией через publisher.py. Добавлен ai_editor.py для ИИ-доработки текста по просьбе пользователя.\n\n4. publisher.py интегрирован с state_store/panel_store: сохраняет слоты и статусы (moderation_pending, skipped, published), причины, draft_id, origin, поддерживает кастомные фото/видео и записывает снимок панели.\n\n5. GitHub Actions: final-planner.yml переведён на частый cron */15 и repository_dispatch final_auto_slot, передаёт слот в публикацию и коммитит state.json/panel_store.json/final_panel.json/panel_media. Добавлен final-control.yml для действий панели, callback'ов Worker и тика очереди с общей concurrency-группой и preflight-условиями установки зависимостей/OpenCode/ffmpeg.\n\n6. Cloudflare Worker расширен: CORS, /panel/state, /panel/action, /panel/media (загрузка/раздача с Range), авторизация PANEL_SECRET с fallback на MODERATION_SECRET, передача slot_key/item_id в черновики и callback'и, автодиспетчеризация слотов контент-плана и due-очереди через repository_dispatch. Обновлены wrangler.toml и README.\n\n7. Сайт: в index.html вне защищённого блока #ai-chat встроена секция #final-panel с вкладками «Предложения ИИ», «Очередь», «Расписание», «История», «Создать пост», редактором с ИИ-доработкой, перегенерацией текста/обложки/видео, загрузкой фото/видео, ручным созданием и публикацией, настройками Worker URL и ключа. Без Worker панель работает в режиме просмотра последнего снимка.\n\n8. Тесты: обновлён test_smoke.py под новое расписание и добавлен test_panel.py (state_store, panel_store, действия control, preflight, workflow, встраивание панели, Worker API). Все 56 тестов проходят, синтаксис Worker проверен node --check. Защищённые файлы не изменялись.",
+  "changed_files": [
+    "fintech_bot/state_store.py",
+    "fintech_bot/panel_store.py",
+    "fintech_bot/planner.py",
+    "fintech_bot/publisher.py",
+    "fintech_bot/ai_editor.py",
+    "fintech_bot/control.py",
+    "fintech_bot/test_smoke.py",
+    "fintech_bot/test_panel.py",
+    "fintech_bot/panel_store.json",
+    "fintech_bot/panel_media/.gitkeep",
+    "final_panel.json",
+    ".github/workflows/final-planner.yml",
+    ".github/workflows/final-control.yml",
+    "cloudflare/final_moderation_worker/src/index.js",
+    "cloudflare/final_moderation_worker/wrangler.toml",
+    "cloudflare/final_moderation_worker/README.md",
+    "index.html"
+  ],
+  "note": "Вручную: задеплойте Cloudflare Worker (wrangler deploy), убедитесь, что заданы секреты PANEL_SECRET (или MODERATION_SECRET), GITHUB_TOKEN с actions: write, GITHUB_REPO в wrangler.toml, а в GitHub Secrets — PANEL_WORKER_URL (или MODERATION_WORKER_URL), MODERATION_SECRET, TG_BOT_TOKEN/TG_CHANNEL_ID/TG_TEST_CHANNEL_ID и ключ LLM/OpenCode для ИИ-действий. Затем откройте панель на сайте, укажите URL Worker и ключ в «Настройках» и нажмите «Обновить». Для ручной проверки автопостинга запустите final-planner.yml или дождитесь ближайшего слота."
 }
