@@ -1,30 +1,11 @@
 {
-  "id": "",
-  "mode": "edit",
+  "id": "407e8a24-51d2-42d4-8d97-c316892beece",
+  "mode": "chat",
   "status": "ok",
-  "reply": "Реализована архитектура FinAl v2 по контент-плану и дорожной карте (в пределах разрешённых файлов):\n- Кластеризация и шлюз значимости: добавлен fintech_bot/clusterer.py (кросс-языковые кластеры по алиасам сущностей и TF-IDF, SignalScore 0–100, пропуск слота без LLM при <50, флагман при >=70), интегрирован в collector.py; в payload появились clusters, maxSignalScore, signalGatePassed.\n- Полный текст и рыночные данные: добавлены extractor.py (trafilatura + BeautifulSoup-фолбэк) и enricher.py (MOEX ISS, ЦБ РФ, FRED CSV, SEC EDGAR XBRL, CoinGecko Demo, Finnhub Free; yfinance не используется).\n- Верификация: добавлен verifier.py (regex-сверка всех чисел с нормализацией единиц «млрд/млн/%», анти-слоп линтер, проверка Markdown/HTML-баланса/длины/ссылок); generate_post.py получил доступ к полному тексту и marketData, цикл самокоррекции до 2 итераций, флаг verifier_passed и отмену публикации при провале.\n- Визуальные форматы: добавлен visual_router.py (MP4-график 5 сек через matplotlib+ffmpeg с фолбэком на PNG, PNG-график, KPI-карточка, чистый текст, опрос; правило антимонотонности ≤2 одинаковых формата подряд); cover_generator.py и publisher.py поддерживают video_chart, plain_text, sendPoll и отправку видео.\n- Премодерация и атрибуция: добавлен Cloudflare Worker cloudflare/final_moderation_worker (проверка secret token и ADMIN_TG_USER_IDS, answerCallbackQuery, кнопки pub/reg/skp/txt, кэш file_id в KV, Cron каждые 15 минут с асимметричным таймаутом 90/120 минут, chat_member-атрибуция по именным invite-ссылкам через createChatInviteLink); publisher.py умеет отправлять черновик в Worker через /draft.\n- Самооптимизация и внешняя воронка: добавлены analytics_feedback.py (парсинг t.me/s/StonksFinAl, ERR48/ERV/R-индекс, EMA alpha=0.25, шаг ±4 п.п., холодный старт >=5 постов, полы исследования, нормализация суммы весов) и longread_draft.py (еженедельный черновик лонгрида и 5 заголовков под Хабр/VC.ru/Smart-Lab без автопубликации). Добавлены workflow final-analytics.yml (Вс 22:00 МСК) и final-longread.yml (Пт 18:00 МСК).\n- Контент-план и редакция: обновлены config.json (веса 30/25/25/10, contentPlan с опросами и дайджестом, signals/visual/verifier/moderation/analytics, официальные RSS/Google News и Telegram только как индикатор резонанса, externalFunnels с запретами РФ с 01.01.2027), editorial_prompt.md, requirements.txt (trafilatura, lxml), README.md и документация Worker.\n- Тесты: добавлен fintech_bot/test_v2.py (27 офлайн-тестов: кластеризация, SignalScore, верификатор, парсеры API, аналитика весов, визуальный роутер, лонгрид, конфиг); fintech_bot/test_smoke.py (13 тестов) и новые тесты проходят.",
-  "changed_files": [
-    "fintech_bot/collector.py",
-    "fintech_bot/clusterer.py",
-    "fintech_bot/extractor.py",
-    "fintech_bot/enricher.py",
-    "fintech_bot/verifier.py",
-    "fintech_bot/visual_router.py",
-    "fintech_bot/generate_post.py",
-    "fintech_bot/cover_generator.py",
-    "fintech_bot/publisher.py",
-    "fintech_bot/analytics_feedback.py",
-    "fintech_bot/longread_draft.py",
-    "fintech_bot/config.json",
-    "fintech_bot/editorial_prompt.md",
-    "fintech_bot/requirements.txt",
-    "fintech_bot/README.md",
-    "fintech_bot/test_v2.py",
-    ".github/workflows/final-analytics.yml",
-    ".github/workflows/final-longread.yml",
-    "cloudflare/final_moderation_worker/src/index.js",
-    "cloudflare/final_moderation_worker/wrangler.toml",
-    "cloudflare/final_moderation_worker/README.md"
-  ],
-  "note": "Защищённый .github/workflows/fintech-autopost.yml не изменялся: расписание (сейчас 11:30/19:30 МСК) и передачу MODERATION_ENABLED/MODERATION_WORKER_URL/MODERATION_SECRET в шаг Publish to Telegram нужно поправить вручную владельцу репозитория. Для MP4 нужен ffmpeg (на ubuntu-latest есть); при его отсутствии роутер откатывается на PNG. Для Worker нужно создать KV namespace, прописать секреты и setWebhook с allowed_updates callback_query/chat_member/my_chat_member. Тексты постов, сгенерированные LLM, стоит проверить на первом тестовом запуске (dry_run=true, target_channel=test)."
+  "reply": "Пост в основной канал/группу не ушёл, потому что ни один запуск FinAl Autopost не публиковал в main.\n\nЧто показывают логи и состояние репозитория:\n- Всего было два запуска workflow, оба ручные (workflow_dispatch) 24.12.2026: первый — с dry_run=true (только предпросмотр, в Telegram ничего не отправлялось), второй — с target_channel=test, и пост успешно ушёл в тестовый канал (в логе: «Published to test channel (state not changed)»).\n- Запусков по расписанию (schedule) пока нет ни одного, хотя cron стоит на 08:30 и 16:30 UTC (11:30 и 19:30 МСК). Слот 08:30 UTC 25.12 не отработал — вероятно, GitHub задержал или пропустил плановый запуск; стоит проверить вкладку Actions.\n- `fintech_bot/state.json` пустой (`publishedPosts: []`, `lastRunAt: null`) — это подтверждает, что в main публикаций ещё не было: state обновляется только при успешной публикации в main.\n- Отдельно: премодерация в FinAlTesting сейчас не сработает даже при запуске в main, потому что workflow не передаёт в шаг «Publish to Telegram» переменные `MODERATION_ENABLED`, `MODERATION_WORKER_URL`, `MODERATION_SECRET`, а `publisher.py` проверяет именно переменную окружения `MODERATION_ENABLED` (в `config.json` она тоже `false`). Это защищённый файл, его нужно поправить вручную.\n\nКак отправить пост сейчас: запустить Actions → FinAl Autopost → Run workflow, выбрать `target_channel = main`, `dry_run = false`. Либо дождаться планового запуска (11:30/19:30 МСК), предварительно проверив, что расписание действительно срабатывает. Если нужны слоты 08:45 / 13:00 / 19:00 МСК, как задумано в README, cron в `.github/workflows/fintech-autopost.yml` тоже нужно поправить вручную.",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "agent": "build",
+  "attemptsUsed": 1,
+  "runId": 51770913751,
+  "completedAt": "2026-12-25T10:32:41.234Z"
 }
