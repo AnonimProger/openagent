@@ -89,10 +89,11 @@
   "visual": {
     "antiMonotonyMaxRepeat": 2,
     "video": {
-      "fps": 4,
-      "seconds": 5,
-      "width": 1200,
-      "height": 675
+      "fps": 24,
+      "seconds": 6,
+      "summarySeconds": 1.5,
+      "width": 1280,
+      "height": 720
     },
     "chartMinPoints": 3,
     "videoMinPoints": 10,

@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Offline tests for the FinAl control panel backend and workflow wiring."""
+"""Offline tests for FinAl Studio backend (Pages Functions) and workflows."""
 
 from __future__ import annotations
 
 import json
+import os
+import re
 import sys
 import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import yaml
 
@@ -81,239 +85,482 @@ class StateStoreTests(unittest.TestCase):
 
 
 class PanelStoreTests(unittest.TestCase):
-    def test_snapshot_contains_schedule_and_relevance(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            state_path = Path(tmp) / "state.json"
-            store_path = Path(tmp) / "store.json"
-            snap_path = Path(tmp) / "snap.json"
-            store = panel_store.load_store(store_path)
-            item = control.action_create_manual(
-                {
-                    "headline": "Тестовая новость",
-                    "text": "Первая строка\n\nВторая строка",
-                    "rubric": "market_fintech",
-                    "visualFormat": "plain_text",
-                },
-                config=load_config(),
-                config_path=BOT_DIR / "config.json",
-                state_path=state_path,
-                store_path=store_path,
-                snapshot_path=snap_path,
-                media_dir=Path(tmp) / "media",
-                now=datetime.fromisoformat("2026-12-21T04:50:00+00:00"),
-            )["item"]
-            self.assertEqual(item["status"], "proposed")
-            self.assertEqual(item["post"]["rubric"], "market_fintech")
-            self.assertIn("Первая строка", item["post"]["post_html"])
-            snap = json.loads(snap_path.read_text(encoding="utf-8"))
-            self.assertTrue(snap["items"])
-            self.assertTrue(snap["schedule"])
-            self.assertIn("relevance", snap["items"][0])
-            self.assertTrue(any(slot["slot_key"].endswith("mon_morning") for slot in snap["schedule"]))
-            self.assertIn("stats", snap)
+    def test_manual_draft_enrichment_and_schedule(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        state = state_store.load_state(Path("/nonexistent/state.json"))
+        store = panel_store.load_store(Path("/nonexistent/store.json"))
+        created = control.action_create_manual(
+            {
+                "headline": "Тестовая новость",
+                "text": "Первая строка\n\nВторая строка",
+                "rubric": "market_fintech",
+                "visualFormat": "plain_text",
+            },
+            config=load_config(),
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(created["status"], "draft")
+        self.assertEqual(created["post"]["rubric"], "market_fintech")
+        self.assertIn("Первая строка", created["post"]["post_html"])
+        self.assertTrue(created["history"])
+        self.assertEqual(created["history"][-1]["status"], "draft")
+        self.assertEqual(len(store["items"]), 1)
+
+        enriched = panel_store.enrich_item(
+            created,
+            now=now,
+            published=panel_store.published_fingerprints(state),
+        )
+        self.assertEqual(enriched["status"], "draft")
+        self.assertTrue(enriched["statusLabel"])
+        self.assertEqual(enriched["relevance"]["level"], "actual")
+        self.assertTrue(enriched["relevance"]["relevant"])
+
+        schedule = panel_store.schedule_overview(state, store, now=now)
+        self.assertTrue(schedule)
+        self.assertTrue(any(slot["slot_key"].endswith("mon_morning") for slot in schedule))
+
+    def test_relevance_levels_and_duplicate_stale(self):
+        base = {
+            "id": "rel-1",
+            "status": "draft",
+            "createdAt": "2026-12-21T00:00:00+00:00",
+            "post": {"topic_fingerprint": "Тема для проверки"},
+            "headline": "Тема для проверки",
+        }
+        actual = panel_store.relevance_for(base, now=datetime.fromisoformat("2026-12-21T10:00:00+00:00"))
+        self.assertEqual(actual["level"], "actual")
+        aging = panel_store.relevance_for(base, now=datetime.fromisoformat("2026-12-21T20:00:00+00:00"))
+        self.assertEqual(aging["level"], "aging")
+        stale = panel_store.relevance_for(base, now=datetime.fromisoformat("2026-12-23T12:00:00+00:00"))
+        self.assertEqual(stale["level"], "stale")
+        self.assertFalse(stale["relevant"])
+
+        duplicate = panel_store.relevance_for(
+            base,
+            now=datetime.fromisoformat("2026-12-21T01:00:00+00:00"),
+            published={"тема для проверки"},
+        )
+        self.assertEqual(duplicate["level"], "stale")
+        self.assertFalse(duplicate["relevant"])
 
 
 class ControlActionTests(unittest.TestCase):
-    def _ctx(self, tmp: str):
-        root = Path(tmp)
-        return dict(
-            config=load_config(),
-            config_path=BOT_DIR / "config.json",
-            state_path=root / "state.json",
-            store_path=root / "store.json",
-            snapshot_path=root / "snap.json",
-            media_dir=root / "media",
+    def _memory(self):
+        return (
+            state_store.load_state(Path("/nonexistent/state.json")),
+            panel_store.load_store(Path("/nonexistent/store.json")),
         )
 
     def test_manual_queue_edit_unqueue_skip_remove(self):
         now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
-        with tempfile.TemporaryDirectory() as tmp:
-            ctx = self._ctx(tmp)
-            created = control.action_create_manual(
-                {
-                    "headline": "Заголовок",
-                    "text": "Текст",
-                    "rubric": "market_fintech",
-                    "visualFormat": "plain_text",
-                },
-                now=now,
-                **ctx,
-            )
-            item_id = created["item"]["id"]
-            edited = control.action_edit_item(
-                {"itemId": item_id, "headline": "Новый заголовок", "text": "Новый текст"},
-                now=now,
-                **ctx,
-            )
-            self.assertEqual(edited["item"]["headline"], "Новый заголовок")
-            self.assertIn("Новый текст", edited["item"]["post"]["post_html"])
+        config = load_config()
+        state, store = self._memory()
 
-            queued = control.action_queue_item({"itemId": item_id}, now=now, **ctx)
-            self.assertEqual(queued["item"]["status"], "queued")
-            self.assertEqual(queued["item"]["slotKey"], "2026-12-21:mon_morning")
+        created = control.action_create_manual(
+            {
+                "headline": "Заголовок",
+                "text": "Текст",
+                "rubric": "market_fintech",
+                "visualFormat": "plain_text",
+            },
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )
+        item_id = created["item"]["id"]
+        edited = control.action_edit_item(
+            {"itemId": item_id, "headline": "Новый заголовок", "text": "Новый текст"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )
+        self.assertEqual(edited["item"]["headline"], "Новый заголовок")
+        self.assertIn("Новый текст", edited["item"]["post"]["post_html"])
 
-            unqueued = control.action_unqueue_item({"itemId": item_id}, now=now, **ctx)
-            self.assertEqual(unqueued["item"]["status"], "proposed")
-            self.assertNotIn("slotKey", unqueued["item"])
+        queued = control.action_queue_item(
+            {"itemId": item_id}, config=config, state=state, store=store, now=now
+        )
+        self.assertEqual(queued["item"]["status"], "queued")
+        self.assertEqual(queued["item"]["slotKey"], "2026-12-21:mon_morning")
 
-            queued = control.action_queue_item({"itemId": item_id}, now=now, **ctx)
-            skipped = control.action_skip_item(
-                {"itemId": item_id, "reason": "Не подходит"}, now=now, **ctx
-            )
-            self.assertEqual(skipped["item"]["status"], "skipped")
-            state = state_store.load_state(ctx["state_path"])
-            self.assertEqual(state["slots"]["2026-12-21:mon_morning"]["status"], "skipped")
-            removed = control.action_remove_item({"itemId": item_id}, now=now, **ctx)
-            self.assertTrue(removed["ok"])
+        unqueued = control.action_unqueue_item(
+            {"itemId": item_id}, config=config, store=store, now=now
+        )
+        self.assertEqual(unqueued["item"]["status"], "draft")
+        self.assertNotIn("slotKey", unqueued["item"])
+
+        control.action_queue_item(
+            {"itemId": item_id}, config=config, state=state, store=store, now=now
+        )
+        skipped = control.action_skip_item(
+            {"itemId": item_id, "reason": "Не подходит"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )
+        self.assertEqual(skipped["item"]["status"], "skipped")
+        self.assertEqual(state["slots"]["2026-12-21:mon_morning"]["status"], "skipped")
+        removed = control.action_remove_item(
+            {"itemId": item_id}, config=config, store=store
+        )
+        self.assertTrue(removed["ok"])
+        self.assertEqual(store["items"], [])
 
     def test_manual_queue_with_explicit_slot_and_conflict(self):
         now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
-        with tempfile.TemporaryDirectory() as tmp:
-            ctx = self._ctx(tmp)
-            first = control.action_create_manual(
-                {"headline": "A", "text": "A", "target": "queue", "slotKey": "2026-12-21:mon_morning"},
+        config = load_config()
+        state, store = self._memory()
+        first = control.action_create_manual(
+            {"headline": "A", "text": "A", "target": "queue", "slotKey": "2026-12-21:mon_morning"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(first["status"], "queued")
+        second = control.action_create_manual(
+            {"headline": "B", "text": "B"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        with self.assertRaises(control.ControlError):
+            control.action_queue_item(
+                {"itemId": second["id"], "slotKey": "2026-12-21:mon_morning"},
+                config=config,
+                state=state,
+                store=store,
                 now=now,
-                **ctx,
-            )["item"]
-            self.assertEqual(first["status"], "queued")
-            second = control.action_create_manual(
-                {"headline": "B", "text": "B"}, now=now, **ctx
-            )["item"]
-            with self.assertRaises(control.ControlError):
-                control.action_queue_item(
-                    {"itemId": second["id"], "slotKey": "2026-12-21:mon_morning"},
-                    now=now,
-                    **ctx,
-                )
+            )
 
     def test_tick_expires_stale_queue_item(self):
         now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
         with tempfile.TemporaryDirectory() as tmp:
-            ctx = self._ctx(tmp)
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            state = state_store.load_state(state_path)
+            store = panel_store.load_store(store_path)
             created = control.action_create_manual(
                 {"headline": "A", "text": "A", "target": "queue", "slotKey": "2026-12-21:mon_morning"},
+                config=config,
+                state=state,
+                store=store,
                 now=now,
-                **ctx,
             )["item"]
+            panel_store.save_store(store_path, store, now)
+            state_store.save_state(state_path, state)
             late = datetime.fromisoformat("2026-12-21T12:00:00+00:00")
-            result = control.action_tick(now=late, **ctx)
-            self.assertEqual(result["expired"], [created["id"]])
-            store = panel_store.load_store(ctx["store_path"])
-            item = panel_store.find_item(store, created["id"])
+            result = control.run_action(
+                "action_tick",
+                {},
+                config=config,
+                config_path=BOT_DIR / "config.json",
+                state_path=state_path,
+                store_path=store_path,
+                now=late,
+            )
+            self.assertIn(created["id"], result["expired"])
+            saved = panel_store.load_store(store_path)
+            item = panel_store.find_item(saved, created["id"])
             self.assertEqual(item["status"], "skipped")
             self.assertIn("истёк", item["statusReason"])
 
-    def test_preflight_flags_llm_and_media(self):
+    def test_preflight_flags_and_event_resolution(self):
+        args = SimpleNamespace(
+            event="",
+            payload="",
+            action="",
+            item_id="",
+            request_id="",
+            target="",
+            channel="",
+            model="",
+        )
+        tick = control.preflight("final_panel_tick", {}, "action_tick", args)
+        self.assertTrue(tick["should_run"])
+        self.assertTrue(tick["needs_telegram"])
+        self.assertFalse(tick["needs_llm"])
+        self.assertFalse(tick["needs_media"])
+        self.assertEqual(tick["event"], "final_panel_tick")
+
+        llm = control.preflight(
+            "final_panel_action", {"action": "ai_edit"}, "ai_edit", args
+        )
+        self.assertTrue(llm["needs_llm"])
+        self.assertFalse(llm["needs_telegram"])
+        self.assertFalse(llm["needs_media"])
+
+        video = control.preflight(
+            "final_panel_action", {"action": "regenerate_video"}, "regenerate_video", args
+        )
+        self.assertTrue(video["needs_llm"])
+        self.assertTrue(video["needs_media"])
+        self.assertFalse(video["needs_telegram"])
+
+        publish = control.preflight(
+            "final_panel_action", {"action": "publish_now"}, "publish_now", args
+        )
+        self.assertTrue(publish["needs_media"])
+        self.assertTrue(publish["needs_telegram"])
+        self.assertFalse(publish["needs_llm"])
+
+        refresh = control.preflight("final_panel_action", {"action": "refresh"}, "refresh", args)
+        self.assertFalse(refresh["should_run"])
+
+        unknown = control.preflight("final_panel_action", {"action": "nope"}, "nope", args)
+        self.assertFalse(unknown["should_run"])
+        self.assertIn("unknown_action", unknown["reason"])
+
+        env = {
+            "PANEL_EVENT": "final_panel_action",
+            "PANEL_ACTION": "ai_edit",
+            "PANEL_PAYLOAD": json.dumps(
+                {"payload": json.dumps({"itemId": "post-1", "instruction": "fix"}), "item_id": "post-1"}
+            ),
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            event, payload, action = control.resolve_event(args)
+        self.assertEqual(event, "final_panel_action")
+        self.assertEqual(action, "ai_edit")
+        self.assertEqual(payload["itemId"], "post-1")
+        self.assertEqual(payload["instruction"], "fix")
+
+    def test_update_settings_and_cleanup_media_uses_vault(self):
         now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
         with tempfile.TemporaryDirectory() as tmp:
-            ctx = self._ctx(tmp)
-            store = panel_store.load_store(ctx["store_path"])
-            store["items"] = [
-                panel_store.normalize_item(
-                    {
-                        "id": "due-1",
-                        "status": "queued",
-                        "origin": "manual",
-                        "headline": "Due",
-                        "slotKey": "test:due",
-                        "scheduledFor": state_store.utc_now_iso(),
-                    }
-                )
-            ]
-            panel_store.save_store(ctx["store_path"], store)
-            args = type(
-                "Args",
-                (),
-                {
-                    "state": str(ctx["state_path"]),
-                    "store": str(ctx["store_path"]),
-                    "config": str(ctx["config_path"]),
-                    "snapshot": str(ctx["snapshot_path"]),
-                    "media_dir": str(ctx["media_dir"]),
-                },
-            )()
-            tick = control.preflight("final_panel_tick", {}, "", args)
-            self.assertTrue(tick["should_run"])
-            self.assertTrue(tick["needs_media"])
-            self.assertFalse(tick["needs_llm"])
-            llm = control.preflight(
-                "final_panel_action",
-                {"action": "ai_edit", "payload": {"itemId": "x"}},
-                "ai_edit",
-                args,
+            root = Path(tmp)
+            state_path = root / "state.json"
+            store_path = root / "store.json"
+            result = control.run_action(
+                "update_settings",
+                {"settings": {"autopostEnabled": False, "highlightThreshold": 72}},
+                config=config,
+                config_path=BOT_DIR / "config.json",
+                state_path=state_path,
+                store_path=store_path,
+                now=now,
             )
-            self.assertTrue(llm["needs_llm"])
-            pub = control.preflight(
-                "final_panel_action",
-                {"action": "publish_item", "payload": {"itemId": "x"}},
-                "publish_item",
-                args,
-            )
-            self.assertTrue(pub["needs_media"])
-            callback = control.preflight("final_published", {}, "", args)
-            self.assertTrue(callback["should_run"])
-            self.assertFalse(callback["needs_llm"])
+            self.assertTrue(result["ok"])
+            saved = panel_store.load_store(store_path)
+            self.assertFalse(saved["settings"]["autopostEnabled"])
+            self.assertEqual(saved["settings"]["highlightThreshold"], 72)
+
+        self.assertEqual(control.MEDIA_RELEASE_TAG, "final-media-vault")
+        self.assertEqual(control.MEDIA_ORPHAN_DAYS, 14)
+        self.assertEqual(control.MEDIA_MAX_IMAGE_BYTES, 10 * 1024 * 1024)
+        self.assertEqual(control.MEDIA_MAX_VIDEO_BYTES, 25 * 1024 * 1024)
 
 
-class WorkflowAndPanelTests(unittest.TestCase):
+class WorkflowAndBackendTests(unittest.TestCase):
+    def _workflow(self, name: str):
+        path = ROOT / ".github" / "workflows" / name
+        return yaml.safe_load(path.read_text(encoding="utf-8")), path.read_text(encoding="utf-8")
+
     def test_control_workflow_yaml(self):
-        path = ROOT / ".github" / "workflows" / "final-control.yml"
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-        self.assertEqual(workflow["concurrency"]["group"], "final-fintech-autopost")
-        crons = [item["cron"] for item in workflow[True]["schedule"]]
-        self.assertEqual(crons, ["*/15 * * * *"])
-        types = workflow[True]["repository_dispatch"]["types"]
-        for event_type in (
-            "final_panel_action",
-            "final_published",
-            "final_skipped",
-            "final_regenerate",
-            "final_panel_tick",
-        ):
-            self.assertIn(event_type, types)
-        steps = workflow["jobs"]["control"]["steps"]
-        preflight = next(s for s in steps if s.get("name") == "Preflight")
-        self.assertIn("--preflight", preflight["run"])
-        apply_step = next(s for s in steps if s.get("name") == "Apply panel action")
-        self.assertIn("PANEL_WORKER_URL", apply_step["env"])
-        commit = next(s for s in steps if s.get("name") == "Commit panel state")
-        self.assertIn("final_panel.json", commit["run"])
-        self.assertIn("fintech_bot/panel_store.json", commit["run"])
+        workflow, raw = self._workflow("final-control.yml")
+        triggers = workflow[True]
+        self.assertNotIn("schedule", triggers)
+        self.assertIn("workflow_dispatch", triggers)
+        for key in ("action", "item_id", "request_id", "payload", "target", "channel", "model"):
+            self.assertIn(key, triggers["workflow_dispatch"]["inputs"])
+        self.assertEqual(workflow["concurrency"]["group"], "final-fintech-pipeline")
+        self.assertIs(workflow["concurrency"]["cancel-in-progress"], False)
 
-    def test_panel_embedded_outside_protected_chat(self):
-        html = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="final-panel"', html)
-        self.assertIn("final_panel.json?t=", html)
-        self.assertIn("/panel/action", html)
-        self.assertIn("/panel/media", html)
-        chat_pos = html.index('id="ai-chat"')
-        panel_pos = html.index('id="final-panel"')
-        self.assertLess(panel_pos, chat_pos)
-        self.assertNotIn("#final-panel", html[html.index('id="ai-chat"') : chat_pos + 2000])
+        jobs = workflow["jobs"]
+        for job_name in ("preflight", "control", "publish", "notify_failure"):
+            self.assertIn(job_name, jobs)
+            self.assertEqual(jobs[job_name]["runs-on"], "ubuntu-24.04")
 
-    def test_worker_panel_endpoints_and_dispatch(self):
-        worker = (
-            ROOT / "cloudflare" / "final_moderation_worker" / "src" / "index.js"
-        ).read_text(encoding="utf-8")
+        preflight = jobs["preflight"]
+        preflight_steps = preflight["steps"]
+        self.assertTrue(
+            any("--preflight" in str(s.get("run", "")) for s in preflight_steps)
+        )
+        preflight_env = next(s for s in preflight_steps if "--preflight" in str(s.get("run", ""))).get("env", {})
+        self.assertEqual(preflight_env.get("PANEL_EVENT"), "final_panel_action")
+
+        control_text = json.dumps(jobs["control"], ensure_ascii=False)
+        self.assertNotIn("TG_BOT_TOKEN", control_text)
+        self.assertNotIn("TG_CHANNEL_ID", control_text)
+        self.assertNotIn("TG_TEST_CHANNEL_ID", control_text)
+        self.assertIn("needs_telegram != 'true'", str(jobs["control"].get("if", "")))
+
+        publish_text = json.dumps(jobs["publish"], ensure_ascii=False)
+        self.assertIn("TG_BOT_TOKEN", publish_text)
+        self.assertIn("needs_telegram == 'true'", str(jobs["publish"].get("if", "")))
+
+        for job_name, job in jobs.items():
+            for step in job.get("steps", []):
+                step_text = json.dumps(step, ensure_ascii=False)
+                if "TG_BOT_TOKEN" in step_text:
+                    self.assertIn(job_name, ("publish", "notify_failure"))
+                    self.assertIn(
+                        step.get("name"),
+                        ("Publish panel action", "Notify failure in test channel"),
+                    )
+                if "[skip ci]" in step_text:
+                    self.assertIn("fintech_bot/state.json", step_text)
+                    self.assertIn("fintech_bot/panel_store.json", step_text)
+                    self.assertNotIn("final_panel.json", step_text)
+
+        for marker in ("final_panel.json", "PANEL_WORKER_URL", "MODERATION_"):
+            self.assertNotIn(marker, raw)
+
+    def test_analytics_and_longread_workflows(self):
+        analytics, _ = self._workflow("final-analytics.yml")
+        self.assertEqual([x["cron"] for x in analytics[True]["schedule"]], ["17 19 * * 0"])
+        self.assertEqual(analytics["jobs"]["analytics"]["runs-on"], "ubuntu-24.04")
+        self.assertNotIn("TG_BOT_TOKEN", json.dumps(analytics, ensure_ascii=False))
+
+        longread, _ = self._workflow("final-longread.yml")
+        self.assertEqual([x["cron"] for x in longread[True]["schedule"]], ["17 15 * * 5"])
+        self.assertEqual(longread["jobs"]["draft"]["runs-on"], "ubuntu-24.04")
+
+    def test_api_backend_contract(self):
+        api_dir = ROOT / "functions" / "api" / "final"
+        for name in ("_shared.js", "auth.js", "state.js", "action.js", "runs.js", "media.js"):
+            self.assertTrue((api_dir / name).is_file(), name)
+        shared = (api_dir / "_shared.js").read_text(encoding="utf-8")
+        auth = (api_dir / "auth.js").read_text(encoding="utf-8")
+        action = (api_dir / "action.js").read_text(encoding="utf-8")
+        media = (api_dir / "media.js").read_text(encoding="utf-8")
+        runs = (api_dir / "runs.js").read_text(encoding="utf-8")
+        state = (api_dir / "state.js").read_text(encoding="utf-8")
+
         for marker in (
-            '"/panel/state"',
-            '"/panel/action"',
-            '"/panel/media"',
-            "final_auto_slot",
-            "final_panel_tick",
-            "access-control-allow-origin",
-            "PANEL_SECRET",
-            "slot_key: body.slot_key",
+            "final_session",
+            "24 * 60 * 60",
+            "HttpOnly",
+            "Secure",
+            "SameSite=Lax",
+            "timingSafeEqual",
+            "return json({ error: 'Unauthorized' }, 401)",
+            "final-media-vault",
+            "10 * 1024 * 1024",
+            "25 * 1024 * 1024",
+            "MEDIA_ORPHAN_DAYS = 14",
+            "res.status === 409 || res.status === 422",
+            "[skip ci]",
+            "actions/workflows/",
         ):
-            self.assertIn(marker, worker)
-        wrangler = (
-            ROOT / "cloudflare" / "final_moderation_worker" / "wrangler.toml"
-        ).read_text(encoding="utf-8")
-        self.assertIn("GITHUB_REPO", wrangler)
-        self.assertIn("PANEL_SECRET", wrangler)
+            self.assertIn(marker, shared, marker)
 
-    def test_planner_window_constant(self):
-        self.assertEqual(planner.WINDOW_MINUTES, 180)
+        for marker in (
+            "onRequestGet",
+            "onRequestPost",
+            "onRequestDelete",
+            "logout === true",
+            "Invalid password",
+            "authenticated: true",
+            "Set-Cookie",
+            "sessionCookieHeader",
+        ):
+            self.assertIn(marker, auth, marker)
+
+        for source, name in ((state, "state.js"), (action, "action.js"), (runs, "runs.js"), (media, "media.js")):
+            self.assertIn("requireSession", source, name)
+
+        for marker in (
+            "HEAVY_ACTIONS",
+            "IMMEDIATE_ACTIONS",
+            "generate_proposals",
+            "ai_edit",
+            "regenerate_text",
+            "regenerate_cover",
+            "regenerate_video",
+            "publish_now",
+            "dispatchWorkflow(env, 'final-control.yml'",
+            "dispatched: true",
+            "request_id: requestId",
+        ):
+            self.assertIn(marker, action, marker)
+
+        self.assertIn("final-control.yml/runs", runs)
+        for marker in (
+            "Range",
+            "Accept-Ranges",
+            "206",
+            "416",
+            "cleanupOrphanAssets",
+            "MEDIA_ORPHAN_DAYS",
+            "onRequestPost",
+            "onRequestGet",
+            "redirect: 'manual'",
+        ):
+            self.assertIn(marker, media, marker)
+
+    def test_removed_worker_and_legacy_artifacts(self):
+        self.assertFalse((ROOT / "cloudflare" / "final_moderation_worker").exists())
+        self.assertFalse((ROOT / "final_panel.json").exists())
+        self.assertFalse((BOT_DIR / "panel_media").exists())
+        self.assertNotIn("PANEL_WORKER_URL", (ROOT / "index.html").read_text(encoding="utf-8"))
+        self.assertNotIn("final_panel.json", (ROOT / "index.html").read_text(encoding="utf-8"))
+
+    def test_ui_app_shell_and_sanitizer(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "assets" / "app.css").read_text(encoding="utf-8")
+        panel = (ROOT / "assets" / "panel.js").read_text(encoding="utf-8")
+        self.assertIn('href="assets/app.css"', html)
+        self.assertIn('src="assets/panel.js"', html)
+        self.assertNotIn("<style", html.lower())
+        script_tags = re.findall(r"<script[^>]*>", html, re.I)
+        self.assertTrue(script_tags)
+        for tag in script_tags:
+            self.assertIn("src=", tag)
+        self.assertNotIn('id="final-panel"', html)
+        self.assertIn('id="ai-chat"', html)
+        for screen in (
+            "agent",
+            "final/login",
+            "final/overview",
+            "final/proposals",
+            "final/queue",
+            "final/composer",
+            "final/history",
+            "final/settings",
+        ):
+            self.assertIn(f'data-screen="{screen}"', html, screen)
+        for route in (
+            "#/agent",
+            "#/final/overview",
+            "#/final/proposals",
+            "#/final/queue",
+            "#/final/composer",
+            "#/final/history",
+            "#/final/settings",
+        ):
+            self.assertIn(route, html, route)
+        for token in ("#0d1117", "#f8fafc", "#D9533F"):
+            self.assertIn(token.lower(), css.lower(), token)
+        for marker in (
+            "sanitizeTelegramHtml",
+            "DOMParser",
+            "javascript:",
+            "onerror",
+            "uploadMediaFile",
+            "parseHash",
+            "4096",
+            "1000",
+            "dragover",
+            "final/login",
+            "final-overview",
+        ):
+            self.assertIn(marker, panel, marker)
+
+    def test_planner_window_and_early_constants(self):
+        self.assertEqual(planner.WINDOW_MINUTES, 360)
+        self.assertEqual(planner.EARLY_MINUTES, 20)
+        self.assertEqual(planner.ANTI_BURST_MINUTES, 150)
 
 
 if __name__ == "__main__":

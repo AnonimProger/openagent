@@ -63,7 +63,9 @@
 
 ## Ограничения облачного запуска
 
-Запрещено изменять и удалять защищённые файлы: `functions/`, `.github/workflows/ai-agent.yml`, `.github/workflows/fintech-autopost.yml`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json` и блок `#ai-chat` в `index.html`. Это ограничение действует и для агента в облачном запуске, и для задач, запущенных из интерфейса.
+Запрещено изменять и удалять защищённые файлы: `functions/`, в том числе backend FinAl Studio `functions/api/final/*`, `.github/workflows/ai-agent.yml`, `.github/workflows/fintech-autopost.yml`, `.github/workflows/final-*.yml`, `scripts/agent-runner.mjs`, `opencode.json`, `opencode_catalog.json` и блок `#ai-chat` в `index.html`. Это ограничение действует и для агента в облачном запуске, и для задач, запущенных из интерфейса.
+
+Инфраструктура FinAl Studio работает только на существующих Cloudflare Pages Functions и GitHub Actions: без дополнительных сервисов, KV и D1, без новых обязательных переменных окружения. Используются существующие env Pages `ADMIN_SECRET`, `GITHUB_PAT`, `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`. Секреты Telegram (`TG_BOT_TOKEN`, `TG_CHANNEL_ID`, `TG_TEST_CHANNEL_ID`) допустимы только в шагах публикации и алертов GitHub Actions — никогда в Pages Functions, LLM, сборе или генерации. Медиа хранится в приватном draft release `final-media-vault`, а не в Git.
 
 Файлы `fintech_bot/config.json` и `fintech_bot/editorial_prompt.md` разрешено редактировать через чат OpenAgent только по прямому запросу пользователя.
 

@@ -86,41 +86,87 @@ class ConfigAndWorkflowTests(unittest.TestCase):
         self.assertEqual(jobs["attempt_2"]["needs"], "attempt_1")
         self.assertEqual(jobs["attempt_3"]["needs"], ["attempt_1", "attempt_2"])
 
-    def test_planner_workflow_schedule_and_moderation(self) -> None:
+    def test_planner_workflow_schedule_and_isolation(self) -> None:
+        with PLANNER_WORKFLOW_PATH.open("r", encoding="utf-8") as fh:
+            raw = fh.read()
         with PLANNER_WORKFLOW_PATH.open("r", encoding="utf-8") as fh:
             workflow = yaml.safe_load(fh)
         self.assertIsInstance(workflow, dict)
         crons = [item["cron"] for item in workflow[True]["schedule"]]
-        self.assertEqual(crons, ["*/15 * * * *"])
-        dispatch = workflow[True]["repository_dispatch"]
-        self.assertIn("final_auto_slot", dispatch["types"])
-        self.assertEqual(workflow["concurrency"]["group"], "final-fintech-autopost")
-        plan = workflow["jobs"]["plan"]
-        for key in ("slot_key", "scheduled_msk", "scheduled_label"):
-            self.assertIn(key, plan["outputs"])
+        self.assertEqual(
+            crons,
+            [
+                "17 5 * * 1-5",
+                "43 9 * * 1-5",
+                "13 16 * * 2,3,4",
+                "43 15 * * 0,1,5",
+                "43 8 * * 6",
+                "23 */2 * * *",
+            ],
+        )
+        self.assertIn("workflow_dispatch", workflow[True])
+        self.assertNotIn("repository_dispatch", workflow[True])
+        self.assertEqual(workflow["concurrency"]["group"], "final-fintech-pipeline")
+        self.assertIs(workflow["concurrency"]["cancel-in-progress"], False)
+
         jobs = workflow["jobs"]
-        for job_name in ("plan", "attempt_1", "attempt_2", "attempt_3"):
+        for job_name in ("plan", "autopost", "publish_queued", "notify_failure"):
             self.assertIn(job_name, jobs)
-        for job_name in ("attempt_1", "attempt_2", "attempt_3"):
-            steps = jobs[job_name]["steps"]
-            names = [step.get("name") for step in steps]
-            self.assertIn("Collect sources", names)
-            self.assertIn("Generate post", names)
-            self.assertIn("Generate cover", names)
-            self.assertIn("Publish to Telegram", names)
-            publish = next(s for s in steps if s.get("name") == "Publish to Telegram")
-            publish_env = publish.get("env", {})
-            self.assertIn("MODERATION_WORKER_URL", publish_env)
-            self.assertIn("MODERATION_SECRET", publish_env)
-            self.assertIn("PANEL_WORKER_URL", publish_env)
-            self.assertIn("FINAL_SLOT_KEY", publish_env)
-            self.assertIn("FINAL_SLOT_SCHEDULED_LABEL", publish_env)
-            for step in steps:
-                step_text = json.dumps(step, ensure_ascii=False)
-                if "TG_BOT_TOKEN" in step_text:
-                    self.assertEqual(step.get("name"), "Publish to Telegram")
-                if step.get("name") in ("Collect sources", "Generate post", "Generate cover"):
-                    self.assertNotIn("TG_BOT_TOKEN", step_text)
+            self.assertEqual(jobs[job_name]["runs-on"], "ubuntu-24.04")
+        plan = jobs["plan"]
+        for key in (
+            "should_run",
+            "mode",
+            "queue_item_id",
+            "slot_key",
+            "scheduled_msk",
+            "scheduled_label",
+        ):
+            self.assertIn(key, plan["outputs"])
+        plan_text = json.dumps(plan, ensure_ascii=False)
+        self.assertIn("planner.py", plan_text)
+        self.assertIn("fintech_bot/panel_store.json", plan_text)
+
+        autopost = jobs["autopost"]
+        steps = autopost["steps"]
+        names = [step.get("name") for step in steps]
+        for required in ("Collect sources", "Generate post", "Generate cover", "Publish to Telegram"):
+            self.assertIn(required, names)
+        publish = next(s for s in steps if s.get("name") == "Publish to Telegram")
+        publish_env = publish.get("env", {})
+        self.assertIn("TG_BOT_TOKEN", publish_env)
+        self.assertIn("FINAL_SLOT_KEY", publish_env)
+        self.assertIn("FINAL_SLOT_SCHEDULED_LABEL", publish_env)
+        for step in steps:
+            step_text = json.dumps(step, ensure_ascii=False)
+            if "TG_BOT_TOKEN" in step_text:
+                self.assertEqual(step.get("name"), "Publish to Telegram")
+            if step.get("name") in ("Collect sources", "Generate post", "Generate cover"):
+                self.assertNotIn("TG_BOT_TOKEN", step_text)
+
+        queued_text = json.dumps(jobs["publish_queued"], ensure_ascii=False)
+        self.assertIn("publish_queued", str(jobs["publish_queued"].get("if", "")))
+        self.assertIn("publish_item", queued_text)
+        self.assertIn("queue_item_id", queued_text)
+        for step in jobs["publish_queued"]["steps"]:
+            step_text = json.dumps(step, ensure_ascii=False)
+            if "TG_BOT_TOKEN" in step_text:
+                self.assertEqual(step.get("name"), "Publish queued panel item")
+
+        notify = jobs["notify_failure"]
+        self.assertIn("failure()", str(notify.get("if", "")))
+        notify_text = json.dumps(notify, ensure_ascii=False)
+        self.assertIn("TG_TEST_CHANNEL_ID", notify_text)
+        self.assertIn("TG_BOT_TOKEN", notify_text)
+
+        for forbidden in (
+            "MODERATION_",
+            "PANEL_WORKER_URL",
+            "final_panel.json",
+            "fintech_bot/panel_media",
+            "ubuntu-latest",
+        ):
+            self.assertNotIn(forbidden, raw)
 
 
 class SanitizerTests(unittest.TestCase):

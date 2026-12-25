@@ -260,6 +260,151 @@ def verify_post(
     }
 
 
+# ---------------------------------------------------------------------------
+# NLI Level 3 (numeric posts with strong SignalScore, different OpenCode model)
+# ---------------------------------------------------------------------------
+
+NLI_THRESHOLD_DEFAULT = 65
+NLI_TIMEOUT_SECONDS = 180
+NLI_VERDICTS = ("SUPPORTED", "REFUTED", "INSUFFICIENT_INFO")
+
+
+def nli_applies(post: Dict[str, Any], config: Optional[Dict[str, Any]] = None, threshold: Optional[int] = None) -> bool:
+    if not post or not post.get("should_post", False):
+        return False
+    score = post.get("signal_score")
+    if score is None and isinstance(post.get("signalScore"), (int, float)):
+        score = post.get("signalScore")
+    cfg = config or {}
+    nli_cfg = cfg.get("nli") if isinstance(cfg.get("nli"), dict) else {}
+    min_score = int(threshold if threshold is not None else nli_cfg.get("minSignalScore", NLI_THRESHOLD_DEFAULT))
+    if score is None or float(score) < min_score:
+        return False
+    # Must be a numeric post (contains at least one grounded numeric claim).
+    return bool(extract_numbers(str(post.get("post_html") or "")))
+
+
+def _extract_json_object(raw: str) -> Optional[Dict[str, Any]]:
+    if not raw:
+        return None
+    text = re.sub(r"\x1B\[[0-?]*[ -/]*[@-~]", "", raw)
+    for start in range(len(text)):
+        if text[start] != "{":
+            continue
+        depth = 0
+        in_string = False
+        escaped = False
+        for index in range(start, len(text)):
+            ch = text[index]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    in_string = False
+                continue
+            if ch == '"':
+                in_string = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        parsed = json.loads(text[start : index + 1])
+                    except (ValueError, json.JSONDecodeError):
+                        break
+                    return parsed if isinstance(parsed, dict) else None
+    return None
+
+
+def _nli_fallback(reason: str) -> Dict[str, Any]:
+    return {
+        "verdict": "nli_skipped",
+        "skipped": True,
+        "passed": True,
+        "reason": reason,
+    }
+
+
+def nli_check(
+    post: Dict[str, Any],
+    source_text: str,
+    config: Optional[Dict[str, Any]] = None,
+    *,
+    model: str = "",
+    threshold: Optional[int] = None,
+    runner: Any = None,
+) -> Dict[str, Any]:
+    """NLI Level 3 check with a different OpenCode model.
+
+    For numeric posts with SignalScore >= 65 the model returns
+    SUPPORTED / REFUTED / INSUFFICIENT_INFO. Any failure degrades softly to
+    verdict `nli_skipped` and never blocks publication.
+    """
+    if not nli_applies(post, config, threshold):
+        return _nli_fallback("not_required")
+    cfg = config or {}
+    nli_cfg = cfg.get("nli") if isinstance(cfg.get("nli"), dict) else {}
+    if nli_cfg.get("enabled") is False:
+        return _nli_fallback("disabled")
+    chosen_model = str(
+        model
+        or nli_cfg.get("model")
+        or next(iter(cfg.get("fallbackModels") or []), "")
+        or "opencode/mimo-v2.6-flash-free"
+    )
+    plain_post = _clean_plain_text(str(post.get("post_html") or ""))
+    prompt = (
+        "Ты NLI-верификатор FinAl (уровень 3). Проверь, подтверждает ли первоисточник "
+        "числовые утверждения из поста. Ответь СТРОГО одним JSON-объектом без markdown: "
+        '{"verdict":"SUPPORTED|REFUTED|INSUFFICIENT_INFO","reason":"кратко по-русски"}. '
+        "SUPPORTED — все числа и трактовка подтверждены источником; "
+        "REFUTED — источник противоречит утверждению; "
+        "INSUFFICIENT_INFO — в источнике недостаточно данных.\n\n"
+        f"ПОСТ:\n{plain_post[:2000]}\n\n"
+        f"ПЕРВОИСТОЧНИК:\n{str(source_text or '')[:7000]}"
+    )
+    raw = ""
+    try:
+        if runner is not None:
+            raw = str(runner(chosen_model, prompt))
+        else:
+            import shutil
+            import subprocess
+
+            binary = shutil.which("opencode")
+            if not binary:
+                return _nli_fallback("opencode_not_found")
+            command = [binary, "run", "--standalone", "-m", chosen_model, prompt]
+            completed = subprocess.run(
+                command,
+                shell=False,
+                timeout=NLI_TIMEOUT_SECONDS,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            raw = (completed.stdout or "") + "\n" + (completed.stderr or "")
+    except Exception as exc:  # noqa: BLE001 - soft degradation
+        return _nli_fallback(f"error:{type(exc).__name__}")
+    parsed = _extract_json_object(raw)
+    if not parsed:
+        return _nli_fallback("invalid_json")
+    verdict = str(parsed.get("verdict") or "").strip().upper()
+    if verdict not in NLI_VERDICTS:
+        return _nli_fallback("unknown_verdict")
+    return {
+        "verdict": verdict,
+        "skipped": False,
+        "passed": verdict != "REFUTED",
+        "reason": str(parsed.get("reason") or ""),
+        "model": chosen_model,
+    }
+
+
 def format_feedback(result: Dict[str, Any]) -> str:
     lines = ["Верификатор отклонил черновик. Исправь ВСЕ ошибки и верни тот же JSON-формат:"]
     for error in result.get("errors") or []:

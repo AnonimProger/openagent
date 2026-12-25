@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import json
 import logging
@@ -21,13 +22,16 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import requests
 
 try:
-    import panel_store
     import state_store
 except ImportError:  # pragma: no cover
-    from fintech_bot import panel_store, state_store  # type: ignore
+    from fintech_bot import state_store  # type: ignore
 
 TRACKING_PARAMS = {"fbclid", "gclid", "yclid", "ref"}
 PHOTO_TEXT_LIMIT = 1000
+CAPTION_LIMIT = 1024
+TEXT_LIMIT = 4096
+VIDEO_WIDTH = 1280
+VIDEO_HEIGHT = 720
 
 logging.basicConfig(
     level=logging.INFO,
@@ -38,7 +42,20 @@ log = logging.getLogger("fintech.publisher")
 
 
 class _TelegramHTMLSanitizer(HTMLParser):
-    ALLOWED = {"b": "b", "strong": "b", "i": "i", "em": "i", "code": "code", "a": "a"}
+    ALLOWED = {
+        "b": "b",
+        "strong": "b",
+        "i": "i",
+        "em": "i",
+        "u": "u",
+        "s": "s",
+        "strike": "s",
+        "del": "s",
+        "code": "code",
+        "pre": "pre",
+        "blockquote": "blockquote",
+        "a": "a",
+    }
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -161,31 +178,7 @@ def normalize_url(url: str) -> str:
 
 
 def atomic_write_json(path: Path, data: Dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp_name: Optional[str] = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=str(path.parent),
-            prefix=".state-",
-            suffix=".tmp",
-            delete=False,
-            newline="\n",
-        ) as tmp:
-            temp_name = tmp.name
-            json.dump(data, tmp, ensure_ascii=False, indent=2)
-            tmp.write("\n")
-            tmp.flush()
-            os.fsync(tmp.fileno())
-        os.replace(temp_name, path)
-        temp_name = None
-    finally:
-        if temp_name and os.path.exists(temp_name):
-            try:
-                os.unlink(temp_name)
-            except OSError:
-                pass
+    state_store.atomic_write_json(path, data)
 
 
 def load_json_file(path: Path, default: Any) -> Any:
@@ -210,7 +203,6 @@ def update_state(
     slot: Optional[Dict[str, Any]] = None,
     status: Optional[str] = None,
     reason: str = "",
-    draft_id: Optional[str] = None,
     origin: str = "auto",
     channel: str = "main",
     post_id: Optional[str] = None,
@@ -255,7 +247,6 @@ def update_state(
             now_iso=now_iso,
             origin=origin,
             channel=channel,
-            draft_id=draft_id,
             post_id=post_id,
             headline=(post or {}).get("topic_fingerprint")
             or cover.get("headline")
@@ -268,25 +259,6 @@ def update_state(
     state["lastRunAt"] = now_iso
     state_store.save_state(state_path, state)
     return state
-
-
-def refresh_panel_snapshot(
-    store_path: Path,
-    snapshot_path: Path,
-    state_path: Optional[Path] = None,
-    config_path: Optional[Path] = None,
-) -> None:
-    try:
-        panel_store.build_snapshot(
-            state_path or store_path.with_name("state.json"),
-            store_path,
-            config_path or store_path.with_name("config.json"),
-            snapshot_path,
-            worker_url=os.environ.get("PANEL_WORKER_URL", "").strip()
-            or os.environ.get("MODERATION_WORKER_URL", "").strip(),
-        )
-    except Exception as exc:  # noqa: BLE001 - dashboard snapshot must not break publishing
-        log.warning("Panel snapshot refresh skipped: %s", type(exc).__name__)
 
 
 def telegram_call(
@@ -352,36 +324,171 @@ def send_message(token: str, chat_id: str, text: str) -> Tuple[bool, str]:
     )
 
 
+def probe_video_meta(video_path: Path) -> Tuple[int, int, int]:
+    """Return (width, height, duration_seconds) using ffprobe when available."""
+    import shutil
+    import subprocess
+
+    ffprobe = shutil.which("ffprobe")
+    duration = 0
+    width = VIDEO_WIDTH
+    height = VIDEO_HEIGHT
+    if ffprobe:
+        try:
+            out = subprocess.run(
+                [
+                    ffprobe,
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "v:0",
+                    "-show_entries",
+                    "stream=width,height:format=duration",
+                    "-of",
+                    "csv=p=0",
+                    str(video_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            lines = [line.strip() for line in (out.stdout or "").splitlines() if line.strip()]
+            if lines:
+                parts = lines[0].split(",")
+                if len(parts) >= 2:
+                    width = int(float(parts[0])) or width
+                    height = int(float(parts[1])) or height
+                if len(lines) > 1:
+                    duration = int(round(float(lines[1])))
+        except Exception:  # noqa: BLE001 - metadata is best-effort
+            pass
+    if not duration:
+        try:
+            env_duration = int(os.environ.get("FINAL_VIDEO_DURATION", "0") or 0)
+        except ValueError:
+            env_duration = 0
+        duration = env_duration or 5
+    return width, height, duration
+
+
+def github_api_base() -> Tuple[str, Dict[str, str]]:
+    token = (
+        os.environ.get("GITHUB_TOKEN")
+        or os.environ.get("GH_TOKEN")
+        or os.environ.get("GITHUB_PAT")
+        or ""
+    ).strip()
+    repo_full = (os.environ.get("GITHUB_REPOSITORY") or "AnonimProger/openagent").strip()
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    return f"https://api.github.com/repos/{repo_full}", headers
+
+
+def fetch_asset_bytes(asset_id: str) -> Optional[bytes]:
+    """Download a private draft-release asset via GitHub Releases API."""
+    asset_id = str(asset_id or "").strip()
+    if not asset_id:
+        return None
+    base, headers = github_api_base()
+    if not os.environ.get("GITHUB_TOKEN") and not os.environ.get("GH_TOKEN") and not os.environ.get("GITHUB_PAT"):
+        return None
+    url = f"{base}/releases/assets/{asset_id}"
+    try:
+        response = requests.get(
+            url,
+            headers={**headers, "Accept": "application/octet-stream"},
+            timeout=90,
+            allow_redirects=True,
+        )
+    except requests.RequestException:
+        return None
+    if response.status_code != 200:
+        return None
+    content_type = (response.headers.get("Content-Type") or "").lower()
+    if "application/json" in content_type:
+        try:
+            payload = response.json()
+            if payload.get("encoding") == "base64" and payload.get("content"):
+                return base64.b64decode(payload["content"])
+        except Exception:  # noqa: BLE001
+            return None
+    return response.content
+
+
+def materialize_asset(asset_id: str, mime: str = "") -> Optional[Path]:
+    """Download an asset_id into a temporary file for Telegram upload."""
+    data = fetch_asset_bytes(asset_id)
+    if not data:
+        return None
+    suffix = ".mp4" if str(mime or "").startswith("video/") else ".png"
+    if "jpeg" in str(mime or ""):
+        suffix = ".jpg"
+    elif "webp" in str(mime or ""):
+        suffix = ".webp"
+    handle = tempfile.NamedTemporaryFile(prefix="final-asset-", suffix=suffix, delete=False)
+    try:
+        handle.write(data)
+        handle.close()
+    except OSError:
+        try:
+            handle.close()
+        except OSError:
+            pass
+        return None
+    return Path(handle.name)
+
+
 def send_video(
-    token: str, chat_id: str, video_path: Path, caption: str
+    token: str,
+    chat_id: str,
+    video_path: Path,
+    caption: str,
+    *,
+    duration: Optional[int] = None,
+    width: Optional[int] = None,
+    height: Optional[int] = None,
+    cover_path: Optional[Path] = None,
 ) -> Tuple[bool, str]:
     try:
+        probed_w, probed_h, probed_duration = probe_video_meta(video_path)
         with video_path.open("rb") as video:
             mime = _mime_for(video_path, "video/mp4")
-            return telegram_call(
-                token,
-                "sendVideo",
-                data={
-                    "chat_id": chat_id,
-                    "caption": caption,
-                    "parse_mode": "HTML",
-                    "supports_streaming": "true",
-                    "width": "1200",
-                    "height": "676",
-                },
-                files={"video": (video_path.name, video, mime)},
-                timeout=90,
-            )
+            files: Dict[str, Any] = {"video": (video_path.name, video, mime)}
+            cover_file = None
+            if cover_path is not None and cover_path.is_file():
+                cover_file = cover_path.open("rb")
+                files["cover"] = (
+                    cover_path.name,
+                    cover_file,
+                    _mime_for(cover_path, "image/jpeg"),
+                )
+            try:
+                return telegram_call(
+                    token,
+                    "sendVideo",
+                    data={
+                        "chat_id": chat_id,
+                        "caption": caption,
+                        "parse_mode": "HTML",
+                        "supports_streaming": "true",
+                        "width": str(int(width or probed_w or VIDEO_WIDTH)),
+                        "height": str(int(height or probed_h or VIDEO_HEIGHT)),
+                        "duration": str(int(duration or probed_duration or 5)),
+                    },
+                    files=files,
+                    timeout=120,
+                )
+            finally:
+                if cover_file is not None:
+                    cover_file.close()
     except OSError as exc:
         return False, sanitize_error_text(f"file error: {type(exc).__name__}", token)
 
 
-def send_poll(
-    token: str, chat_id: str, poll: Dict[str, Any]
-) -> Tuple[bool, str]:
-    """Send a native anonymous channel poll (Telegram Bot API constraints enforced)."""
-    import json as _json
-
+def send_poll(token: str, chat_id: str, poll: Dict[str, Any]) -> Tuple[bool, str]:
     raw_options = poll.get("options") or []
     options: List[str] = []
     for option in raw_options:
@@ -400,7 +507,7 @@ def send_poll(
     data: Dict[str, Any] = {
         "chat_id": chat_id,
         "question": question,
-        "options": _json.dumps(options, ensure_ascii=False),
+        "options": json.dumps(options, ensure_ascii=False),
         "is_anonymous": "true",
         "allows_multiple_answers": "true" if poll.get("allows_multiple_answers") else "false",
     }
@@ -424,7 +531,6 @@ def publish_to_telegram(
     """Publish a post, optionally using a custom photo/video from the panel."""
     visual_format = str(post.get("visual_format") or "").strip()
     if media_path is not None and media_path.is_file() and media_type in ("image", "video"):
-        plain = re.sub(r"<[^>]+>", "", clean_html).strip()
         cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
         headline = html.escape(str(cover.get("headline") or post.get("topic_fingerprint") or "FinAl")[:200])
         sender = send_video if media_type == "video" else send_photo
@@ -449,7 +555,6 @@ def publish_to_telegram(
             return False, err
         plain_len = len(re.sub(r"<[^>]+>", "", clean_html))
         if plain_len > 40:
-            # optional short context message before/after the poll
             ok_text, err_text = send_message(token, chat_id, clean_html)
             if not ok_text:
                 log.warning("Poll context message failed: %s", err_text)
@@ -460,13 +565,25 @@ def publish_to_telegram(
         cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
         headline = html.escape(str(cover.get("headline") or post.get("topic_fingerprint") or "FinAl")[:200])
         if mp4_path.is_file():
-            if len(clean_html) <= 1000:
-                ok, err = send_video(token, chat_id, mp4_path, clean_html)
+            if len(clean_html) <= PHOTO_TEXT_LIMIT:
+                ok, err = send_video(
+                    token,
+                    chat_id,
+                    mp4_path,
+                    clean_html,
+                    cover_path=cover_path if cover_path.is_file() else None,
+                )
                 if ok:
                     return True, ""
                 log.warning("sendVideo failed: %s; falling back to text", err)
             else:
-                ok, err = send_video(token, chat_id, mp4_path, f"<b>{headline}</b>\n@StonksFinAl")
+                ok, err = send_video(
+                    token,
+                    chat_id,
+                    mp4_path,
+                    f"<b>{headline}</b>\n@StonksFinAl",
+                    cover_path=cover_path if cover_path.is_file() else None,
+                )
                 if ok:
                     return send_message(token, chat_id, clean_html)
                 log.warning("sendVideo failed: %s; falling back to text", err)
@@ -495,84 +612,18 @@ def publish_to_telegram(
     return send_message(token, chat_id, clean_html)
 
 
-def submit_for_moderation(
-    worker_url: str,
-    secret: str,
-    post: Dict[str, Any],
-    clean_html: str,
-    cover_path: Path,
-    *,
-    media_path: Optional[Path] = None,
-    media_type: Optional[str] = None,
-    slot: Optional[Dict[str, Any]] = None,
-) -> Tuple[bool, str]:
-    """Send a ready draft to the Cloudflare Worker for one-click approval."""
-    import base64
-
-    payload: Dict[str, Any] = {"post": post, "clean_html": clean_html}
-    if slot:
-        payload["slot_key"] = slot.get("slotKey")
-        payload["slot_label"] = slot.get("label") or slot.get("scheduledLabel")
-    candidates = []
-    if media_path is not None and media_path.is_file():
-        candidates.append((media_path, media_type))
-    candidates.extend([(cover_path.with_suffix(".mp4"), "video"), (cover_path, "image")])
-    for path, kind in candidates:
-        if not path.is_file():
-            continue
-        try:
-            if path.stat().st_size > 45 * 1024 * 1024:
-                continue
-            payload["media_name"] = path.name
-            payload["media_mime"] = _mime_for(
-                path, "video/mp4" if kind == "video" or path.suffix == ".mp4" else "image/png"
-            )
-            payload["media_base64"] = base64.b64encode(path.read_bytes()).decode("ascii")
-            break
-        except OSError:
-            continue
-    try:
-        response = requests.post(
-            worker_url.rstrip("/") + "/draft",
-            json=payload,
-            headers={"Authorization": f"Bearer {secret}"},
-            timeout=45,
-        )
-    except requests.RequestException as exc:
-        return False, sanitize_error_text(f"worker network error: {type(exc).__name__}")
-    if response.status_code != 200:
-        return False, sanitize_error_text(f"worker HTTP {response.status_code}: {response.text[:150]}")
-    try:
-        body = response.json()
-    except ValueError:
-        return False, "worker invalid JSON"
-    if not body.get("ok"):
-        return False, sanitize_error_text(str(body.get("error") or "worker rejected draft"))
-    log.info("Draft submitted for moderation: id=%s", body.get("id"))
-    return True, str(body.get("id") or "")
-
-
 def main() -> int:
     script_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description="Publish FinAl post to Telegram")
-    parser.add_argument(
-        "--post", default=str(Path(tempfile.gettempdir()) / "fintech_post.json")
-    )
-    parser.add_argument(
-        "--cover", default=str(Path(tempfile.gettempdir()) / "fintech_cover.png")
-    )
-    parser.add_argument(
-        "--candidates",
-        default=str(Path(tempfile.gettempdir()) / "fintech_candidates.json"),
-    )
+    parser.add_argument("--post", default=str(Path(tempfile.gettempdir()) / "fintech_post.json"))
+    parser.add_argument("--cover", default=str(Path(tempfile.gettempdir()) / "fintech_cover.png"))
+    parser.add_argument("--candidates", default=str(Path(tempfile.gettempdir()) / "fintech_candidates.json"))
     parser.add_argument("--state", default=str(script_dir / "state.json"))
     parser.add_argument("--config", default=str(script_dir / "config.json"))
     parser.add_argument("--panel-store", default=str(script_dir / "panel_store.json"))
-    parser.add_argument(
-        "--panel-output", default=str(script_dir.parent / "final_panel.json")
-    )
     parser.add_argument("--media", default="", help="Optional custom photo/video path")
     parser.add_argument("--media-type", default="", choices=("", "image", "video"))
+    parser.add_argument("--asset-id", default="", help="Private draft-release media asset_id")
     parser.add_argument("--reason", default="", help="Human-readable publication reason")
     args = parser.parse_args()
 
@@ -581,14 +632,31 @@ def main() -> int:
     candidates_path = Path(args.candidates)
     state_path = Path(args.state)
     config_path = Path(args.config)
-    panel_store_path = Path(args.panel_store)
-    panel_output_path = Path(args.panel_output)
     media_path = Path(args.media) if args.media else None
     media_type = args.media_type or ""
+    temp_asset_path: Optional[Path] = None
 
     config = load_json_file(config_path, {})
     post = load_json_file(post_path, {})
     candidates = load_json_file(candidates_path, {})
+
+    if args.asset_id:
+        asset_media = post.get("media") if isinstance(post.get("media"), dict) else {}
+        temp_asset_path = materialize_asset(
+            args.asset_id,
+            str(asset_media.get("mime") or ""),
+        )
+        if temp_asset_path:
+            media_path = temp_asset_path
+            media_type = (
+                "video"
+                if str(asset_media.get("type") or "") == "video"
+                or str(asset_media.get("mime") or "").startswith("video/")
+                or temp_asset_path.suffix == ".mp4"
+                else "image"
+            )
+        else:
+            log.warning("Could not download media asset %s; publishing without custom media", args.asset_id)
 
     dry_run = os.environ.get("DRY_RUN", "false").strip().lower() == "true"
     target = os.environ.get("TARGET_CHANNEL", "test").strip().lower() or "test"
@@ -626,9 +694,6 @@ def main() -> int:
                 origin=origin,
                 post_id=post_id,
             )
-            refresh_panel_snapshot(
-                panel_store_path, panel_output_path, state_path, config_path
-            )
             log.info("State updated (lastRunAt, telegramLastIds%s)", ", slot skipped" if has_slot else "")
         return 0
 
@@ -647,62 +712,6 @@ def main() -> int:
         print(clean_html)
         return 0
 
-    # Optional one-click moderation via Cloudflare Worker (FinAlTesting -> FinAl).
-    moderation_enabled = os.environ.get("MODERATION_ENABLED", "false").strip().lower() == "true"
-    worker_url = os.environ.get("MODERATION_WORKER_URL", "").strip()
-    moderation_secret = os.environ.get("MODERATION_SECRET", "").strip()
-    if moderation_enabled and worker_url and target == "main":
-        if not moderation_secret:
-            log.error("MODERATION_SECRET is required when MODERATION_WORKER_URL is set")
-            return 1
-        ok, result = submit_for_moderation(
-            worker_url,
-            moderation_secret,
-            post,
-            clean_html,
-            cover_path,
-            media_path=media_path,
-            media_type=media_type or None,
-            slot=slot,
-        )
-        if not ok:
-            log.error("Moderation submission failed: %s", result)
-            return 1
-        draft_id = result
-        update_state(
-            state_path,
-            config,
-            candidates,
-            post,
-            published=False,
-            now_iso=now_iso,
-            slot=slot,
-            status="moderation_pending",
-            reason="Отправлено на премодерацию в FinAlTesting",
-            draft_id=draft_id,
-            origin=origin,
-            post_id=post_id,
-        )
-        try:
-            panel_store.register_moderation_item(
-                panel_store_path,
-                post,
-                clean_html,
-                draft_id,
-                slot=slot,
-                origin=origin,
-                snapshot_path=panel_output_path,
-                state_path=state_path,
-                config_path=config_path,
-            )
-        except Exception as exc:  # noqa: BLE001
-            log.warning("Panel item registration skipped: %s", type(exc).__name__)
-            refresh_panel_snapshot(
-                panel_store_path, panel_output_path, state_path, config_path
-            )
-        log.info("Submitted to moderation worker, awaiting approval (id=%s)", draft_id)
-        return 0
-
     token = os.environ.get("TG_BOT_TOKEN", "")
     if not token:
         log.error("TG_BOT_TOKEN is not set")
@@ -715,20 +724,25 @@ def main() -> int:
             return 1
         full_html = "<b>[TEST]</b>\n" + clean_html
     else:
-        chat_id = (
-            os.environ.get("TG_CHANNEL_ID", "").strip() or "@StonksFinAl"
-        )
+        chat_id = os.environ.get("TG_CHANNEL_ID", "").strip() or "@StonksFinAl"
         full_html = clean_html
 
-    ok, error = publish_to_telegram(
-        token,
-        chat_id,
-        post,
-        full_html,
-        cover_path,
-        media_path=media_path,
-        media_type=media_type or None,
-    )
+    try:
+        ok, error = publish_to_telegram(
+            token,
+            chat_id,
+            post,
+            full_html,
+            cover_path,
+            media_path=media_path,
+            media_type=media_type or None,
+        )
+    finally:
+        if temp_asset_path is not None:
+            try:
+                temp_asset_path.unlink(missing_ok=True)
+            except OSError:
+                pass
     if not ok:
         log.error("Telegram publish failed: %s", error)
         return 1
@@ -753,9 +767,6 @@ def main() -> int:
             origin=origin,
             channel="main",
             post_id=post_id,
-        )
-        refresh_panel_snapshot(
-            panel_store_path, panel_output_path, state_path, config_path
         )
         log.info("Published to main channel and state updated")
     else:

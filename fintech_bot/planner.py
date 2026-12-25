@@ -1,25 +1,22 @@
 #!/usr/bin/env python3
-"""Editorial scheduler for FinAl v2.
+"""Editorial scheduler for FinAl.
 
 Maps periodic GitHub Actions runs (UTC) to Moscow-time content-plan slots:
-  Mon-Fri 08:45 MSK  main post (1 per weekday)
+  Mon-Fri 08:45 MSK  main post
   Tue-Thu 13:00 MSK  second main post
   Mon/Fri 19:00 MSK  second main post
-  Wed     19:00 MSK  native poll
-  Sat     12:00 MSK  native poll
-  Sun     19:00 MSK  weekly digest
-
-Total: 10 main posts + 2 polls + 1 digest per week.
+  Wed/Sat           native poll
+  Sun 19:00 MSK     weekly digest
 
 Reliability model:
-  * The workflow runs every 10 minutes instead of relying on one cron entry per
-    slot. Any delayed run inside a 180-minute catch-up window can publish the
-    slot.
-  * Every slot has a stable key (`YYYY-MM-DD:label`). `state.json` records the
-    status for every handled slot, so repeated or overlapping runs never
-    publish the same slot twice.
-  * Queued posts from the web panel reserve their slot and are published by
-    `final-control.yml`; planner skips slots that belong to a queued item.
+  * A 360-minute catch-up window plus 20 minutes of early tolerance lets a
+    delayed run still publish a fresh slot.
+  * Stable slot keys (`YYYY-MM-DD:label`) recorded in `state.json` make planning
+    idempotent across overlapping or repeated runs.
+  * Due items in the panel queue (`status=queued`) are published first through
+    `mode=publish_queued` without any LLM generation — even when automatic
+    content generation is disabled (`autopostEnabled=false`).
+  * Anti-burst: at most one automatic publication per 150 minutes.
 """
 
 from __future__ import annotations
@@ -42,7 +39,6 @@ log = logging.getLogger("fintech.planner")
 
 MSK = timezone(timedelta(hours=3))
 
-# weekday (Mon=0) -> list of scheduled slots
 SCHEDULE: Dict[int, List[Dict[str, str]]] = {
     0: [
         {"msk": "08:45", "kind": "main", "rubric": "market_fintech", "label": "mon_morning"},
@@ -73,10 +69,9 @@ SCHEDULE: Dict[int, List[Dict[str, str]]] = {
     ],
 }
 
-# Delayed GitHub Actions runs and backup watchdogs can still catch a slot for
-# up to three hours. Beyond that the news is stale and the slot is skipped.
-WINDOW_MINUTES = 180
-EARLY_MINUTES = 5
+WINDOW_MINUTES = 360
+EARLY_MINUTES = 20
+ANTI_BURST_MINUTES = 150
 
 SLOT_ALIASES = {
     "morning": ("08:45",),
@@ -123,7 +118,6 @@ def upcoming_slots(
     days_back: int = 2,
     days_forward: int = 8,
 ) -> List[Dict[str, Any]]:
-    """Return schedule entries with `delta_minutes` relative to `now`."""
     now_utc = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     now_msk = now_utc.astimezone(MSK)
     today_start = now_msk.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -141,10 +135,37 @@ def upcoming_slots(
 
 
 def next_slot(now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
-    """Return the nearest future content-plan slot."""
     now_utc = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     candidates = [slot for slot in upcoming_slots(now_utc, 0, 8) if slot["delta_minutes"] <= 0]
     return max(candidates, key=lambda item: item["delta_minutes"]) if candidates else None
+
+
+def last_published_at(state: Optional[Dict[str, Any]]) -> Optional[datetime]:
+    if not isinstance(state, dict):
+        return None
+    stamps: List[datetime] = []
+    parsed = state_store_parse_iso(state.get("lastPublishedAt"))
+    if parsed:
+        stamps.append(parsed)
+    for post in state.get("publishedPosts") or []:
+        if not isinstance(post, dict):
+            continue
+        value = state_store_parse_iso(post.get("publishedAt") or post.get("date"))
+        if value:
+            stamps.append(value)
+    return max(stamps) if stamps else None
+
+
+def state_store_parse_iso(value: Any) -> Optional[datetime]:
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _handled_reason(state: Optional[Dict[str, Any]], slot_key: str) -> str:
@@ -160,15 +181,141 @@ def _handled_reason(state: Optional[Dict[str, Any]], slot_key: str) -> str:
     return ""
 
 
-def _queued_item_for_slot(store: Optional[Dict[str, Any]], slot_key: str) -> Optional[Dict[str, Any]]:
+def _is_autopost_enabled(
+    config: Optional[Dict[str, Any]],
+    store: Optional[Dict[str, Any]] = None,
+) -> bool:
+    if isinstance(config, dict) and config.get("autopostEnabled") is False:
+        return False
+    if isinstance(store, dict):
+        settings = store.get("settings")
+        if isinstance(settings, dict) and settings.get("autopostEnabled") is False:
+            return False
+    return True
+
+
+def _anti_burst_reason(
+    state: Optional[Dict[str, Any]], now_utc: datetime
+) -> str:
+    last = last_published_at(state)
+    if last is None:
+        return ""
+    minutes = (now_utc - last).total_seconds() / 60.0
+    if minutes < ANTI_BURST_MINUTES:
+        return f"anti_burst: последняя публикация {max(0, int(minutes))} мин назад (лимит {ANTI_BURST_MINUTES} мин)"
+    return ""
+
+
+def _queued_items(store: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     if not isinstance(store, dict):
-        return None
+        return []
+    items = []
     for item in store.get("items") or []:
         if not isinstance(item, dict):
             continue
-        if item.get("slotKey") == slot_key and item.get("status") == "queued":
-            return item
+        if state_store_canonical(item.get("status")) == "queued":
+            items.append(item)
+    return items
+
+
+def state_store_canonical(status: Any) -> str:
+    value = str(status or "").strip()
+    aliases = {
+        "proposed": "proposal",
+        "moderation": "draft",
+        "moderation_pending": "draft",
+        "submitted": "draft",
+        "published_test": "published",
+        "cancelled": "skipped",
+    }
+    return aliases.get(value, value or "proposal")
+
+
+def _queue_due_dt(
+    item: Dict[str, Any],
+    now_msk: datetime,
+    schedule_cache: Dict[str, Dict[str, Any]],
+) -> Optional[datetime]:
+    explicit = item.get("scheduled_at") or item.get("scheduledFor")
+    if explicit:
+        parsed = state_store_parse_iso(explicit)
+        if parsed:
+            return parsed.astimezone(MSK)
+    slot_key = item.get("slotKey")
+    if slot_key and slot_key in schedule_cache:
+        return datetime.fromisoformat(schedule_cache[slot_key]["scheduled_msk"])
+    if slot_key:
+        # Slot key not present in the schedule window: treat as unknown
+        # (callers skip such items unless an explicit timestamp exists).
+        return None
     return None
+
+
+def _date_part_to_msk(value: Any) -> Optional[datetime]:
+    """Parse a date-only slot key suffix fallback into today's MSK midnight."""
+    if not value:
+        return None
+    return state_store_parse_iso(value)
+
+
+def find_due_queue_item(
+    state: Optional[Dict[str, Any]],
+    store: Optional[Dict[str, Any]],
+    now_utc: datetime,
+    *,
+    window_minutes: int = WINDOW_MINUTES,
+    allow_recent: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Return the highest-priority queued item that is due for publishing."""
+    now_msk = now_utc.astimezone(MSK)
+    schedule_cache = {
+        slot["slot_key"]: slot
+        for slot in upcoming_slots(now_utc, days_back=2, days_forward=10)
+    }
+    candidates: List[Dict[str, Any]] = []
+    for item in _queued_items(store):
+        item_id = str(item.get("id") or "")
+        status = state_store_canonical(item.get("status"))
+        if status != "queued":
+            continue
+        slot_key = item.get("slotKey")
+        if slot_key and _handled_reason(state, slot_key):
+            continue
+        explicit = item.get("scheduled_at") or item.get("scheduledFor")
+        due_dt = _queue_due_dt(item, now_msk, schedule_cache)
+        if due_dt is None:
+            if slot_key and not explicit:
+                # Unknown slot key without explicit timestamp: never publish early.
+                continue
+            # No explicit schedule: treat an unassigned queued item as ready now.
+            delta = 0.0
+        else:
+            delta = (now_msk - due_dt).total_seconds() / 60.0
+            if delta < -EARLY_MINUTES:
+                continue
+            if delta > window_minutes and not allow_recent:
+                continue
+        schedule_entry = schedule_cache.get(str(slot_key or "")) or {}
+        candidates.append(
+            {
+                "item": item,
+                "id": item_id,
+                "slot_key": slot_key,
+                "slot": schedule_entry,
+                "delta_minutes": round(delta, 2),
+            }
+        )
+    if not candidates:
+        return None
+    # Earlier due time wins; unassigned items (delta=0) sort after explicit due.
+    candidates.sort(
+        key=lambda c: (
+            c["slot"].get("scheduled_msk") or "",
+            0 if c["slot"] else 1,
+            str(c["item"].get("createdAt") or ""),
+        )
+    )
+    return candidates[0]["item"]
 
 
 def _slot_result(
@@ -176,11 +323,44 @@ def _slot_result(
     *,
     reason: str,
     now_msk: datetime,
+    mode: str = "autopost",
     extra: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     result: Dict[str, Any] = {
         "should_run": True,
+        "mode": mode,
         **chosen,
+        "reason": reason,
+        "now_msk": now_msk.isoformat(),
+        "final_schedule_control": True,
+    }
+    if extra:
+        result.update(extra)
+    return result
+
+
+def _queue_result(
+    item: Dict[str, Any],
+    now_msk: datetime,
+    reason: str,
+    slot: Optional[Dict[str, Any]] = None,
+    extra: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    post = item.get("post") if isinstance(item.get("post"), dict) else {}
+    cover = post.get("cover") if isinstance(post.get("cover"), dict) else {}
+    result: Dict[str, Any] = {
+        "should_run": True,
+        "mode": "publish_queued",
+        "queue_item_id": item.get("id"),
+        "item_id": item.get("id"),
+        "slot_key": (slot or {}).get("slot_key") or item.get("slotKey") or "",
+        "slot_label": (slot or {}).get("label") or item.get("slotLabel") or "",
+        "slot_msk": (slot or {}).get("msk") or "",
+        "scheduled_msk": (slot or {}).get("scheduled_msk") or item.get("scheduledFor") or "",
+        "scheduled_msk_label": (slot or {}).get("scheduled_msk_label") or item.get("scheduledLabel") or "",
+        "rubric": post.get("rubric") or item.get("rubric") or (slot or {}).get("rubric") or "auto",
+        "kind": (slot or {}).get("kind") or item.get("slotKind") or "main",
+        "headline": item.get("headline") or cover.get("headline") or "",
         "reason": reason,
         "now_msk": now_msk.isoformat(),
         "final_schedule_control": True,
@@ -198,6 +378,7 @@ def plan(
     store: Optional[Dict[str, Any]] = None,
     allow_repeat: bool = False,
     window_minutes: int = WINDOW_MINUTES,
+    config: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     now_utc = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     now_msk = now_utc.astimezone(MSK)
@@ -208,14 +389,57 @@ def plan(
         kind_filter = None
     elif slot in SLOT_ALIASES:
         kind_filter = slot
-    elif slot in ("poll_interactive",):
+    elif slot == "poll_interactive":
         kind_filter = "poll"
-    elif slot in ("weekly_digest",):
+    elif slot == "weekly_digest":
         kind_filter = "digest"
     else:
         kind_filter = None
 
-    # Day offsets around today to handle midnight edges of the tolerance window.
+    # 1) Due queued posts from FinAl Studio always take priority.
+    burst = _anti_burst_reason(state, now_utc)
+    if not force or allow_repeat:
+        due_item = find_due_queue_item(
+            state,
+            store,
+            now_utc,
+            window_minutes=window_minutes,
+            allow_recent=True,
+        )
+        if due_item is not None:
+            if burst and not force:
+                return {
+                    "should_run": False,
+                    "mode": "publish_queued",
+                    "queue_item_id": due_item.get("id"),
+                    "reason": burst,
+                    "now_msk": now_msk.isoformat(),
+                    "final_schedule_control": True,
+                }
+            schedule_cache = {
+                s["slot_key"]: s for s in upcoming_slots(now_utc, days_back=2, days_forward=10)
+            }
+            slot_entry = schedule_cache.get(str(due_item.get("slotKey") or "")) or None
+            return _queue_result(
+                due_item,
+                now_msk,
+                reason="queued_item_due",
+                slot=slot_entry,
+            )
+
+    # 2) Automatic generation can be switched off in settings; queued posts
+    #    above still publish.
+    if not _is_autopost_enabled(config, store) and not force:
+        return {
+            "should_run": False,
+            "mode": "autopost",
+            "reason": "autopost_disabled",
+            "now_msk": now_msk.isoformat(),
+            "final_schedule_control": True,
+            "autopostEnabled": False,
+        }
+
+    # 3) Scheduled content-plan slots.
     candidates: List[Dict[str, Any]] = []
     for offset in (-1, 0, 1):
         day = today_start + timedelta(days=offset)
@@ -225,32 +449,30 @@ def plan(
             entry = dict(entry)
             entry["delta_minutes"] = round(delta_min, 2)
             entry["handledReason"] = _handled_reason(state, entry["slot_key"])
-            queued = _queued_item_for_slot(store, entry["slot_key"])
-            entry["queueItemId"] = queued.get("id") if queued else None
             candidates.append(entry)
 
     if force:
-        # Manual run: pick the nearest scheduled slot around now. Previously
-        # handled slots are skipped unless allow_repeat explicitly asks for a
-        # repost. This prevents accidental duplicates from manual dispatch.
         if not candidates:
-            return {"should_run": False, "reason": "no_slot_today", "now_msk": now_msk.isoformat()}
+            return {"should_run": False, "mode": "autopost", "reason": "no_slot_today", "now_msk": now_msk.isoformat()}
         chosen = min(candidates, key=lambda c: abs(c["delta_minutes"]))
         if chosen.get("handledReason") and not allow_repeat:
             return {
                 "should_run": False,
+                "mode": "autopost",
                 **chosen,
-                "reason": "slot_already_published" if "published" in str(chosen.get("handledReason")) else "slot_already_handled",
+                "reason": "slot_already_published"
+                if "published" in str(chosen.get("handledReason"))
+                else "slot_already_handled",
                 "detail": chosen.get("handledReason"),
                 "now_msk": now_msk.isoformat(),
                 "final_schedule_control": True,
             }
-        if chosen.get("queueItemId") and not allow_repeat:
+        if burst and not allow_repeat:
             return {
                 "should_run": False,
+                "mode": "autopost",
                 **chosen,
-                "reason": "slot_in_queue",
-                "detail": f"Слот занят постом из очереди {chosen['queueItemId']}",
+                "reason": burst,
                 "now_msk": now_msk.isoformat(),
                 "final_schedule_control": True,
             }
@@ -262,34 +484,24 @@ def plan(
         )
 
     in_window = [
-        c
-        for c in candidates
-        if -EARLY_MINUTES <= c["delta_minutes"] <= window_minutes
+        c for c in candidates if -EARLY_MINUTES <= c["delta_minutes"] <= window_minutes
     ]
     if not in_window:
         upcoming = [c for c in candidates if c["delta_minutes"] < -EARLY_MINUTES]
         return {
             "should_run": False,
+            "mode": "autopost",
             "reason": "outside_schedule_window",
             "now_msk": now_msk.isoformat(),
             "upcoming": min(upcoming, key=lambda c: abs(c["delta_minutes"]), default=None),
         }
 
-    pending = [c for c in in_window if not c.get("handledReason") and not c.get("queueItemId")]
+    pending = [c for c in in_window if not c.get("handledReason")]
     if not pending:
-        # Return the most recent slot and a precise explanation for the panel.
         latest = max(in_window, key=lambda c: c["delta_minutes"])
-        if latest.get("queueItemId"):
-            return {
-                "should_run": False,
-                **latest,
-                "reason": "slot_in_queue",
-                "detail": f"Слот занят постом из очереди {latest['queueItemId']}",
-                "now_msk": now_msk.isoformat(),
-                "final_schedule_control": True,
-            }
         return {
             "should_run": False,
+            "mode": "autopost",
             **latest,
             "reason": "slot_already_published",
             "detail": latest.get("handledReason"),
@@ -297,10 +509,19 @@ def plan(
             "final_schedule_control": True,
         }
 
-    # Late runs may have several slots in the window; publish the most recent
-    # pending one first and let later runs handle anything still relevant.
-    chosen = max(pending, key=lambda c: c["delta_minutes"])
-    return _slot_result(chosen, reason="schedule_window", now_msk=now_msk)
+    if burst:
+        latest = max(pending, key=lambda c: c["delta_minutes"])
+        return {
+            "should_run": False,
+            "mode": "autopost",
+            **latest,
+            "reason": burst,
+            "now_msk": now_msk.isoformat(),
+            "final_schedule_control": True,
+        }
+
+    chosen = min(pending, key=lambda c: abs(c["delta_minutes"]))
+    return _slot_result(chosen, reason="schedule_window", now_msk=now_msk, mode="autopost")
 
 
 def write_github_output(path: str, result: Dict[str, Any]) -> None:
@@ -308,9 +529,11 @@ def write_github_output(path: str, result: Dict[str, Any]) -> None:
         return
     lines = [
         f"should_run={'true' if result.get('should_run') else 'false'}",
+        f"mode={result.get('mode') or 'autopost'}",
+        f"queue_item_id={result.get('queue_item_id') or ''}",
         f"rubric_hint={result.get('rubric') or 'auto'}",
         f"post_kind={result.get('kind') or 'skip'}",
-        f"slot_label={result.get('label') or 'none'}",
+        f"slot_label={result.get('label') or ''}",
         f"slot_msk={result.get('msk') or ''}",
         f"slot_key={result.get('slot_key') or ''}",
         f"scheduled_msk={result.get('scheduled_msk') or ''}",
@@ -319,6 +542,16 @@ def write_github_output(path: str, result: Dict[str, Any]) -> None:
     ]
     with Path(path).open("a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
+
+
+def load_config(path: Optional[Path]) -> Dict[str, Any]:
+    if not path or not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def main() -> int:
@@ -331,6 +564,7 @@ def main() -> int:
     parser.add_argument("--allow-repeat", action="store_true", help="Permit manual repost of a handled slot")
     parser.add_argument("--state", default=str(script_dir / "state.json"))
     parser.add_argument("--store", default=str(script_dir / "panel_store.json"))
+    parser.add_argument("--config", default=str(script_dir / "config.json"))
     parser.add_argument("--window-minutes", type=int, default=WINDOW_MINUTES)
     parser.add_argument("--github-output", default="", help="Path to $GITHUB_OUTPUT")
     parser.add_argument("--output", default="", help="Optional JSON report path")
@@ -352,6 +586,7 @@ def main() -> int:
             store = json.loads(Path(args.store).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             store = None
+    config = load_config(Path(args.config)) if args.config else {}
     window = int(os.environ.get("FINAL_SLOT_WINDOW_MINUTES", args.window_minutes) or args.window_minutes)
     result = plan(
         now=now,
@@ -361,17 +596,18 @@ def main() -> int:
         store=store,
         allow_repeat=allow_repeat,
         window_minutes=window,
+        config=config,
     )
     write_github_output(args.github_output, result)
     if args.output:
         Path(args.output).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     log.info(
-        "Plan: should_run=%s kind=%s rubric=%s label=%s reason=%s",
+        "Plan: should_run=%s mode=%s kind=%s rubric=%s reason=%s",
         result.get("should_run"),
+        result.get("mode"),
         result.get("kind"),
         result.get("rubric"),
-        result.get("label"),
         result.get("reason"),
     )
     return 0

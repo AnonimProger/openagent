@@ -38,6 +38,7 @@ MAX_PER_SOURCE = 6
 MAX_CANDIDATES = 35
 MAX_TEXT_CHARS = 500
 MIN_TELEGRAM_TEXT = 60
+TELEGRAM_MAX_PAGES = 3
 
 AD_MARKERS = (
     "erid:",
@@ -69,18 +70,39 @@ def build_session() -> requests.Session:
     return session
 
 
-def http_get(session: requests.Session, url: str) -> requests.Response:
-    """GET with one retry on transient connection/timeout errors."""
+def http_get(
+    session: requests.Session,
+    url: str,
+    *,
+    allow_redirects: bool = True,
+    attempts: int = 3,
+    pause_range: Tuple[float, float] = (0.8, 1.4),
+) -> requests.Response:
+    """GET with retries on transient errors and HTTP 429 rate limits."""
     last_exc: Optional[Exception] = None
-    for attempt in range(2):
+    for attempt in range(attempts):
         try:
-            response = session.get(url, timeout=HTTP_TIMEOUT)
+            response = session.get(url, timeout=HTTP_TIMEOUT, allow_redirects=allow_redirects)
+            if response.status_code == 429 and attempt + 1 < attempts:
+                retry_after = response.headers.get("Retry-After")
+                try:
+                    delay = float(retry_after) if retry_after else 0.0
+                except (TypeError, ValueError):
+                    delay = 0.0
+                if delay <= 0:
+                    delay = min(30.0, 4.0 * (attempt + 1)) + random.uniform(0.5, 1.5)
+                log.warning("HTTP 429 for %s; sleeping %.1fs", url, delay)
+                time.sleep(delay)
+                continue
+            if response.status_code in (429, 500, 502, 503, 504) and attempt + 1 < attempts:
+                time.sleep(random.uniform(*pause_range) * (attempt + 1))
+                continue
             response.raise_for_status()
             return response
         except (requests.ConnectionError, requests.Timeout) as exc:
             last_exc = exc
-            if attempt == 0:
-                time.sleep(1.5)
+            if attempt + 1 < attempts:
+                time.sleep(random.uniform(*pause_range))
                 continue
             raise
     raise last_exc if last_exc else RuntimeError("request failed")
@@ -285,62 +307,89 @@ def parse_telegram_channel(
     candidates: List[Dict[str, Any]] = []
     max_seen_id = old_last_id
     try:
-        response = http_get(session, url)
-        soup = BeautifulSoup(response.text, "html.parser")
-        blocks = soup.select(".tgme_widget_message_wrap")
-        if not blocks:
-            log.warning("[telegram] @%s: web preview unavailable or no posts", username)
-            return [], 1, old_last_id
-        for block in blocks:
-            post_el = block.select_one("[data-post]")
-            data_post = post_el.get("data-post", "") if post_el else ""
-            if not data_post or "/" not in data_post:
-                continue
-            try:
-                post_id = int(str(data_post).rsplit("/", 1)[-1])
-            except ValueError:
-                continue
-            if post_id > max_seen_id:
-                max_seen_id = post_id
-            if post_id <= old_last_id:
-                continue
-            text_el = block.select_one(".tgme_widget_message_text")
-            if text_el is None:
-                continue
-            text = clean_telegram_text(text_el)
-            if len(text) < MIN_TELEGRAM_TEXT:
-                continue
-            if is_ad_post(text):
-                continue
-            published: Optional[datetime] = None
-            time_el = block.select_one("time[datetime]")
-            if time_el is not None:
-                published = xml_to_utc(time_el.get("datetime", ""))
-            if published is not None and published < cutoff:
-                continue
-            link = f"https://t.me/{username}/{post_id}"
-            canonical = normalize_url(link)
-            if canonical in seen_urls:
-                continue
-            first_line = next((line.strip() for line in text.splitlines() if line.strip()), "")
-            title = truncate_text(first_line or text, 120)
-            candidates.append(
-                {
-                    "title": truncate_text(title, 220),
-                    "url": link,
-                    "canonical_url": canonical,
-                    "summary": truncate_text(text),
-                    "source": f"@{username}",
-                    "source_id": f"telegram:{username}",
-                    "source_type": "telegram",
-                    "topic": channel_cfg.get("topic", "it"),
-                    "published_at": published.isoformat() if published else None,
-                    "has_date": bool(published),
-                }
-            )
+        before_id: Optional[int] = None
+        seen_blocks: set = set()
+        for page in range(TELEGRAM_MAX_PAGES):
+            page_url = url if before_id is None else f"{url}?before={before_id}"
+            response = http_get(session, page_url, allow_redirects=False)
+            if response.status_code in (301, 302, 303, 307, 308):
+                log.info("[telegram] @%s: web preview redirected (HTTP %s), skip", username, response.status_code)
+                return [], 1, max_seen_id
+            soup = BeautifulSoup(response.text, "html.parser")
+            blocks = soup.select(".tgme_widget_message_wrap")
+            if not blocks and before_id is None:
+                log.warning("[telegram] @%s: web preview unavailable or no posts", username)
+                return [], 1, old_last_id
+            if not blocks:
+                break
+            received_ids: List[int] = []
+            new_on_page = 0
+            reached_old = False
+            for block in blocks:
+                post_el = block.select_one("[data-post]")
+                data_post = post_el.get("data-post", "") if post_el else ""
+                if not data_post or "/" not in data_post:
+                    continue
+                try:
+                    post_id = int(str(data_post).rsplit("/", 1)[-1])
+                except ValueError:
+                    continue
+                received_ids.append(post_id)
+                if post_id in seen_blocks:
+                    continue
+                seen_blocks.add(post_id)
+                new_on_page += 1
+                if post_id > max_seen_id:
+                    max_seen_id = post_id
+                if post_id <= old_last_id:
+                    reached_old = True
+                    continue
+                text_el = block.select_one(".tgme_widget_message_text")
+                if text_el is None:
+                    continue
+                text = clean_telegram_text(text_el)
+                if len(text) < MIN_TELEGRAM_TEXT:
+                    continue
+                if is_ad_post(text):
+                    continue
+                published: Optional[datetime] = None
+                time_el = block.select_one("time[datetime]")
+                if time_el is not None:
+                    published = xml_to_utc(time_el.get("datetime", ""))
+                if published is not None and published < cutoff:
+                    continue
+                link = f"https://t.me/{username}/{post_id}"
+                canonical = normalize_url(link)
+                if canonical in seen_urls:
+                    continue
+                first_line = next((line.strip() for line in text.splitlines() if line.strip()), "")
+                title = truncate_text(first_line or text, 120)
+                candidates.append(
+                    {
+                        "title": truncate_text(title, 220),
+                        "url": link,
+                        "canonical_url": canonical,
+                        "summary": truncate_text(text),
+                        "source": f"@{username}",
+                        "source_id": f"telegram:{username}",
+                        "source_type": "telegram",
+                        "topic": channel_cfg.get("topic", "it"),
+                        "published_at": published.isoformat() if published else None,
+                        "has_date": bool(published),
+                    }
+                )
+            if reached_old or not received_ids:
+                break
+            next_before = min(received_ids)
+            if next_before <= old_last_id or next_before == before_id:
+                break
+            before_id = next_before
+            if page + 1 < TELEGRAM_MAX_PAGES:
+                time.sleep(random.uniform(1.0, 2.0))
     except Exception as exc:  # noqa: BLE001
         log.warning("[telegram] @%s: %s", username, type(exc).__name__)
-        return [], 1, max_seen_id
+        if not candidates:
+            return [], 1, max_seen_id
     return candidates, 0, max_seen_id
 
 

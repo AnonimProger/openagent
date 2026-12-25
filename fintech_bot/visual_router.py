@@ -19,10 +19,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 log = logging.getLogger("fintech.visual_router")
 
 VALID_FORMATS = ("video_chart", "image_chart", "kpi_card", "plain_text", "poll")
-FPS = 4
-SECONDS = 5
-WIDTH = 1200
-HEIGHT = 675
+FPS = 24
+SECONDS = 6
+SUMMARY_SECONDS = 1.5
+WIDTH = 1280
+HEIGHT = 720
 
 
 def ffmpeg_available() -> bool:
@@ -222,21 +223,47 @@ def render_video_chart(
 
     theme = _theme_colors(config or {})
     frames = FPS * SECONDS
+    summary_frames = int(round(FPS * SUMMARY_SECONDS))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temp_dir = Path(tempfile.mkdtemp(prefix="final_video_"))
     try:
         xs = list(range(len(values)))
         vmin, vmax = min(values), max(values)
         span = (vmax - vmin) or max(abs(vmax) * 0.15, 1.0)
+        first_value = values[0]
+        last_value = values[-1]
+        delta = last_value - first_value
+        delta_pct = (delta / abs(first_value) * 100.0) if first_value else 0.0
+        summary_line = "Итог: {} ({}{:.1f}%)".format(
+            f"{last_value:,.2f}".replace(",", " ").rstrip("0").rstrip("."),
+            "+" if delta_pct >= 0 else "",
+            delta_pct,
+        )
+        title = headline or str(series.get("title") or "")
+        tick_idx = sorted(set([0, len(values) // 2, len(values) - 1]))
         for frame in range(frames):
-            progress = (frame + 1) / frames
-            shown = max(2, int(round(progress * len(values))))
-            shown = min(shown, len(values))
+            in_summary = frame >= frames - summary_frames
+            if in_summary:
+                shown = len(values)
+            else:
+                progress = max(1.0 / len(values), (frame + 1) / max(1, frames - summary_frames))
+                shown = max(1, min(len(values), int(round(progress * len(values)))))
+                if frame == 0:
+                    # First frame already carries the title, axes and full data.
+                    shown = len(values)
             fig, ax = plt.subplots(figsize=(WIDTH / 100, HEIGHT / 100), dpi=100)
             fig.patch.set_facecolor(theme["bg"])
             ax.set_facecolor(theme["bg"])
+            if frame == 0:
+                ax.plot(
+                    xs, values, color=theme["accent"], linewidth=3, alpha=0.45,
+                    marker="o", markersize=5,
+                )
             ax.plot(xs[:shown], values[:shown], color=theme["accent"], linewidth=4, marker="o", markersize=7)
-            ax.fill_between(xs[:shown], [vmin - span * 0.1] * shown, values[:shown], color=theme["accent"], alpha=0.14)
+            ax.fill_between(
+                xs[:shown], [vmin - span * 0.1] * shown, values[:shown],
+                color=theme["accent"], alpha=0.16,
+            )
             ax.scatter([xs[shown - 1]], [values[shown - 1]], s=110, color=theme["accent"], zorder=5)
             ax.annotate(
                 f"{values[shown - 1]:,.2f}".replace(",", " ").rstrip("0").rstrip("."),
@@ -244,25 +271,45 @@ def render_video_chart(
                 textcoords="offset points",
                 xytext=(0, 16),
                 ha="center",
-                fontsize=20,
+                fontsize=18,
                 fontweight="bold",
                 color=theme["accent"],
             )
             ax.set_xlim(-0.4, len(values) - 0.6)
-            ax.set_ylim(vmin - span * 0.12, vmax + span * 0.22)
-            tick_idx = sorted(set([0, len(values) // 2, len(values) - 1]))
+            ax.set_ylim(vmin - span * 0.12, vmax + span * 0.24)
             ax.set_xticks(tick_idx)
-            ax.set_xticklabels([labels[i][:12] if i < len(labels) else str(i) for i in tick_idx], fontsize=13, color=theme["muted"])
-            ax.tick_params(axis="x", length=0)
-            ax.set_yticks([])
+            ax.set_xticklabels(
+                [labels[i][:12] if i < len(labels) else str(i) for i in tick_idx],
+                fontsize=13,
+                color=theme["muted"],
+            )
+            y_ticks = sorted(set([vmin, (vmin + vmax) / 2.0, vmax]))
+            ax.set_yticks(y_ticks)
+            ax.set_yticklabels(
+                [f"{v:,.2f}".replace(",", " ").rstrip("0").rstrip(".") for v in y_ticks],
+                fontsize=12,
+                color=theme["muted"],
+            )
+            ax.tick_params(axis="both", length=4, color=theme["grid"])
             for spine in ax.spines.values():
                 spine.set_visible(False)
-            ax.grid(False)
-            title = headline or str(series.get("title") or "")
+            ax.grid(True, color=theme["grid"], linewidth=1, alpha=0.8)
+            ax.set_axisbelow(True)
             if title:
-                fig.text(0.045, 0.935, title[:70], fontsize=20, fontweight="bold", color=theme["text"])
-            fig.text(0.045, 0.055, "FinAl • @StonksFinAl", fontsize=14, color=theme["muted"])
-            fig.text(0.955, 0.055, str(series.get("source") or "").upper()[:28], fontsize=13, color=theme["muted"], ha="right")
+                fig.text(0.045, 0.935, title[:70], fontsize=21, fontweight="bold", color=theme["text"])
+            fig.text(0.045, 0.045, "FinAl • @StonksFinAl", fontsize=14, color=theme["muted"])
+            fig.text(0.955, 0.045, str(series.get("source") or "").upper()[:28], fontsize=13, color=theme["muted"], ha="right")
+            if in_summary:
+                fig.patches.append(
+                    plt.Rectangle(
+                        (0.04, 0.80), 0.92, 0.095, transform=fig.transFigure,
+                        facecolor=theme["grid"], edgecolor=theme["accent"], linewidth=2,
+                    )
+                )
+                fig.text(
+                    0.07, 0.825, summary_line, fontsize=22, fontweight="bold",
+                    color=theme["text"], va="center",
+                )
             frame_path = temp_dir / f"frame_{frame:03d}.png"
             fig.savefig(frame_path, dpi=100, facecolor=theme["bg"])
             plt.close(fig)
@@ -270,12 +317,14 @@ def render_video_chart(
             "ffmpeg", "-y", "-loglevel", "error",
             "-framerate", str(FPS),
             "-i", str(temp_dir / "frame_%03d.png"),
-            "-c:v", "libx264", "-pix_fmt", "yuv420p",
-            "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+            "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+            "-c:v", "libx264", "-profile:v", "main", "-level", "3.1",
+            "-pix_fmt", "yuv420p", "-crf", "23", "-g", "48",
+            "-c:a", "aac", "-b:a", "64k", "-shortest",
             "-movflags", "+faststart",
             str(output_path),
         ]
-        completed = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=180)
         if completed.returncode != 0 or not output_path.is_file():
             log.warning("ffmpeg failed: %s", (completed.stderr or "")[:200])
             return False

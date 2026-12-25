@@ -2,21 +2,22 @@ name: FinAl Planner Autopost
 
 on:
   schedule:
-    # Frequent heartbeat instead of one cron per slot: GitHub Actions can delay
-    # or drop a cron trigger by hours. The planner matches any due content-plan
-    # slot inside a 180-minute catch-up window and is idempotent via state.json.
-    - cron: "*/15 * * * *"
-  repository_dispatch:
-    types: [final_auto_slot]
+    # Non-round minutes in MSK reduce GitHub Actions cron congestion.
+    - cron: "17 5 * * 1-5"   # Mon-Fri 08:17 MSK
+    - cron: "43 9 * * 1-5"   # Mon-Fri 12:43 MSK
+    - cron: "13 16 * * 2,3,4" # Tue-Thu 19:13 MSK
+    - cron: "43 15 * * 0,1,5" # Sun/Mon/Fri 18:43 MSK
+    - cron: "43 8 * * 6"     # Sat 11:43 MSK
+    - cron: "23 */2 * * *"   # every 2 hours at :23
   workflow_dispatch:
     inputs:
       target_channel:
         description: "Канал для публикации"
         type: choice
-        default: test
+        default: main
         options:
-          - test
           - main
+          - test
       dry_run:
         description: "Холостой прогон без публикации в Telegram и без изменения state.json"
         type: boolean
@@ -41,20 +42,20 @@ permissions:
   contents: write
 
 concurrency:
-  group: final-fintech-autopost
+  group: final-fintech-pipeline
   cancel-in-progress: false
 
 env:
-  # Marks this workflow as the schedule owner so collector/generate_post do not
-  # treat its scheduled runs as legacy duplicates.
   FINAL_SCHEDULE_CONTROL: "true"
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     outputs:
       should_run: ${{ steps.plan.outputs.should_run }}
+      mode: ${{ steps.plan.outputs.mode }}
+      queue_item_id: ${{ steps.plan.outputs.queue_item_id }}
       rubric_hint: ${{ steps.plan.outputs.rubric_hint }}
       post_kind: ${{ steps.plan.outputs.post_kind }}
       slot_label: ${{ steps.plan.outputs.slot_label }}
@@ -62,6 +63,7 @@ jobs:
       slot_key: ${{ steps.plan.outputs.slot_key }}
       scheduled_msk: ${{ steps.plan.outputs.scheduled_msk }}
       scheduled_label: ${{ steps.plan.outputs.scheduled_label }}
+      skip_reason: ${{ steps.plan.outputs.skip_reason }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -81,6 +83,9 @@ jobs:
           INPUT_FORCE: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
         run: |
           python fintech_bot/planner.py \
+            --config fintech_bot/config.json \
+            --state fintech_bot/state.json \
+            --store fintech_bot/panel_store.json \
             --github-output "$GITHUB_OUTPUT" \
             --output /tmp/final_plan.json
 
@@ -89,12 +94,13 @@ jobs:
         with:
           name: final-plan
           path: /tmp/final_plan.json
+          if-no-files-found: ignore
 
-  attempt_1:
+  autopost:
     needs: plan
-    if: ${{ needs.plan.outputs.should_run == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    if: ${{ needs.plan.outputs.should_run == 'true' && needs.plan.outputs.mode == 'autopost' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
     outputs:
       result: ${{ steps.generate.outputs.result }}
     steps:
@@ -157,7 +163,11 @@ jobs:
           FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-        run: python fintech_bot/collector.py --config fintech_bot/config.json --state fintech_bot/state.json --output /tmp/fintech_candidates.json
+        run: |
+          python fintech_bot/collector.py \
+            --config fintech_bot/config.json \
+            --state fintech_bot/state.json \
+            --output /tmp/fintech_candidates.json
 
       - name: Generate post
         id: generate
@@ -169,40 +179,56 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
         run: |
           set +e
-          python fintech_bot/generate_post.py \
-            --candidates /tmp/fintech_candidates.json \
-            --output /tmp/fintech_post.json \
-            --config fintech_bot/config.json \
-            --model "${INPUT_MODEL:-opencode/deepseek-v4.1-flash-free}" \
-            --rubric-hint "${INPUT_RUBRIC_HINT:-auto}" \
-            --standalone
-          code=$?
+          code=42
+          for attempt in 1 2 3; do
+            python fintech_bot/generate_post.py \
+              --candidates /tmp/fintech_candidates.json \
+              --output /tmp/fintech_post.json \
+              --config fintech_bot/config.json \
+              --state fintech_bot/state.json \
+              --model "${INPUT_MODEL:-opencode/deepseek-v4.1-flash-free}" \
+              --rubric-hint "${INPUT_RUBRIC_HINT:-auto}" \
+              --standalone
+            code=$?
+            if [ "$code" -eq 0 ]; then
+              break
+            fi
+            if [ "$code" -eq 42 ]; then
+              echo "Generation rate-limited on attempt ${attempt}; retrying"
+              sleep 8
+              continue
+            fi
+            break
+          done
           set -e
           if [ "$code" -eq 0 ]; then
             echo "result=ok" >> "$GITHUB_OUTPUT"
-          elif [ "$code" -eq 42 ]; then
-            echo "result=retry" >> "$GITHUB_OUTPUT"
-            echo "Generation failed with exit code 42, scheduling retry on fresh runner"
-            sleep 6
-            exit 0
           else
+            echo "result=failed" >> "$GITHUB_OUTPUT"
             echo "generate_post failed with exit code $code" >&2
             exit "$code"
           fi
 
       - name: Generate cover
         if: ${{ steps.generate.outputs.result == 'ok' }}
-        run: python fintech_bot/cover_generator.py --post /tmp/fintech_post.json --config fintech_bot/config.json --output /tmp/fintech_cover.png
+        run: |
+          python fintech_bot/cover_generator.py \
+            --post /tmp/fintech_post.json \
+            --config fintech_bot/config.json \
+            --output /tmp/fintech_cover.png
 
       - name: Upload preview artifact
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && steps.generate.outputs.result == 'ok' }}
         uses: actions/upload-artifact@v4
         with:
-          name: final-planner-preview-attempt-1
+          name: final-planner-preview
           path: |
             /tmp/fintech_cover.png
             /tmp/fintech_cover.mp4
@@ -211,17 +237,17 @@ jobs:
           if-no-files-found: ignore
 
       - name: Publish to Telegram
+        id: publish
         if: ${{ steps.generate.outputs.result == 'ok' }}
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
           TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
-          TARGET_CHANNEL: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'main' || inputs.target_channel }}
-          DRY_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'false' || inputs.dry_run }}
-          MODERATION_ENABLED: ${{ secrets.MODERATION_ENABLED || 'true' }}
-          MODERATION_WORKER_URL: ${{ secrets.MODERATION_WORKER_URL }}
-          MODERATION_SECRET: ${{ secrets.MODERATION_SECRET }}
-          PANEL_WORKER_URL: ${{ secrets.PANEL_WORKER_URL || secrets.MODERATION_WORKER_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_CHANNEL: ${{ (github.event_name == 'schedule') && 'main' || inputs.target_channel }}
+          DRY_RUN: ${{ (github.event_name == 'schedule') && 'false' || inputs.dry_run }}
+          FINAL_POST_ORIGIN: auto
           FINAL_SLOT_KEY: ${{ needs.plan.outputs.slot_key }}
           FINAL_SLOT_LABEL: ${{ needs.plan.outputs.slot_label }}
           FINAL_SLOT_SCHEDULED_MSK: ${{ needs.plan.outputs.scheduled_msk }}
@@ -234,27 +260,29 @@ jobs:
             --cover /tmp/fintech_cover.png \
             --candidates /tmp/fintech_candidates.json \
             --state fintech_bot/state.json \
-            --config fintech_bot/config.json
+            --config fintech_bot/config.json \
+            --panel-store fintech_bot/panel_store.json
 
       - name: Commit state
-        if: ${{ steps.generate.outputs.result == 'ok' }}
+        if: ${{ steps.publish.outcome == 'success' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json fintech_bot/panel_media final_panel.json)" ]; then
-            git add fintech_bot/state.json fintech_bot/panel_store.json final_panel.json
-            if [ -d fintech_bot/panel_media ]; then git add fintech_bot/panel_media; fi
-            git commit -m "chore(final): update state [skip ci]"
-            git push || (git pull --rebase && git push)
+          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json)" ]; then
+            git add fintech_bot/state.json fintech_bot/panel_store.json
+            if git diff --cached --quiet; then
+              echo "No staged changes"
+            else
+              git commit -m "chore(final): update state [skip ci]"
+              git push || (git pull --rebase && git push)
+            fi
           fi
 
-  attempt_2:
-    needs: [plan, attempt_1]
-    if: ${{ needs.plan.outputs.should_run == 'true' && needs.attempt_1.outputs.result == 'retry' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      result: ${{ steps.generate.outputs.result }}
+  publish_queued:
+    needs: plan
+    if: ${{ needs.plan.outputs.should_run == 'true' && needs.plan.outputs.mode == 'publish_queued' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -269,292 +297,70 @@ jobs:
           cache: "pip"
           cache-dependency-path: fintech_bot/requirements.txt
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r fintech_bot/requirements.txt
 
-      - name: Install fonts and ffmpeg
+      - name: Install ffmpeg
         run: |
-          if ! fc-list 2>/dev/null | grep -qi "DejaVu Sans"; then
-            sudo apt-get update
-            sudo apt-get install -y fonts-dejavu-core
-          fi
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
 
-      - name: Cache OpenCode
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.opencode
-            ~/.local/share/opencode
-            ~/.cache/opencode
-            ~/.npm
-          key: opencode-${{ runner.os }}-v1
-
-      - name: Install OpenCode (if missing)
-        run: |
-          export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
-          if ! command -v opencode >/dev/null 2>&1; then
-            curl -fsSL https://opencode.ai/install | bash
-          fi
-          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          opencode --version || true
-
-      - name: Collect sources
+      - name: Publish queued panel item
+        id: publish_queued
         env:
-          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
-          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-        run: python fintech_bot/collector.py --config fintech_bot/config.json --state fintech_bot/state.json --output /tmp/fintech_candidates.json
-
-      - name: Generate post
-        id: generate
-        env:
-          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
-          INPUT_MODEL: ${{ inputs.model || 'opencode/deepseek-v4.1-flash-free' }}
-          INPUT_RUBRIC_HINT: ${{ needs.plan.outputs.rubric_hint || 'auto' }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
-          LLM_MODEL: ${{ secrets.LLM_MODEL }}
-          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+          TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TARGET_CHANNEL: ${{ (github.event_name == 'schedule') && 'main' || inputs.target_channel }}
+          DRY_RUN: ${{ (github.event_name == 'schedule') && 'false' || inputs.dry_run }}
         run: |
-          set +e
-          python fintech_bot/generate_post.py \
-            --candidates /tmp/fintech_candidates.json \
-            --output /tmp/fintech_post.json \
+          python fintech_bot/control.py \
+            --action publish_item \
+            --item-id "${{ needs.plan.outputs.queue_item_id }}" \
+            --target "${TARGET_CHANNEL:-main}" \
+            --state fintech_bot/state.json \
+            --store fintech_bot/panel_store.json \
             --config fintech_bot/config.json \
-            --model "${INPUT_MODEL:-opencode/deepseek-v4.1-flash-free}" \
-            --rubric-hint "${INPUT_RUBRIC_HINT:-auto}" \
-            --standalone
-          code=$?
-          set -e
-          if [ "$code" -eq 0 ]; then
-            echo "result=ok" >> "$GITHUB_OUTPUT"
-          elif [ "$code" -eq 42 ]; then
-            echo "result=retry" >> "$GITHUB_OUTPUT"
-            echo "Generation failed with exit code 42, scheduling retry on fresh runner"
-            sleep 6
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Commit state
+        if: ${{ steps.publish_queued.outcome == 'success' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json)" ]; then
+            git add fintech_bot/state.json fintech_bot/panel_store.json
+            if git diff --cached --quiet; then
+              echo "No staged changes"
+            else
+              git commit -m "chore(final): publish queued panel item [skip ci]"
+              git push || (git pull --rebase && git push)
+            fi
+          fi
+
+  notify_failure:
+    needs: [plan, autopost, publish_queued]
+    if: ${{ failure() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Notify failure in test channel
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TG_BOT_TOKEN" ] || [ -z "$TG_TEST_CHANNEL_ID" ]; then
+            echo "Telegram alert secrets are not configured"
             exit 0
-          else
-            echo "generate_post failed with exit code $code" >&2
-            exit "$code"
           fi
-
-      - name: Generate cover
-        if: ${{ steps.generate.outputs.result == 'ok' }}
-        run: python fintech_bot/cover_generator.py --post /tmp/fintech_post.json --config fintech_bot/config.json --output /tmp/fintech_cover.png
-
-      - name: Upload preview artifact
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && steps.generate.outputs.result == 'ok' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: final-planner-preview-attempt-2
-          path: |
-            /tmp/fintech_cover.png
-            /tmp/fintech_cover.mp4
-            /tmp/fintech_post.json
-            /tmp/final_plan.json
-          if-no-files-found: ignore
-
-      - name: Publish to Telegram
-        if: ${{ steps.generate.outputs.result == 'ok' }}
-        env:
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
-          TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
-          TARGET_CHANNEL: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'main' || inputs.target_channel }}
-          DRY_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'false' || inputs.dry_run }}
-          MODERATION_ENABLED: ${{ secrets.MODERATION_ENABLED || 'true' }}
-          MODERATION_WORKER_URL: ${{ secrets.MODERATION_WORKER_URL }}
-          MODERATION_SECRET: ${{ secrets.MODERATION_SECRET }}
-          PANEL_WORKER_URL: ${{ secrets.PANEL_WORKER_URL || secrets.MODERATION_WORKER_URL }}
-          FINAL_SLOT_KEY: ${{ needs.plan.outputs.slot_key }}
-          FINAL_SLOT_LABEL: ${{ needs.plan.outputs.slot_label }}
-          FINAL_SLOT_SCHEDULED_MSK: ${{ needs.plan.outputs.scheduled_msk }}
-          FINAL_SLOT_SCHEDULED_LABEL: ${{ needs.plan.outputs.scheduled_label }}
-          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
-          FINAL_SLOT_RUBRIC: ${{ needs.plan.outputs.rubric_hint }}
-        run: |
-          python fintech_bot/publisher.py \
-            --post /tmp/fintech_post.json \
-            --cover /tmp/fintech_cover.png \
-            --candidates /tmp/fintech_candidates.json \
-            --state fintech_bot/state.json \
-            --config fintech_bot/config.json
-
-      - name: Commit state
-        if: ${{ steps.generate.outputs.result == 'ok' }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json fintech_bot/panel_media final_panel.json)" ]; then
-            git add fintech_bot/state.json fintech_bot/panel_store.json final_panel.json
-            if [ -d fintech_bot/panel_media ]; then git add fintech_bot/panel_media; fi
-            git commit -m "chore(final): update state [skip ci]"
-            git push || (git pull --rebase && git push)
-          fi
-
-  attempt_3:
-    needs: [plan, attempt_1, attempt_2]
-    if: ${{ needs.plan.outputs.should_run == 'true' && needs.attempt_2.outputs.result == 'retry' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      result: ${{ steps.generate.outputs.result }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 1
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: "pip"
-          cache-dependency-path: fintech_bot/requirements.txt
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r fintech_bot/requirements.txt
-
-      - name: Install fonts and ffmpeg
-        run: |
-          if ! fc-list 2>/dev/null | grep -qi "DejaVu Sans"; then
-            sudo apt-get update
-            sudo apt-get install -y fonts-dejavu-core
-          fi
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
-          fi
-
-      - name: Cache OpenCode
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.opencode
-            ~/.local/share/opencode
-            ~/.cache/opencode
-            ~/.npm
-          key: opencode-${{ runner.os }}-v1
-
-      - name: Install OpenCode (if missing)
-        run: |
-          export PATH="$HOME/.opencode/bin:$HOME/.local/bin:$PATH"
-          if ! command -v opencode >/dev/null 2>&1; then
-            curl -fsSL https://opencode.ai/install | bash
-          fi
-          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          opencode --version || true
-
-      - name: Collect sources
-        env:
-          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
-          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-        run: python fintech_bot/collector.py --config fintech_bot/config.json --state fintech_bot/state.json --output /tmp/fintech_candidates.json
-
-      - name: Generate post
-        id: generate
-        env:
-          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
-          INPUT_MODEL: ${{ inputs.model || 'opencode/deepseek-v4.1-flash-free' }}
-          INPUT_RUBRIC_HINT: ${{ needs.plan.outputs.rubric_hint || 'auto' }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
-          LLM_MODEL: ${{ secrets.LLM_MODEL }}
-          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-        run: |
-          set +e
-          python fintech_bot/generate_post.py \
-            --candidates /tmp/fintech_candidates.json \
-            --output /tmp/fintech_post.json \
-            --config fintech_bot/config.json \
-            --model "${INPUT_MODEL:-opencode/deepseek-v4.1-flash-free}" \
-            --rubric-hint "${INPUT_RUBRIC_HINT:-auto}" \
-            --standalone
-          code=$?
-          set -e
-          if [ "$code" -eq 0 ]; then
-            echo "result=ok" >> "$GITHUB_OUTPUT"
-          else
-            echo "All generation attempts failed on the final runner (exit code $code)" >&2
-            exit 1
-          fi
-
-      - name: Generate cover
-        if: ${{ steps.generate.outputs.result == 'ok' }}
-        run: python fintech_bot/cover_generator.py --post /tmp/fintech_post.json --config fintech_bot/config.json --output /tmp/fintech_cover.png
-
-      - name: Upload preview artifact
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && steps.generate.outputs.result == 'ok' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: final-planner-preview-attempt-3
-          path: |
-            /tmp/fintech_cover.png
-            /tmp/fintech_cover.mp4
-            /tmp/fintech_post.json
-            /tmp/final_plan.json
-          if-no-files-found: ignore
-
-      - name: Publish to Telegram
-        if: ${{ steps.generate.outputs.result == 'ok' }}
-        env:
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
-          TG_TEST_CHANNEL_ID: ${{ secrets.TG_TEST_CHANNEL_ID }}
-          TARGET_CHANNEL: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'main' || inputs.target_channel }}
-          DRY_RUN: ${{ (github.event_name == 'schedule' || github.event_name == 'repository_dispatch') && 'false' || inputs.dry_run }}
-          MODERATION_ENABLED: ${{ secrets.MODERATION_ENABLED || 'true' }}
-          MODERATION_WORKER_URL: ${{ secrets.MODERATION_WORKER_URL }}
-          MODERATION_SECRET: ${{ secrets.MODERATION_SECRET }}
-          PANEL_WORKER_URL: ${{ secrets.PANEL_WORKER_URL || secrets.MODERATION_WORKER_URL }}
-          FINAL_SLOT_KEY: ${{ needs.plan.outputs.slot_key }}
-          FINAL_SLOT_LABEL: ${{ needs.plan.outputs.slot_label }}
-          FINAL_SLOT_SCHEDULED_MSK: ${{ needs.plan.outputs.scheduled_msk }}
-          FINAL_SLOT_SCHEDULED_LABEL: ${{ needs.plan.outputs.scheduled_label }}
-          FINAL_SLOT_KIND: ${{ needs.plan.outputs.post_kind }}
-          FINAL_SLOT_RUBRIC: ${{ needs.plan.outputs.rubric_hint }}
-        run: |
-          python fintech_bot/publisher.py \
-            --post /tmp/fintech_post.json \
-            --cover /tmp/fintech_cover.png \
-            --candidates /tmp/fintech_candidates.json \
-            --state fintech_bot/state.json \
-            --config fintech_bot/config.json
-
-      - name: Commit state
-        if: ${{ steps.generate.outputs.result == 'ok' }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$(git status --porcelain fintech_bot/state.json fintech_bot/panel_store.json fintech_bot/panel_media final_panel.json)" ]; then
-            git add fintech_bot/state.json fintech_bot/panel_store.json final_panel.json
-            if [ -d fintech_bot/panel_media ]; then git add fintech_bot/panel_media; fi
-            git commit -m "chore(final): update state [skip ci]"
-            git push || (git pull --rebase && git push)
-          fi
+          curl -fsS -X POST "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_TEST_CHANNEL_ID}" \
+            --data-urlencode "text=FinAl: ${WORKFLOW_NAME} завершился с ошибкой. ${RUN_URL}" \
+            --data-urlencode "disable_web_page_preview=true" >/dev/null || true

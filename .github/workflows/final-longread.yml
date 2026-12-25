@@ -2,7 +2,7 @@ name: FinAl Longread Draft
 
 on:
   schedule:
-    - cron: "0 15 * * 5"  # Friday 18:00 MSK: weekly longread semi-finished draft
+    - cron: "17 15 * * 5"  # Friday 18:17 MSK: weekly longread semi-finished draft
   workflow_dispatch:
     inputs:
       now:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   draft:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout repository
@@ -61,5 +61,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: final-longread-draft
-          path: fintech_bot/longreads/**.md
+          path: fintech_bot/longreads/**/*.md
           if-no-files-found: ignore

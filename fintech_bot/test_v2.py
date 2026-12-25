@@ -318,10 +318,20 @@ class VisualRouterTests(unittest.TestCase):
 
     @mock.patch("visual_router.ffmpeg_available", return_value=True)
     def test_deep_signal_prefers_video_with_long_series(self, _ff):
-        self.assertEqual(visual_router.FPS, 4)
+        self.assertEqual(visual_router.FPS, 24)
+        self.assertEqual(visual_router.SECONDS, 6)
+        self.assertEqual(visual_router.SUMMARY_SECONDS, 1.5)
+        self.assertEqual((visual_router.WIDTH, visual_router.HEIGHT), (1280, 720))
         enrichment = {"series": [{"source": "fran", "symbol": "DGS10", "title": "Yield", "unit": "%", "labels": [str(i) for i in range(12)], "values": [float(i) for i in range(12)]}]}
         fmt, reason = visual_router.choose_format(self._post("deep_signal"), {}, load_config(), enrichment)
         self.assertEqual(fmt, "video_chart")
+
+    def test_mp4_renderer_uses_h264_yuv420p_and_faststart(self):
+        source = (BOT_DIR / "visual_router.py").read_text(encoding="utf-8")
+        for marker in ("libx264", "yuv420p", "faststart", "crf", "main", "3.1"):
+            self.assertIn(marker, source)
+        post = self._post("deep_signal")
+        self.assertEqual(post["should_post"], True)
 
     def test_finalize_sets_chart_from_series(self):
         enrichment = {"series": [{"source": "moex_iss", "symbol": "IMOEX", "title": "IMOEX", "unit": "points", "labels": [f"d{i}" for i in range(12)], "values": [100 + i for i in range(12)]}]}
@@ -342,6 +352,15 @@ class LongreadTests(unittest.TestCase):
         draft = longread_draft.build_draft(post, load_config(), {"series": [{"title": "IMOEX", "source": "moex_iss", "symbol": "IMOEX", "labels": ["01.12", "02.12"], "values": [1, 2]}]})
         for marker in ("5 заголовков", "Рыночные данные", "Python", "https://t.me/StonksFinAl"):
             self.assertIn(marker, draft)
+        drafts = longread_draft.build_platform_drafts(
+            post,
+            load_config(),
+            {"series": [{"title": "IMOEX", "source": "moex_iss", "symbol": "IMOEX", "labels": ["01.12", "02.12"], "values": [1, 2]}]},
+        )
+        self.assertEqual(set(drafts), {"habr_dossier.md", "smartlab_draft.md", "vc_draft.md"})
+        for name, text in drafts.items():
+            self.assertTrue(text.strip(), name)
+            self.assertIn("https://t.me/StonksFinAl", text, name)
 
 
 class PlannerTests(unittest.TestCase):
@@ -381,14 +400,137 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(result["rubric"], "poll_interactive")
         self.assertEqual(result["reason"], "manual_force")
 
+    def test_closest_pending_slot_wins_inside_catchup_window(self):
+        # 13:00 MSK Tuesday: morning (255 min overdue) is still inside the
+        # 360-min window, but the midday slot at 13:00:00 must be chosen.
+        result = planner.plan(datetime.fromisoformat("2026-12-22T10:00:00+00:00"))
+        self.assertTrue(result["should_run"])
+        self.assertEqual(result["label"], "tue_midday")
+        self.assertEqual(result["delta_minutes"], 0.0)
+        self.assertEqual(result["reason"], "schedule_window")
+
+    def test_early_tolerance_and_window_bounds(self):
+        early = planner.plan(datetime.fromisoformat("2026-12-21T05:30:00+00:00"))
+        self.assertTrue(early["should_run"])
+        self.assertEqual(early["label"], "mon_morning")
+        too_early = planner.plan(datetime.fromisoformat("2026-12-21T05:20:00+00:00"))
+        self.assertFalse(too_early["should_run"])
+        self.assertEqual(too_early["reason"], "outside_schedule_window")
+        edge = planner.plan(datetime.fromisoformat("2026-12-26T15:00:00+00:00"))
+        self.assertTrue(edge["should_run"])
+        self.assertEqual(edge["label"], "sat_poll")
+        self.assertEqual(edge["delta_minutes"], 360.0)
+        outside = planner.plan(datetime.fromisoformat("2026-12-26T15:05:00+00:00"))
+        self.assertFalse(outside["should_run"])
+        self.assertEqual(outside["reason"], "outside_schedule_window")
+
+    def test_queued_item_publishes_before_generation_and_ignores_disabled_autopost(self):
+        store = {
+            "items": [
+                {
+                    "id": "q-1",
+                    "status": "queued",
+                    "scheduledFor": "2026-12-21T05:45:00+00:00",
+                    "headline": "Из очереди",
+                    "post": {"rubric": "market_fintech"},
+                }
+            ],
+            "settings": {"autopostEnabled": False},
+        }
+        result = planner.plan(
+            datetime.fromisoformat("2026-12-21T06:00:00+00:00"),
+            state={},
+            store=store,
+            config={"autopostEnabled": False},
+        )
+        self.assertTrue(result["should_run"])
+        self.assertEqual(result["mode"], "publish_queued")
+        self.assertEqual(result["queue_item_id"], "q-1")
+        self.assertEqual(result["reason"], "queued_item_due")
+
+        disabled = planner.plan(
+            datetime.fromisoformat("2026-12-21T05:45:00+00:00"),
+            config={"autopostEnabled": False},
+        )
+        self.assertFalse(disabled["should_run"])
+        self.assertEqual(disabled["reason"], "autopost_disabled")
+
+    def test_anti_burst_and_slot_idempotency(self):
+        recent = {"lastPublishedAt": "2026-12-21T06:00:00+00:00"}
+        burst = planner.plan(
+            datetime.fromisoformat("2026-12-21T06:30:00+00:00"), state=recent
+        )
+        self.assertFalse(burst["should_run"])
+        self.assertIn("anti_burst", burst["reason"])
+        self.assertEqual(planner.ANTI_BURST_MINUTES, 150)
+
+        handled = {"slots": {"2026-12-21:mon_morning": {"status": "published"}}}
+        idem = planner.plan(
+            datetime.fromisoformat("2026-12-21T05:45:00+00:00"), state=handled
+        )
+        self.assertFalse(idem["should_run"])
+        self.assertEqual(idem["reason"], "slot_already_published")
+
+
+class NliVerifierTests(unittest.TestCase):
+    def test_nli_applies_to_numeric_posts_with_high_signal(self):
+        numeric = {
+            "should_post": True,
+            "signal_score": 70,
+            "post_html": "<b>Выручка выросла на 12,4% до 1,5 млрд рублей</b>",
+        }
+        self.assertTrue(verifier.nli_applies(numeric))
+        low = dict(numeric, signal_score=60)
+        self.assertFalse(verifier.nli_applies(low))
+        non_numeric = dict(numeric, post_html="<b>Без цифр</b>")
+        self.assertFalse(verifier.nli_applies(non_numeric))
+        self.assertEqual(verifier.NLI_VERDICTS, ("SUPPORTED", "REFUTED", "INSUFFICIENT_INFO"))
+
+    def test_nli_check_verdict_and_soft_degradation(self):
+        post = {
+            "should_post": True,
+            "signal_score": 80,
+            "post_html": "<b>Выручка выросла на 12,4% до 1,5 млрд рублей</b>",
+        }
+        source = "Выручка выросла на 12,4% до 1,5 млрд рублей по итогам квартала."
+        supported = verifier.nli_check(
+            post,
+            source,
+            {},
+            runner=lambda model, prompt: '{"verdict":"SUPPORTED","reason":"подтверждено"}',
+        )
+        self.assertEqual(supported["verdict"], "SUPPORTED")
+        self.assertTrue(supported["passed"])
+        self.assertFalse(supported["skipped"])
+        refuted = verifier.nli_check(
+            post,
+            source,
+            {},
+            runner=lambda model, prompt: '{"verdict":"REFUTED","reason":"противоречит"}',
+        )
+        self.assertEqual(refuted["verdict"], "REFUTED")
+        self.assertFalse(refuted["passed"])
+        degraded = verifier.nli_check(
+            post,
+            source,
+            {},
+            runner=mock.Mock(side_effect=RuntimeError("boom")),
+        )
+        self.assertEqual(degraded["verdict"], "nli_skipped")
+        self.assertTrue(degraded["passed"])
+        self.assertTrue(degraded["skipped"])
+
 
 class ConfigV2Tests(unittest.TestCase):
     def test_v2_config_blocks(self):
         config = load_config()
         self.assertEqual(config["signals"]["minSignalScore"], 50)
         self.assertEqual(config["signals"]["flagshipScore"], 70)
-        self.assertEqual(config["visual"]["video"]["fps"], 4)
-        self.assertEqual(config["visual"]["video"]["seconds"], 5)
+        self.assertEqual(config["visual"]["video"]["fps"], 24)
+        self.assertEqual(config["visual"]["video"]["seconds"], 6)
+        self.assertEqual(config["visual"]["video"]["summarySeconds"], 1.5)
+        self.assertEqual(config["visual"]["video"]["width"], 1280)
+        self.assertEqual(config["visual"]["video"]["height"], 720)
         self.assertEqual(config["verifier"]["maxCorrections"], 2)
         self.assertEqual(config["moderation"]["cronMinutes"], 15)
         self.assertEqual(config["moderation"]["autoPublishMinutes"], 90)

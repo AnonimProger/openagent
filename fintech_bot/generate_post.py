@@ -333,65 +333,131 @@ def load_editorial_prompt() -> str:
         return fh.read()
 
 
+def _openai_compat_providers(config: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Optional OpenAI-compatible providers (used only when OpenCode is unavailable)."""
+    providers: List[Dict[str, str]] = []
+    zai = os.environ.get("ZAI_API_KEY", "").strip()
+    if zai:
+        providers.append(
+            {
+                "name": "zai",
+                "base_url": os.environ.get("ZAI_BASE_URL")
+                or "https://api.z.ai/api/paas/v4/chat/completions",
+                "api_key": zai,
+                "model": os.environ.get("ZAI_MODEL") or "glm-4.5-flash",
+            }
+        )
+    gemini = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gemini:
+        providers.append(
+            {
+                "name": "gemini",
+                "base_url": os.environ.get("GEMINI_BASE_URL")
+                or "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                "api_key": gemini,
+                "model": os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash",
+            }
+        )
+    groq = os.environ.get("GROQ_API_KEY", "").strip()
+    if groq:
+        providers.append(
+            {
+                "name": "groq",
+                "base_url": os.environ.get("GROQ_BASE_URL")
+                or "https://api.groq.com/openai/v1/chat/completions",
+                "api_key": groq,
+                "model": os.environ.get("GROQ_MODEL") or "llama-3.3-70b-versatile",
+            }
+        )
+    openrouter = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if openrouter:
+        providers.append(
+            {
+                "name": "openrouter",
+                "base_url": os.environ.get("LLM_BASE_URL")
+                or "https://openrouter.ai/api/v1/chat/completions",
+                "api_key": openrouter,
+                "model": os.environ.get("LLM_MODEL")
+                or config.get("openrouterDefaultModel")
+                or "deepseek/deepseek-chat-v3-0324:free",
+            }
+        )
+    llm_key = os.environ.get("LLM_API_KEY", "").strip()
+    if llm_key:
+        providers.append(
+            {
+                "name": "custom",
+                "base_url": os.environ.get("LLM_BASE_URL")
+                or "https://api.openai.com/v1/chat/completions",
+                "api_key": llm_key,
+                "model": os.environ.get("LLM_MODEL") or "gpt-4o-mini",
+            }
+        )
+    return providers
+
+
 def try_openai_compat(
     prompt: str, config: Dict[str, Any], redact
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], str]:
-    api_key = os.environ.get("LLM_API_KEY") or os.environ.get("OPENROUTER_API_KEY")
-    if not api_key:
+    providers = _openai_compat_providers(config)
+    if not providers:
         return None, None, "no_api_key"
-    base_url = (
-        os.environ.get("LLM_BASE_URL") or "https://openrouter.ai/api/v1/chat/completions"
-    ).strip()
-    if not base_url.lower().startswith("https://"):
-        return None, None, "LLM_BASE_URL must use https"
-    model = (
-        os.environ.get("LLM_MODEL")
-        or config.get("openrouterDefaultModel")
-        or "deepseek/deepseek-chat-v3-0324:free"
-    )
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-    if "openrouter.ai" in base_url:
-        headers["X-Title"] = "FinAl Autopost"
-    payload = {
-        "model": model,
-        "temperature": 0.5,
-        "messages": [
-            {
-                "role": "system",
-                "content": "Ты редактор FinAl. Отвечай строго одним валидным JSON-объектом без markdown и пояснений.",
-            },
-            {"role": "user", "content": prompt},
-        ],
-    }
-    try:
-        response = requests.post(base_url, headers=headers, json=payload, timeout=OPENAI_TIMEOUT)
-    except requests.RequestException as exc:
-        log.warning("openai_compat: network error (%s)", type(exc).__name__)
-        return None, None, "network_error"
-    if response.status_code != 200:
-        snippet = redact(response.text[:200]).replace("\n", " ")
-        log.warning("openai_compat: HTTP %s: %s", response.status_code, snippet)
-        return None, None, f"http_{response.status_code}"
-    try:
-        body = response.json()
-        content = body["choices"][0]["message"]["content"]
-    except (ValueError, KeyError, IndexError, TypeError):
-        log.warning("openai_compat: invalid response envelope")
-        return None, None, "invalid_response"
-    if not isinstance(content, str):
-        content = json.dumps(content, ensure_ascii=False)
-    data = extract_json_object(content)
-    if data is None:
-        log.warning("openai_compat: no JSON object in response")
-        return None, None, "invalid_json"
-    ok, err = validate_post(data)
-    if not ok:
-        log.warning("openai_compat: validation failed: %s", err)
-        return None, None, "validation_failed"
-    return data, f"{model} (openai_compat)", ""
+    last_reason = "no_provider"
+    for provider in providers:
+        base_url = str(provider["base_url"]).strip()
+        model = str(provider["model"])
+        if not base_url.lower().startswith("https://"):
+            last_reason = "LLM_BASE_URL must use https"
+            continue
+        headers = {
+            "Authorization": f"Bearer {provider['api_key']}",
+            "Content-Type": "application/json",
+        }
+        if "openrouter.ai" in base_url:
+            headers["X-Title"] = "FinAl Autopost"
+        payload = {
+            "model": model,
+            "temperature": 0.5,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Ты редактор FinAl. Отвечай строго одним валидным JSON-объектом без markdown и пояснений.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        }
+        try:
+            response = requests.post(base_url, headers=headers, json=payload, timeout=OPENAI_TIMEOUT)
+        except requests.RequestException as exc:
+            log.warning("%s: network error (%s)", provider["name"], type(exc).__name__)
+            last_reason = "network_error"
+            continue
+        if response.status_code != 200:
+            snippet = redact(response.text[:200]).replace("\n", " ")
+            log.warning("%s: HTTP %s: %s", provider["name"], response.status_code, snippet)
+            last_reason = f"http_{response.status_code}"
+            continue
+        try:
+            body = response.json()
+            content = body["choices"][0]["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            log.warning("%s: invalid response envelope", provider["name"])
+            last_reason = "invalid_response"
+            continue
+        if not isinstance(content, str):
+            content = json.dumps(content, ensure_ascii=False)
+        data = extract_json_object(content)
+        if data is None:
+            log.warning("%s: no JSON object in response", provider["name"])
+            last_reason = "invalid_json"
+            continue
+        ok, err = validate_post(data)
+        if not ok:
+            log.warning("%s: validation failed: %s", provider["name"], err)
+            last_reason = "validation_failed"
+            continue
+        return data, f"{model} (openai_compat:{provider['name']})", ""
+    return None, None, last_reason
 
 
 def run_opencode_model(
@@ -639,12 +705,11 @@ def main() -> int:
 
     provider = args.provider
     backends: List[str] = []
-    if provider in ("auto", "openai_compat") and (
-        os.environ.get("LLM_API_KEY") or os.environ.get("OPENROUTER_API_KEY")
-    ):
-        backends.append("openai_compat")
     if provider in ("auto", "opencode"):
+        # OpenCode CLI is the primary engine.
         backends.append("opencode")
+    if provider in ("auto", "openai_compat") and _openai_compat_providers(config):
+        backends.append("openai_compat")
     if provider == "openai_compat" and "openai_compat" not in backends:
         backends = ["openai_compat"]
     if not backends:
@@ -669,16 +734,38 @@ def main() -> int:
     data = normalize_special_rubrics(data, candidates_payload)
     verifier_cfg = config.get("verifier") or {}
     max_attempts = int(verifier_cfg.get("maxCorrections", 2))
-    verification: Dict[str, Any] = {"passed": True, "errors": [], "warnings": []}
-    accepted_backend = backends[-1] if data is not None else backends[0]
-    # determine which backend actually returned the valid result
-    if model_used and "(openai_compat)" in str(model_used):
-        accepted_backend = "openai_compat"
-    else:
-        accepted_backend = "opencode"
+    nli_cfg = config.get("nli") if isinstance(config.get("nli"), dict) else {}
+    nli_model = str(
+        nli_cfg.get("model")
+        or next(iter(config.get("fallbackModels") or []), "")
+        or "opencode/mimo-v2.6-flash-free"
+    )
+    verification: Dict[str, Any] = {"passed": True, "errors": [], "warnings": [], "nli": None}
+    accepted_backend = "openai_compat" if "(openai_compat" in str(model_used or "") else "opencode"
 
     for attempt in range(max_attempts + 1):
         verification = verifier.verify_post(data, source_text, enrichment, config)
+        nli_result: Optional[Dict[str, Any]] = None
+        if verification.get("passed") or True:
+            nli_result = verifier.nli_check(
+                data,
+                source_text,
+                config,
+                model=nli_model,
+            )
+            if nli_result.get("verdict") == "REFUTED":
+                message = str(nli_result.get("reason") or "NLI: утверждение опровергнуто первоисточником")
+                verification["errors"].append({"code": "NLI_REFUTED", "message": message})
+                verification["passed"] = False
+            elif nli_result.get("verdict") == "INSUFFICIENT_INFO":
+                verification.setdefault("warnings", []).append(
+                    {
+                        "code": "NLI_INSUFFICIENT_INFO",
+                        "message": str(nli_result.get("reason") or "NLI: недостаточно данных для подтверждения"),
+                    }
+                )
+        verification["nli"] = nli_result
+        data["nli"] = nli_result
         if verification.get("passed"):
             break
         log.warning(
@@ -712,6 +799,14 @@ def main() -> int:
     data["verifier_errors"] = [
         f"{e.get('code')}: {e.get('message')}" for e in verification.get("errors", [])
     ][:12]
+    data["verifier_report"] = {
+        "passed": bool(verification.get("passed")),
+        "errors": verification.get("errors", []),
+        "warnings": verification.get("warnings", []),
+        "grounding": verification.get("grounding"),
+        "style": verification.get("style"),
+        "nli": verification.get("nli"),
+    }
     if not verification.get("passed"):
         fail_open = bool(verifier_cfg.get("failOpen", False))
         if fail_open:
