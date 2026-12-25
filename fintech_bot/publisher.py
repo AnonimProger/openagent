@@ -535,7 +535,11 @@ def main() -> int:
     if not post.get("should_post", False):
         skip_reason = post.get("skip_reason") or "skipped"
         print(f"skip_reason: {skip_reason}")
-        if not dry_run and target == "main":
+        if (
+            not dry_run
+            and target == "main"
+            and not str(skip_reason).startswith(("legacy_schedule", "no_candidates", "signal_gate"))
+        ):
             update_state(
                 state_path, config, candidates, post, published=False, now_iso=now_iso
             )
@@ -560,6 +564,9 @@ def main() -> int:
     worker_url = os.environ.get("MODERATION_WORKER_URL", "").strip()
     moderation_secret = os.environ.get("MODERATION_SECRET", "").strip()
     if moderation_enabled and worker_url and target == "main":
+        if not moderation_secret:
+            log.error("MODERATION_SECRET is required when MODERATION_WORKER_URL is set")
+            return 1
         ok, result = submit_for_moderation(
             worker_url, moderation_secret, post, clean_html, cover_path
         )

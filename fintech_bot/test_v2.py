@@ -21,6 +21,7 @@ import longread_draft  # noqa: E402
 import verifier  # noqa: E402
 import visual_router  # noqa: E402
 import generate_post  # noqa: E402
+import planner  # noqa: E402
 
 
 def load_config():
@@ -341,6 +342,44 @@ class LongreadTests(unittest.TestCase):
         draft = longread_draft.build_draft(post, load_config(), {"series": [{"title": "IMOEX", "source": "moex_iss", "symbol": "IMOEX", "labels": ["01.12", "02.12"], "values": [1, 2]}]})
         for marker in ("5 заголовков", "Рыночные данные", "Python", "https://t.me/StonksFinAl"):
             self.assertIn(marker, draft)
+
+
+class PlannerTests(unittest.TestCase):
+    def test_content_plan_slots_in_msk(self):
+        cases = [
+            ("2026-12-21T05:45:00+00:00", "mon_morning", "market_fintech", "main"),
+            ("2026-12-22T10:00:00+00:00", "tue_midday", "market_fintech", "main"),
+            ("2026-12-23T16:00:00+00:00", "wed_poll", "poll_interactive", "poll"),
+            ("2026-12-26T09:00:00+00:00", "sat_poll", "poll_interactive", "poll"),
+            ("2026-12-27T16:00:00+00:00", "sun_digest", "weekly_digest", "digest"),
+        ]
+        for iso, label, rubric, kind in cases:
+            result = planner.plan(datetime.fromisoformat(iso))
+            self.assertTrue(result["should_run"], iso)
+            self.assertEqual(result["label"], label)
+            self.assertEqual(result["rubric"], rubric)
+            self.assertEqual(result["kind"], kind)
+
+    def test_outside_window_skips(self):
+        result = planner.plan(datetime.fromisoformat("2026-12-21T03:00:00+00:00"))
+        self.assertFalse(result["should_run"])
+        self.assertEqual(result["reason"], "outside_schedule_window")
+
+    def test_delayed_run_still_matches_slot(self):
+        result = planner.plan(datetime.fromisoformat("2026-12-21T06:15:00+00:00"))
+        self.assertTrue(result["should_run"])
+        self.assertEqual(result["label"], "mon_morning")
+        self.assertLessEqual(result["delta_minutes"], 100)
+
+    def test_manual_force_slot(self):
+        result = planner.plan(
+            datetime.fromisoformat("2026-12-25T12:00:00+00:00"),
+            slot="poll",
+            force=True,
+        )
+        self.assertTrue(result["should_run"])
+        self.assertEqual(result["rubric"], "poll_interactive")
+        self.assertEqual(result["reason"], "manual_force")
 
 
 class ConfigV2Tests(unittest.TestCase):

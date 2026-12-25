@@ -22,6 +22,7 @@ import generate_post  # noqa: E402
 import publisher  # noqa: E402
 
 WORKFLOW_PATH = ROOT / ".github" / "workflows" / "fintech-autopost.yml"
+PLANNER_WORKFLOW_PATH = ROOT / ".github" / "workflows" / "final-planner.yml"
 
 
 class ConfigAndWorkflowTests(unittest.TestCase):
@@ -84,6 +85,36 @@ class ConfigAndWorkflowTests(unittest.TestCase):
                     self.assertNotIn("secrets.", step_text)
         self.assertEqual(jobs["attempt_2"]["needs"], "attempt_1")
         self.assertEqual(jobs["attempt_3"]["needs"], ["attempt_1", "attempt_2"])
+
+    def test_planner_workflow_schedule_and_moderation(self) -> None:
+        with PLANNER_WORKFLOW_PATH.open("r", encoding="utf-8") as fh:
+            workflow = yaml.safe_load(fh)
+        self.assertIsInstance(workflow, dict)
+        crons = [item["cron"] for item in workflow[True]["schedule"]]
+        self.assertEqual(
+            crons,
+            ["45 5 * * 1-5", "0 10 * * 2-4", "0 16 * * 0,1,3,5", "0 9 * * 6"],
+        )
+        jobs = workflow["jobs"]
+        for job_name in ("plan", "attempt_1", "attempt_2", "attempt_3"):
+            self.assertIn(job_name, jobs)
+        for job_name in ("attempt_1", "attempt_2", "attempt_3"):
+            steps = jobs[job_name]["steps"]
+            names = [step.get("name") for step in steps]
+            self.assertIn("Collect sources", names)
+            self.assertIn("Generate post", names)
+            self.assertIn("Generate cover", names)
+            self.assertIn("Publish to Telegram", names)
+            publish = next(s for s in steps if s.get("name") == "Publish to Telegram")
+            publish_env = publish.get("env", {})
+            self.assertIn("MODERATION_WORKER_URL", publish_env)
+            self.assertIn("MODERATION_SECRET", publish_env)
+            for step in steps:
+                step_text = json.dumps(step, ensure_ascii=False)
+                if "TG_BOT_TOKEN" in step_text:
+                    self.assertEqual(step.get("name"), "Publish to Telegram")
+                if step.get("name") in ("Collect sources", "Generate post", "Generate cover"):
+                    self.assertNotIn("TG_BOT_TOKEN", step_text)
 
 
 class SanitizerTests(unittest.TestCase):
@@ -249,6 +280,7 @@ class SecurityTests(unittest.TestCase):
             BOT_DIR / "test_smoke.py",
             BOT_DIR / "README.md",
             WORKFLOW_PATH,
+            PLANNER_WORKFLOW_PATH,
         ]
         token_re = re.compile(r"(?<!\d)\d{7,12}:[A-Za-z0-9_-]{30,}")
         openai_re = re.compile(r"sk-[A-Za-z0-9]{20,}")

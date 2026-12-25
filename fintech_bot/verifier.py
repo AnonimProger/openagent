@@ -226,8 +226,9 @@ def verify_style(post: Dict[str, Any], config: Optional[Dict[str, Any]] = None) 
     max_chars = int(cfg.get("maxPostChars", 940))
     if len(plain) > max_chars:
         errors.append({"code": "LENGTH_EXCEEDED", "message": f"Текст {len(plain)} символов, лимит {max_chars}."})
-    if len(plain) < 120:
-        errors.append({"code": "TOO_SHORT", "message": f"Слишком короткий пост: {len(plain)} символов."})
+    min_len = 20 if post.get("rubric") == "poll_interactive" else 120
+    if len(plain) < min_len:
+        errors.append({"code": "TOO_SHORT", "message": f"Слишком короткий пост: {len(plain)} символов (минимум {min_len})."})
     long_dashes = raw_html.count("—")
     if long_dashes:
         warnings.append({"code": "LONG_DASH", "message": f"Длинных тире: {long_dashes}. Редполитика FinAl предпочитает короткое тире или двоеточие."})

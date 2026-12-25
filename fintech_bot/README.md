@@ -29,7 +29,11 @@
 
 Токены и приватный ID тестового канала не должны попадать в код, конфиг, логи или документацию.
 
-> Важно: `.github/workflows/fintech-autopost.yml` — защищённый файл, агент его не изменяет. Текущее расписание (08:30 и 16:30 UTC = 11:30 и 19:30 МСК) и отсутствие передачи `MODERATION_*` в шаг публикации нужно поправить владельцу репозитория вручную: целевые слоты 08:45 / 13:00 / 19:00 МСК, а в шаг `Publish to Telegram` добавить `MODERATION_ENABLED`, `MODERATION_WORKER_URL`, `MODERATION_SECRET`. Новые модули уже вызываются существующими шагами (`collector.py`, `generate_post.py`, `cover_generator.py`, `publisher.py`) без правки workflow.
+## Расписание и планировщик
+
+`fintech_bot/planner.py` подключён к `.github/workflows/final-planner.yml` и сам сопоставляет время запуска (UTC) с контент-планом по МСК: пиковые слоты 08:45 / 13:00 / 19:00 МСК, опросы в среду 19:00 и субботу 12:00, дайджест в воскресенье 19:00. Workflow получает из планировщика `should_run`, `rubric_hint`, `post_kind`, `slot_label` и запускает сбор, генерацию, обложку и публикацию только в активный слот (допуск на задержку GitHub Actions до 100 минут). Ручной запуск `FinAl Planner Autopost` (`workflow_dispatch`) работает с выбором слота.
+
+Защищённый `.github/workflows/fintech-autopost.yml` не изменялся. Его прежние cron-запуски (11:30 и 19:30 МСК) теперь определяются в `collector.py` и `generate_post.py` по `GITHUB_EVENT_NAME=schedule` без `FINAL_SCHEDULE_CONTROL=true` и завершаются без сбора источников, вызова LLM и публикации; ручной `workflow_dispatch` этого workflow продолжает работать как раньше. Новый workflow передаёт в шаг `Publish to Telegram` переменные `MODERATION_ENABLED` (по умолчанию `true`), `MODERATION_WORKER_URL` и `MODERATION_SECRET`: если URL и секрет заданы, черновик уходит в Worker, иначе публикация идёт напрямую в канал.
 
 ## Настройка `config.json`
 
@@ -50,8 +54,8 @@
 
 ## Безопасная ручная проверка
 
-1. `Actions -> FinAl Autopost -> Run workflow`.
-2. `target_channel = test`, `dry_run = true`: artifact `final-preview-attempt-1` с `fintech_post.json` и обложкой; в логах — `signal_score`, `verifier_passed`, `visual_format`.
+1. `Actions -> FinAl Planner Autopost -> Run workflow` (или `FinAl Autopost` для ручного прогона legacy-схемы).
+2. `target_channel = test`, `dry_run = true`: artifact `final-planner-preview-attempt-1` с `fintech_post.json`, обложкой/видео и `final_plan.json`; в логах — слот, `signal_score`, `verifier_passed`, `visual_format`.
 3. `target_channel = test`, `dry_run = false`: пост с `[TEST]` уйдёт в тестовый канал, `state.json` не изменится.
 4. Только затем `target_channel = main`.
 

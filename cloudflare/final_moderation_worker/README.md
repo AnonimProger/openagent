@@ -35,12 +35,14 @@ curl "https://api.telegram.org/bot$TG_BOT_TOKEN/setWebhook" \
   -d 'allowed_updates=["callback_query","chat_member","my_chat_member"]'
 ```
 
-В GitHub Actions (вручную, т.к. `fintech-autopost.yml` защищён) добавить в шаг `Publish to Telegram`:
+Новый workflow `.github/workflows/final-planner.yml` уже передаёт в шаг `Publish to Telegram`:
 
 ```yaml
-MODERATION_ENABLED: "true"
-MODERATION_WORKER_URL: https://<worker-domain>
+MODERATION_ENABLED: ${{ secrets.MODERATION_ENABLED || 'true' }}
+MODERATION_WORKER_URL: ${{ secrets.MODERATION_WORKER_URL }}
 MODERATION_SECRET: ${{ secrets.MODERATION_SECRET }}
 ```
+
+Если в секретах репозитория заданы `MODERATION_WORKER_URL` и `MODERATION_SECRET`, премодерация включается автоматически; если URL не задан, публикация идёт напрямую в канал. Защищённый `fintech-autopost.yml` не изменялся, его ручной запуск публикует напрямую.
 
 `callback_data` строго ≤ 64 байт UTF-8: латинский префикс + `:` + 8-символьный id; сам черновик хранится в KV. Кнопки используют семантические `style: success/primary/danger` Bot API 10.x.

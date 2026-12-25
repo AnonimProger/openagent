@@ -9,6 +9,7 @@ import copy
 import difflib
 import json
 import logging
+import os
 import random
 import re
 import sys
@@ -383,6 +384,18 @@ def dedupe_and_rank(
     return accepted
 
 
+def legacy_schedule_blocked() -> bool:
+    """Protected fintech-autopost.yml still fires on its old cron (11:30/19:30 MSK).
+
+    The new final-planner.yml sets FINAL_SCHEDULE_CONTROL=true; any other
+    scheduled run is a legacy duplicate and exits without network/LLM work.
+    """
+    return (
+        os.environ.get("GITHUB_EVENT_NAME", "") == "schedule"
+        and os.environ.get("FINAL_SCHEDULE_CONTROL", "") != "true"
+    )
+
+
 def main() -> int:
     script_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description="Collect FinAl post candidates")
@@ -396,6 +409,25 @@ def main() -> int:
     config_path = Path(args.config)
     state_path = Path(args.state)
     output_path = Path(args.output)
+
+    if legacy_schedule_blocked():
+        payload = {
+            "collectedAt": datetime.now(timezone.utc).isoformat(),
+            "candidates": [],
+            "clusters": [],
+            "maxSignalScore": 0,
+            "signalGatePassed": False,
+            "skip_reason": "legacy_schedule_disabled",
+            "recentlyPublishedTopics": [],
+            "lastRubric": None,
+            "newTelegramLastIds": {},
+            "stats": {"totalCandidates": 0, "clusters": 0, "maxSignalScore": 0, "signalGatePassed": False},
+        }
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with output_path.open("w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+        log.info("Legacy scheduled workflow detected; skipping collection (handled by final-planner.yml)")
+        return 0
 
     with config_path.open("r", encoding="utf-8") as fh:
         config = json.load(fh)

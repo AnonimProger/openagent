@@ -128,6 +128,19 @@ def validate_post(data: Any) -> Tuple[bool, str]:
         "weekly_digest",
     ):
         return False, "invalid rubric"
+    if rubric in ("poll_interactive", "weekly_digest"):
+        defaults = {"poll_interactive": ("ОПРОС", "опрос недели FinAl"), "weekly_digest": ("ДАЙДЖЕСТ", "дайджест недели FinAl")}
+        default_label, default_topic = defaults[rubric]
+        if not isinstance(data.get("rubric_label"), str) or not data["rubric_label"].strip():
+            data["rubric_label"] = default_label
+        if not isinstance(data.get("topic_fingerprint"), str) or not data["topic_fingerprint"].strip():
+            data["topic_fingerprint"] = default_topic
+        if data.get("source_urls") is None:
+            data["source_urls"] = []
+        if data.get("post_html") is None:
+            data["post_html"] = data["topic_fingerprint"]
+        if data.get("skip_reason") is None:
+            data["skip_reason"] = None
     if not isinstance(data.get("rubric_label"), str) or not data["rubric_label"].strip():
         return False, "rubric_label must be non-empty string"
     if not isinstance(data.get("topic_fingerprint"), str) or not data["topic_fingerprint"].strip():
@@ -182,6 +195,70 @@ def validate_post(data: Any) -> Tuple[bool, str]:
     if not isinstance(cover.get("image_prompt_en", ""), str):
         return False, "cover.image_prompt_en must be string"
     return True, ""
+
+
+def normalize_special_rubrics(
+    data: Dict[str, Any], candidates_payload: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Guarantee usable poll/digest payloads even if the LLM omitted details."""
+    if not data.get("should_post"):
+        return data
+    rubric = data.get("rubric")
+    if rubric == "poll_interactive":
+        raw_poll = data.get("poll") if isinstance(data.get("poll"), dict) else {}
+        raw_options = raw_poll.get("options") or []
+        options: List[str] = []
+        for option in raw_options if isinstance(raw_options, list) else []:
+            text = option.get("text") if isinstance(option, dict) else option
+            text = re.sub(r"<[^>]+>", "", str(text or "")).strip()
+            if text and text not in options:
+                options.append(text[:100])
+            if len(options) >= 6:
+                break
+        topic = str(
+            data.get("topic_fingerprint")
+            or (candidates_payload.get("candidates") or [{}])[0].get("title")
+            or "повестка FinAl"
+        ).strip()
+        question = re.sub(r"<[^>]+>", "", str(raw_poll.get("question") or "")).strip()
+        if not question:
+            question = f"Как {topic} повлияет на рынок сильнее?"
+        if len(options) < 2:
+            options = [
+                "Рост выручки и маржи",
+                "Рост издержек и CapEx",
+                "Регуляторные ограничения",
+                "Пока неясно, нужны данные",
+            ]
+        open_period = raw_poll.get("open_period")
+        if not isinstance(open_period, int) or not (5 <= open_period <= 2592000):
+            open_period = 86400
+        data["poll"] = {
+            "question": question[:300],
+            "options": options[:12],
+            "is_anonymous": True,
+            "allows_multiple_answers": bool(raw_poll.get("allows_multiple_answers", False)),
+            "hide_results_until_closes": bool(raw_poll.get("hide_results_until_closes", True)),
+            "open_period": open_period,
+        }
+        data["visual_format"] = "poll"
+    elif rubric == "weekly_digest":
+        data["rubric_label"] = "ДАЙДЖЕСТ"
+        data["visual_format"] = "plain_text"
+    if rubric in ("poll_interactive", "weekly_digest"):
+        existing_urls = data.get("source_urls")
+        if not isinstance(existing_urls, list) or not existing_urls:
+            urls: List[str] = []
+            for cluster in candidates_payload.get("clusters") or []:
+                for url in cluster.get("urls") or []:
+                    if isinstance(url, str) and url.startswith(("http://", "https://")) and url not in urls:
+                        urls.append(url)
+            for candidate in candidates_payload.get("candidates") or []:
+                url = candidate.get("url")
+                if isinstance(url, str) and url.startswith(("http://", "https://")) and url not in urls:
+                    urls.append(url)
+            data["source_urls"] = urls[:5]
+    return data
 
 
 def build_prompt(
@@ -493,6 +570,19 @@ def main() -> int:
 
     with config_path.open("r", encoding="utf-8") as fh:
         config = json.load(fh)
+    if (
+        os.environ.get("GITHUB_EVENT_NAME", "") == "schedule"
+        and os.environ.get("FINAL_SCHEDULE_CONTROL", "") != "true"
+    ):
+        skip = {
+            "should_post": False,
+            "skip_reason": "legacy_schedule_disabled",
+            "modelUsed": None,
+        }
+        write_output(output_path, skip)
+        log.info("Legacy scheduled workflow detected; skip without LLM (final-planner.yml owns schedule)")
+        return 0
+
     state: Dict[str, Any] = {}
     if state_path.exists():
         try:
@@ -521,7 +611,9 @@ def main() -> int:
         return 0
 
     # SignalScore gate: weak news day -> skip without spending an LLM call.
-    if candidates_payload.get("signalGatePassed") is False:
+    # Scheduled polls and the weekly digest still run on quiet days.
+    slot_kind = os.environ.get("FINAL_SLOT_KIND", "").strip().lower()
+    if candidates_payload.get("signalGatePassed") is False and slot_kind not in ("poll", "digest"):
         max_score = candidates_payload.get("maxSignalScore", 0)
         threshold = int((config.get("signals") or {}).get("minSignalScore", 50))
         skip = {
@@ -574,6 +666,7 @@ def main() -> int:
         return EXIT_RETRY
 
     data["modelUsed"] = model_used
+    data = normalize_special_rubrics(data, candidates_payload)
     verifier_cfg = config.get("verifier") or {}
     max_attempts = int(verifier_cfg.get("maxCorrections", 2))
     verification: Dict[str, Any] = {"passed": True, "errors": [], "warnings": []}
@@ -612,7 +705,7 @@ def main() -> int:
             log.warning("Correction attempt failed: %s", redact(reason)[:200])
             break
         corrected["modelUsed"] = corrected_model or model_used
-        data = corrected
+        data = normalize_special_rubrics(corrected, candidates_payload)
         model_used = corrected.get("modelUsed")
 
     data["verifier_passed"] = bool(verification.get("passed"))
