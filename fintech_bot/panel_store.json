@@ -1,5 +1,155 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-25T18:07:48.781197+00:00",
-  "items": []
+  "updatedAt": "2026-12-25T20:48:05.442577+00:00",
+  "items": [
+    {
+      "id": "proposal-20261225-204929-5d2d",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-25T20:48:05.442577+00:00",
+      "updatedAt": "2026-12-25T20:48:05.442577+00:00",
+      "headline": "Сбер и крипта без вывода",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "should_post": true,
+        "skip_reason": null,
+        "rubric": "market_fintech",
+        "rubric_label": "ФИНТЕХ",
+        "topic_fingerprint": "Сбер запустил крипту без вывода",
+        "source_urls": [
+          "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5"
+        ],
+        "cover": {
+          "headline": "Сбер и крипта без вывода",
+          "subheadline": "Покупка BTC и ETH внутри банка, вывод закрыт",
+          "kpis": [],
+          "chart": {
+            "enabled": true,
+            "title": "Bitcoin (BTC), USD",
+            "labels": [
+              "12.12",
+              "14.12",
+              "17.12",
+              "20.12",
+              "23.12",
+              "25.12"
+            ],
+            "values": [
+              47453.699011208264,
+              45258.996502287504,
+              45721.87210199037,
+              46453.271400326885,
+              46994.991621816254,
+              49375.78219649513
+            ]
+          },
+          "image_prompt_en": "minimalist editorial fintech illustration of a bank vault holding glowing bitcoin and ethereum coins behind a locked glass wall, no text, muted colors"
+        },
+        "post_html": "<b>Сбер включил крипту, но закрыл выход</b>\n\nВ «Сбербанк Онлайн» запущена покупка биткоина и эфира. Вывод запрещён: клиент получает позицию в приложении, но не может отправить активы на внешний кошелёк.\n\nЭто закрытый контур, а не открытый кастоди. Банк держит актив у себя, зарабатывает на спреде и комиссии, а внешний вывод отсечён. Клиент ставит на BTC и ETH, но не управляет активом.\n\nСигнал рынку: спрос на крипту тестируют внутри банка, не выпуская ликвидность наружу.\n\n<a href=\"https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5\">Источник</a>\nГрафик: Coingecko, BTC/USD.\n#Финтех #Bitcoin @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 12,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 530
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "market_series": {
+          "source": "coingecko",
+          "symbol": "BITCOIN",
+          "title": "Bitcoin (BTC), USD",
+          "unit": "USD",
+          "labels": [
+            "25.11",
+            "28.11",
+            "01.12",
+            "04.12",
+            "06.12",
+            "09.12",
+            "12.12",
+            "14.12",
+            "17.12",
+            "20.12",
+            "23.12",
+            "25.12"
+          ],
+          "values": [
+            60216.33174423737,
+            59059.680536532396,
+            60628.43335410566,
+            52809.689827721675,
+            46049.987874355684,
+            48559.760041875285,
+            47453.699011208264,
+            45258.996502287504,
+            45721.87210199037,
+            46453.271400326885,
+            46994.991621816254,
+            49375.78219649513
+          ]
+        },
+        "visual_format": "image_chart",
+        "visual_reason": "market_has_chart"
+      },
+      "text": "Сбер включил крипту, но закрыл выход В «Сбербанк Онлайн» запущена покупка биткоина и эфира. Вывод запрещён: клиент получает позицию в приложении, но не может отправить активы на внешний кошелёк. Это закрытый контур, а не открытый кастоди. Банк держит актив у себя, зарабатывает на спреде и комиссии, а внешний вывод отсечён. Клиент ставит на BTC и ETH, но не управляет активом. Сигнал рынку: спрос на крипту тестируют внутри банка, не выпуская ликвидность наружу. Источник График: Coingecko, BTC/USD. #Финтех #Bitcoin @StonksFinAl",
+      "textPreview": "Сбер включил крипту, но закрыл выход В «Сбербанк Онлайн» запущена покупка биткоина и эфира. Вывод запрещён: клиент получает позицию в приложении, но не может отправить активы на внешний кошелёк. Это закрытый контур, а не открытый кастоди. Банк держит актив у себя, зарабатывает на спреде и комиссии, а внешний вывод отсечён. Клиент ставит на BTC и ETH, но не управляет активом. Сигнал рынку: спрос на",
+      "media": {},
+      "rubric": "market_fintech",
+      "rubricLabel": "ФИНТЕХ",
+      "visualFormat": "image_chart",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 12,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 530
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-25T20:48:05.442577+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
+    }
+  ],
+  "settings": {}
 }
