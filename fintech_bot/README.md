@@ -100,6 +100,8 @@ node --check functions/api/final/_shared.js
 node scripts/verify-project.mjs --base HEAD~1
 ```
 
+`scripts/verify-project.mjs` запускает unittest в очищенном окружении: переменные `GITHUB_*` и флаги пайплайна (`FINAL_SCHEDULE_CONTROL`, `FINAL_SLOT_KIND`, `FINAL_SIGNAL_GATE_BYPASS`) не передаются, поэтому проверка не зависит от триггера workflow (`schedule`, `workflow_dispatch` и т. п.). Тесты, проверяющие legacy-расписание или обход SignalScore-гейта, сами задают нужные переменные через `mock.patch.dict`.
+
 Отдельные стадии можно запускать вручную:
 
 ```bash

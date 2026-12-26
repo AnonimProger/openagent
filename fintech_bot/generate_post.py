@@ -633,6 +633,14 @@ def generate_with_backend(
     return None, None, last_reason
 
 
+def legacy_schedule_blocked() -> bool:
+    """Return True for legacy cron runs; final-planner/final-control set the control flag."""
+    return (
+        os.environ.get("GITHUB_EVENT_NAME", "") == "schedule"
+        and os.environ.get("FINAL_SCHEDULE_CONTROL", "") != "true"
+    )
+
+
 def main() -> int:
     script_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description="Generate FinAl post JSON")
@@ -661,10 +669,7 @@ def main() -> int:
 
     with config_path.open("r", encoding="utf-8") as fh:
         config = json.load(fh)
-    if (
-        os.environ.get("GITHUB_EVENT_NAME", "") == "schedule"
-        and os.environ.get("FINAL_SCHEDULE_CONTROL", "") != "true"
-    ):
+    if legacy_schedule_blocked():
         skip = {
             "should_post": False,
             "skip_reason": "legacy_schedule_disabled",
