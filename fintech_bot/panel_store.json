@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-26T05:57:26.509716+00:00",
+  "updatedAt": "2026-12-26T06:46:17.101Z",
   "items": [
     {
       "id": "proposal-20261225-204929-5d2d",
@@ -278,13 +278,13 @@
     },
     {
       "id": "proposal-20261226-060055-2d0c",
-      "status": "proposal",
+      "status": "queued",
       "origin": "ai",
       "createdAt": "2026-12-26T05:57:26.509716+00:00",
-      "updatedAt": "2026-12-26T05:57:26.509716+00:00",
+      "updatedAt": "2026-12-26T06:46:17.101Z",
       "headline": "Клон игры за 20 минут",
-      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
-      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "statusReason": "В очереди на 2026-12-28 08:45 МСК",
+      "decision_reason": "В очереди на 2026-12-28 08:45 МСК",
       "post": {
         "should_post": true,
         "skip_reason": null,
@@ -378,8 +378,23 @@
           "at": "2026-12-26T05:57:26.509716+00:00",
           "status": "proposal",
           "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        },
+        {
+          "at": "2026-12-26T06:46:17.101Z",
+          "status": "queued",
+          "reason": "В очереди на 2026-12-28 08:45 МСК"
         }
-      ]
+      ],
+      "slotKey": "2026-12-28:mon_morning",
+      "slotLabel": "mon_morning",
+      "slotKind": "main",
+      "slotRubric": "market_fintech",
+      "scheduledFor": "2026-12-28T05:45:00.000Z",
+      "scheduled_at": "2026-12-28T05:45:00.000Z",
+      "scheduledLabel": "2026-12-28 08:45 МСК",
+      "expiresAt": "2026-12-28T11:45:00.000Z",
+      "queuedFrom": "ai",
+      "lastError": null
     }
   ],
   "settings": {}
