@@ -1,13 +1,13 @@
 {
-  "id": "0dd81323-e3c4-42cc-a6dd-f6f274af4e63",
+  "id": "a3614c4f-fa38-427a-b525-175e08fcada3",
   "mode": "edit",
-  "status": "cancelled",
-  "reply": "Задача отменена пользователем до запуска.",
+  "status": "error",
+  "errorType": "timeout",
+  "attemptsUsed": 3,
+  "runId": 51994468167,
+  "timestamp": "2026-12-26T19:27:39.576Z",
+  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: timeout: Независимая проверка не завершилась за 150 с: \u001b[0m > plan · deepseek-v4.1-flash-free \u001b[0m$ \u001b[0mgit status --short && git log --oneline -3 && git branch --all --verbose --no-abbrev | head -40 d7f875f feat: AI update (req a3614c4f-fa38-427a-b525-175e08fcada3) 68067a5 chore: cancelled task [skip ci] a…",
   "changed_files": [],
   "model": "opencode/deepseek-v4.1-flash-free",
-  "agent": "build",
-  "attemptsUsed": 1,
-  "runId": 51994468167,
-  "timestamp": "2026-12-26T19:06:47.104Z",
-  "completedAt": "2026-12-26T19:06:47.104Z"
+  "agent": "build"
 }
