@@ -71,6 +71,9 @@
       const modelWarningText = document.getElementById('model-warning-text');
       const modelResetBtn = document.getElementById('model-reset-btn');
       const modelPicker = document.getElementById('model-picker');
+      const optionsToggle = document.getElementById('agent-options-toggle');
+      const agentOptions = document.getElementById('agent-options');
+      const sheetBackdrop = document.getElementById('agent-sheet-backdrop');
       const modelPickerResizeHandles = Array.from(document.querySelectorAll('[data-picker-resize]'));
       const modelSearchInput = document.getElementById('model-search-input');
       const modelsSyncBtn = document.getElementById('models-sync-btn');
@@ -135,9 +138,14 @@
       let modelsCatalog = null;
       let modelsSyncStatus = null;
       let modelPickerOpen = false;
+      let optionsOpen = false;
       let modelPickerSize = readModelPickerSize();
       let modelPickerResizeState = null;
       let modelTab = 'free';
+
+      function isMobilePanel() {
+        return Boolean(window.matchMedia && window.matchMedia('(max-width: 760px)').matches);
+      }
       let modelSearch = '';
       let modelsSyncing = false;
       let syncPollTimer = null;
@@ -496,6 +504,11 @@
 
       function applyModelPickerSize() {
         if (!modelPicker || !modelPickerOpen) return;
+        if (isMobilePanel()) {
+          modelPicker.style.removeProperty('width');
+          modelPicker.style.removeProperty('height');
+          return;
+        }
         const availableWidth = getModelPickerAvailableWidth();
         const minWidth = Math.min(MODEL_PICKER_MIN_WIDTH, availableWidth);
         if (modelPickerSize.width) {
@@ -517,7 +530,7 @@
       }
 
       function startModelPickerResize(axis, event) {
-        if (!modelPicker || !modelPickerOpen) return;
+        if (!modelPicker || !modelPickerOpen || isMobilePanel()) return;
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         event.preventDefault();
         const rect = modelPicker.getBoundingClientRect();
@@ -580,7 +593,13 @@
         if (modelPicker) {
           modelPicker.hidden = !modelPickerOpen;
           if (modelPickerOpen) applyModelPickerSize();
+          else {
+            modelPicker.style.removeProperty('width');
+            modelPicker.style.removeProperty('height');
+          }
         }
+        if (panel) panel.classList.toggle('picker-open', modelPickerOpen);
+        if (sheetBackdrop) sheetBackdrop.hidden = !modelPickerOpen;
         if (modelsRefreshBtn) modelsRefreshBtn.disabled = modelsSyncing || !unlocked;
         if (modelsSyncBtn) modelsSyncBtn.disabled = modelsSyncing || !unlocked;
         if (modelsUpgradeBtn) modelsUpgradeBtn.disabled = modelsSyncing || !unlocked;
@@ -1921,6 +1940,7 @@
 
       function openPanel() {
         renderHistory();
+        autoGrowPrompt();
         panel.classList.add('open');
         panel.setAttribute('aria-hidden', 'false');
         backdrop.classList.add('open');
@@ -1930,18 +1950,26 @@
           refreshWarmSession();
           if (!modelsCatalog) fetchModelsCatalog(false);
         }
+        syncPanelViewport();
         setTimeout(() => {
-          if (isPanelOpen()) historyPrompt.focus();
+          if (!isPanelOpen()) return;
+          syncPanelViewport();
+          if (!isMobilePanel()) historyPrompt.focus();
         }, 380);
       }
 
       function closePanel() {
         if (modelPickerOpen) closeModelPicker();
-        panel.classList.remove('open');
+        setOptionsOpen(false);
+        panel.classList.remove('open', 'is-typing', 'picker-open');
         panel.setAttribute('aria-hidden', 'true');
+        panel.style.removeProperty('height');
+        panel.style.removeProperty('top');
+        panel.style.removeProperty('bottom');
         backdrop.classList.remove('open');
         document.body.classList.remove('agent-open');
         launcher.setAttribute('aria-expanded', 'false');
+        updateTypingState();
         try {
           launcher.focus({ preventScroll: true });
         } catch (e) {}
@@ -2068,6 +2096,60 @@
       function updateContextLabel() {
         const count = getContextMessages(getHistory(agentMode)).length;
         contextLabel.textContent = `Учитывать историю (${count}/${MAX_CONTEXT_MESSAGES})`;
+        updateOptionsIndicator();
+      }
+
+      function updateOptionsIndicator() {
+        if (!optionsToggle) return;
+        const contextOff = Boolean(contextToggle && !contextToggle.checked);
+        const active = Boolean(selfImproveEnabled) || contextOff;
+        optionsToggle.classList.toggle('has-badge', active);
+        optionsToggle.title = selfImproveEnabled
+          ? 'Параметры: включено автономное изменение системы'
+          : (contextOff ? 'Параметры: контекст истории выключен' : 'Параметры чата');
+      }
+
+      function setOptionsOpen(open) {
+        optionsOpen = Boolean(open);
+        if (agentOptions) agentOptions.hidden = !optionsOpen;
+        if (optionsToggle) {
+          optionsToggle.setAttribute('aria-expanded', String(optionsOpen));
+          optionsToggle.classList.toggle('is-active', optionsOpen);
+        }
+      }
+
+      function autoGrowPrompt() {
+        if (!historyPrompt) return;
+        const mobile = isMobilePanel();
+        const maxHeight = mobile ? 128 : 180;
+        const minHeight = mobile ? 40 : 44;
+        historyPrompt.style.height = 'auto';
+        const next = Math.max(minHeight, Math.min(historyPrompt.scrollHeight || minHeight, maxHeight));
+        historyPrompt.style.height = `${next}px`;
+        historyPrompt.style.overflowY = (historyPrompt.scrollHeight || 0) > maxHeight ? 'auto' : 'hidden';
+      }
+
+      function syncPanelViewport() {
+        if (!panel) return;
+        const mobile = isMobilePanel();
+        if (!mobile || !isPanelOpen()) {
+          panel.style.removeProperty('height');
+          panel.style.removeProperty('top');
+          panel.style.removeProperty('bottom');
+          return;
+        }
+        const vv = window.visualViewport;
+        if (vv && Number.isFinite(vv.height)) {
+          panel.style.bottom = 'auto';
+          panel.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+          panel.style.height = `${Math.max(240, Math.round(vv.height))}px`;
+        }
+      }
+
+      function updateTypingState() {
+        if (!panel) return;
+        const typing = Boolean(isMobilePanel() && document.activeElement === historyPrompt);
+        panel.classList.toggle('is-typing', typing);
       }
 
       function applyMode(mode, options = {}) {
@@ -2097,6 +2179,7 @@
           localStorage.setItem('ai_self_improve', selfImproveEnabled ? '1' : '0');
         } catch (e) {}
         updateContextLabel();
+        autoGrowPrompt();
         renderModelUI();
         renderHistory();
       }
