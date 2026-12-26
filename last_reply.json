@@ -1,14 +1,13 @@
 {
-  "id": "6b2d82aa-eaa7-49ad-8d7f-99e066bceb88",
-  "mode": "edit",
-  "status": "error",
-  "errorType": "rate_limit",
-  "attemptsUsed": 3,
-  "runId": 51996391083,
-  "timestamp": "2026-12-26T19:38:34.991Z",
-  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: rate_limit: \u001b[0m > build · deepseek-v4.1-flash-free \u001b[91m\u001b[1mError: \u001b[0mFree usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.",
+  "id": "986477d6-d956-4558-9746-997c66e93c7a",
+  "mode": "chat",
+  "status": "cancelled",
+  "reply": "Задача отменена пользователем до запуска.",
   "changed_files": [],
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "branch": "openagent/task-6b2d82aa-eaa7-49ad-8d7f-99e066bceb88-1996391083-a3"
+  "attemptsUsed": 1,
+  "runId": 52004693522,
+  "timestamp": "2026-12-26T20:32:41.723Z",
+  "completedAt": "2026-12-26T20:32:41.723Z"
 }
