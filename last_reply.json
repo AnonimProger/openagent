@@ -1,13 +1,15 @@
 {
-  "id": "3de80a0d-6e81-44db-91e4-4dc808688fe7",
-  "mode": "chat",
-  "status": "ok",
-  "reply": "Да, всё верно: планировщик FinAl Planner Autopost ещё ни разу сам ничего не опубликовал.\n\nЧто это подтверждает в репозитории (состояние на 15:06 МСК 26.12):\n- В fintech_bot/state.json всего 2 публикации: 25.12 ~20:05 МСК (ручной запуск старого FinAl Autopost) и 26.12 ~00:02 МСК (ручная публикация из панели FinAl Studio, origin=panel_manual). Автоматических (schedule/autopost) записей нет вообще.\n- В fintech_bot/panel_store.json опубликован только один пост из панели; два сегодняшних предложения («Проверка паспорта как DDoS», «Клон игры за 20 минут») так и остались в статусе proposal.\n- Слот 2026-12-26:sat_poll (опрос на 12:00) в state.json отсутствует.\n- У плановых запусков Planner Autopost (было два: ~03:14 и ~09:13 МСК) отработал только job plan и вернул should_run=false, потому что они попали вне окна слота; до job autopost дело ни разу не доходило. То есть код автопубликации в боевом режиме ещё ни разу и не запускался — проверено только ручное ветвление.\n\nПочему так:\n- Расписание держится на GitHub Actions cron, а он в бесплатных репозиториях регулярно задерживается или пропускает запуски. Уже пропущены субботний cron в 11:43 МСК и периодические в 11:23/13:23/14:23 МСК.\n- К этому добавляется слабое место самого расписания: утренний cron 08:17 МСК срабатывает за 28 минут до слота 08:45, а ранний допуск — 20 минут, поэтому он слот пропускает by design и полагается только на догоняющие запуски «23 */2».\n\nЧто можно сделать сейчас:\n- До 18:00 МСК слот 12:00 ещё активен (окно догона 360 минут). Ближайший шанс — cron в 15:23 МСК (12:23 UTC); по коду plan() на это время возвращает should_run=true, slot=2026-12-26:sat_poll. Следующий — 17:23 МСК.\n- Если в 15:23 и 17:23 запуска не будет, после 18:00 слот станет просроченным — тогда опрос нужно публиковать вручную: Actions → FinAl Planner Autopost → Run workflow (target_channel=main, dry_run=false, slot=poll).\n- Загляни во вкладку Actions: видны ли вообще запуски Planner Autopost после 09:13 МСК. Если cron не срабатывает стабильно, надёжнее перевести публикацию на ручной/внешний триггер или разобраться с расписанием — но это уже правки в защищённом workflow (.github/workflows/final-planner.yml) либо в коде планировщика, и для этого нужен режим «Задача».",
+  "id": "0a8ae738-f3ad-4c56-b98e-fd54e756d569",
+  "mode": "edit",
+  "status": "error",
+  "errorType": "rate_limit",
+  "attemptsUsed": 3,
+  "runId": 51947046107,
+  "timestamp": "2026-12-26T12:26:35.049Z",
+  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: rate_limit: \u001b[0m > build · deepseek-v4.1-flash-free \u001b[91m\u001b[1mError: \u001b[0mFree usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.",
+  "changed_files": [],
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "attemptsUsed": 1,
-  "runId": 51945254011,
-  "completedAt": "2026-12-26T12:07:19.632Z",
-  "source": "website-chat",
-  "changed_files": []
+  "selfImprove": true,
+  "branch": "openagent/self-improve-0a8ae738-f3ad-4c56-b98e-fd54e756d569-1947046107-a3"
 }
