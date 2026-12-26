@@ -1657,11 +1657,11 @@ class WorkflowAndBackendTests(unittest.TestCase):
             self.assertIn(marker, shared, marker)
         for marker in (
             "isSelfImproveMode(body.mode)",
-            "detectSelfImproveIntent(prompt)",
             "payload.selfImprove = true",
             "selfImprove: requestedSelfImprove",
         ):
             self.assertIn(marker, agent, marker)
+        self.assertNotIn("detectSelfImproveIntent(prompt)", agent)
         for marker in (
             "function pipelineFields",
             "fields.selfImprove = true",
@@ -1678,11 +1678,11 @@ class WorkflowAndBackendTests(unittest.TestCase):
             "self-improve-toggle",
             "selfImproveEnabled",
             "ai_self_improve",
-            "detectSelfImproveIntent",
             "selfImprove: Boolean",
             "verification",
         ):
             self.assertIn(marker, panel, marker)
+        self.assertNotIn("detectSelfImproveIntent", panel)
 
         shared_path = str(ROOT / "functions" / "api" / "_shared.js")
         script = """
@@ -1773,6 +1773,11 @@ console.log(JSON.stringify({
         self.assertIn("http.https://github.com/.extraheader", runner)
         self.assertIn("makeFeatureBranchName(task, RUN_ID, ATTEMPT_NUM)", runner)
         self.assertIn("pushFeatureBranch", runner)
+        self.assertIn("invokeWithModelFallback", runner)
+        self.assertIn("buildModelCandidates", runner)
+        self.assertIn("isModelUnavailableOutput", runner)
+        self.assertIn("Math.max(600, Number(process.env.OPENCODE_TIMEOUT_SEC", runner)
+        self.assertIn("Math.max(240, Number(process.env.REVIEW_TIMEOUT_SEC", runner)
         self.assertIn("promoteBranchToMain", runner)
         self.assertIn("appendSystemRules(prompt, 'review')", runner)
         self.assertIn("headAfter !== headBefore", runner)

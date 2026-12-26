@@ -86,6 +86,13 @@
       const commitsLockBtn = document.getElementById('commits-lock-btn');
       const commitsList = document.getElementById('commits-list');
       const commitsRefresh = document.getElementById('commits-refresh');
+      const agentOptions = document.getElementById('agent-options');
+      const agentOptionsBackdrop = document.getElementById('agent-options-backdrop');
+      const agentOptionsToggles = Array.from(document.querySelectorAll('[data-agent-options]'));
+      const agentOptionsClosers = Array.from(document.querySelectorAll('[data-agent-options-close]'));
+      const agentModeBadge = document.getElementById('agent-mode-badge');
+      const composerOptionsLabel = document.getElementById('composer-options-label');
+      const composerOptionsDot = document.querySelector('.composer-options-dot');
 
       const gate = document.getElementById('agent-gate');
       const gateForm = document.getElementById('agent-gate-form');
@@ -135,6 +142,7 @@
       let modelsCatalog = null;
       let modelsSyncStatus = null;
       let modelPickerOpen = false;
+      let agentOptionsOpen = false;
       let modelPickerSize = readModelPickerSize();
       let modelPickerResizeState = null;
       let modelTab = 'free';
@@ -165,22 +173,6 @@
 
       function normalizeMode(mode) {
         return mode === 'edit' ? 'edit' : 'chat';
-      }
-
-      const SELF_IMPROVE_VERB = '(?:измени|измените|изменить|поменяй|поменяйте|поменять|доработай|доработайте|доработать|улучши|улучшите|улучшить|исправь|исправьте|исправить|почини|почините|починить|добавь|добавьте|добавить|удали|удалите|удалить|обнови|обновите|обновить|реализуй|реализуйте|реализовать|внедри|внедрите|внедрить|переделай|переделайте|переделать|настрой|настройте|настроить|разреши|разрешите|разрешить)';
-      const SELF_IMPROVE_TARGET = '(?:систем|проект|сайт|агент|раннер|openagent|функци|панел|чат|workflow|скрипт|api|код|интерфейс|страниц|стил|дизайн)';
-      const SELF_IMPROVE_INTENT_RE = new RegExp(
-        `(?:^|[.!?,;:\\n]\\s*)(?:(?:пожалуйста|можешь|можете|нужно|надо|прошу|сделай|сделайте|давай)\\s+)*${SELF_IMPROVE_VERB}\\s+[^.!?\\n]{0,100}${SELF_IMPROVE_TARGET}`,
-        'i'
-      );
-
-      function detectSelfImproveIntent(text) {
-        const value = String(text || '').replace(/\s+/g, ' ').trim();
-        if (!value) return false;
-        if (/\/self[-_ ]?improve\b/i.test(value)) return true;
-        if (/самоулучшен/i.test(value)) return true;
-        if (/(?:измени|доработай|улучши)\s+(?:самого\s+себя|себя|систему)/i.test(value)) return true;
-        return SELF_IMPROVE_INTENT_RE.test(value);
       }
 
       function readStoredValue(key) {
@@ -480,17 +472,22 @@
       }
 
       function getModelPickerAvailableWidth() {
-        if (!agentFoot) return MODEL_PICKER_MIN_WIDTH;
-        const style = getComputedStyle(agentFoot);
+        const container = (agentOptions && agentOptions.querySelector('.agent-sheet-body')) || agentFoot;
+        if (!container) return MODEL_PICKER_MIN_WIDTH;
+        const style = getComputedStyle(container);
         const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-        return Math.max(140, agentFoot.clientWidth - padding);
+        return Math.max(140, container.clientWidth - padding);
       }
 
       function getModelPickerMaxHeight() {
-        if (!panel || !modelPicker || !agentFoot) return MODEL_PICKER_MIN_HEIGHT;
+        if (!panel || !modelPicker) return MODEL_PICKER_MIN_HEIGHT;
+        const sheetBody = agentOptions ? agentOptions.querySelector('.agent-sheet-body') : null;
+        if (sheetBody) {
+          return Math.max(MODEL_PICKER_MIN_HEIGHT, sheetBody.clientHeight - 120);
+        }
         const head = panel.querySelector('.agent-head');
         const headHeight = head ? head.offsetHeight : 0;
-        const otherFooterHeight = Math.max(0, agentFoot.offsetHeight - modelPicker.offsetHeight);
+        const otherFooterHeight = agentFoot ? Math.max(0, agentFoot.offsetHeight - modelPicker.offsetHeight) : 0;
         return Math.max(MODEL_PICKER_MIN_HEIGHT, panel.clientHeight - headHeight - otherFooterHeight - 8);
       }
 
@@ -569,6 +566,60 @@
         if (!modelPickerOpen) return;
         modelPickerOpen = false;
         renderModelUI();
+      }
+
+      function setAgentOptionsOpen(open) {
+        const next = Boolean(open);
+        if (agentOptionsOpen === next) return;
+        agentOptionsOpen = next;
+        if (agentOptions) agentOptions.hidden = !next;
+        if (agentPanelBackdropForSheet()) agentPanelBackdropForSheet().hidden = !next;
+        if (panel) panel.classList.toggle('sheet-open', next);
+        agentOptionsToggles.forEach((btn) => btn.setAttribute('aria-expanded', String(next)));
+        if (!next && modelPickerOpen) closeModelPicker();
+        if (next && agentOptions) {
+          const body = agentOptions.querySelector('.agent-sheet-body');
+          if (body) body.scrollTop = 0;
+        }
+      }
+
+      function agentPanelBackdropForSheet() {
+        return document.getElementById('agent-options-backdrop');
+      }
+
+      function resizeHistoryPrompt() {
+        if (!historyPrompt) return;
+        historyPrompt.style.height = 'auto';
+        const max = 160;
+        const next = Math.min(Math.max(historyPrompt.scrollHeight, 40), max);
+        historyPrompt.style.height = `${next}px`;
+        historyPrompt.style.overflowY = historyPrompt.scrollHeight > max ? 'auto' : 'hidden';
+      }
+
+      function updateAgentChrome() {
+        const isEdit = agentMode === 'edit';
+        if (agentModeBadge) {
+          agentModeBadge.textContent = isEdit
+            ? (selfImproveEnabled ? 'Автономно' : 'Задача')
+            : 'Чат';
+          agentModeBadge.classList.toggle('is-edit', isEdit);
+        }
+        if (composerOptionsDot) composerOptionsDot.classList.toggle('is-edit', isEdit);
+        if (composerOptionsLabel) {
+          const model = getSelectedModel(agentMode);
+          const shortModel = model.includes('/') ? model.split('/').pop() : model;
+          const modeLabel = isEdit ? (selfImproveEnabled ? 'Изменить систему' : 'Задача') : 'Чат';
+          composerOptionsLabel.textContent = `${modeLabel} · ${shortModel}`;
+        }
+      }
+
+      function syncAgentViewportHeight() {
+        if (!panel) return;
+        const vv = window.visualViewport;
+        const height = vv && Number.isFinite(vv.height) ? Math.round(vv.height) : window.innerHeight;
+        if (height > 0) panel.style.setProperty('--agent-vh', `${height}px`);
+        const keyboardOpen = Boolean(vv && window.innerWidth <= 760 && (vv.height < window.innerHeight - 120));
+        document.body.classList.toggle('agent-keyboard-open', keyboardOpen && isPanelOpen());
       }
 
       function renderModelBar() {
@@ -814,6 +865,7 @@
         renderModelBar();
         renderFavoriteChips();
         renderModelWarning();
+        updateAgentChrome();
         if (modelPickerOpen) renderModelPicker();
       }
 
@@ -1921,26 +1973,35 @@
 
       function openPanel() {
         renderHistory();
+        setAgentOptionsOpen(false);
         panel.classList.add('open');
         panel.setAttribute('aria-hidden', 'false');
         backdrop.classList.add('open');
         document.body.classList.add('agent-open');
         launcher.setAttribute('aria-expanded', 'true');
+        resizeHistoryPrompt();
+        syncAgentViewportHeight();
         if (unlocked && secret) {
           refreshWarmSession();
           if (!modelsCatalog) fetchModelsCatalog(false);
         }
-        setTimeout(() => {
-          if (isPanelOpen()) historyPrompt.focus();
-        }, 380);
+        // On phones opening the panel should let the user read history first;
+        // auto-focusing would summon the keyboard and hide most of the screen.
+        const isPhone = window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
+        if (!isPhone) {
+          setTimeout(() => {
+            if (isPanelOpen()) historyPrompt.focus();
+          }, 380);
+        }
       }
 
       function closePanel() {
+        setAgentOptionsOpen(false);
         if (modelPickerOpen) closeModelPicker();
         panel.classList.remove('open');
         panel.setAttribute('aria-hidden', 'true');
         backdrop.classList.remove('open');
-        document.body.classList.remove('agent-open');
+        document.body.classList.remove('agent-open', 'agent-keyboard-open');
         launcher.setAttribute('aria-expanded', 'false');
         try {
           launcher.focus({ preventScroll: true });
@@ -2097,6 +2158,7 @@
           localStorage.setItem('ai_self_improve', selfImproveEnabled ? '1' : '0');
         } catch (e) {}
         updateContextLabel();
+        updateAgentChrome();
         renderModelUI();
         renderHistory();
       }
@@ -2873,11 +2935,6 @@
         let selfImprove = options.selfImprove !== undefined
           ? Boolean(options.selfImprove)
           : Boolean(selfImproveEnabled && mode === 'edit');
-        if (!selfImprove && mode === 'chat' && detectSelfImproveIntent(trimmed)) {
-          selfImprove = true;
-          mode = 'edit';
-          if (agentMode !== 'edit') applyMode('edit');
-        }
 
         const requestId = options.requestId || generateRequestId();
         const useHistory = options.useContext !== undefined
@@ -2925,6 +2982,7 @@
             if (!preserveDraft) {
               if (mode === agentMode) {
                 historyPrompt.value = '';
+                resizeHistoryPrompt();
                 saveDraft(mode, '');
               } else {
                 saveDraft(mode, '');
@@ -3051,6 +3109,7 @@
           historyPrompt.focus();
           return;
         }
+        setAgentOptionsOpen(false);
         await submitPrompt(prompt, {
           mode: agentMode,
           selfImprove: Boolean(selfImproveEnabled && agentMode === 'edit'),
@@ -3648,11 +3707,13 @@
           historyStatus.textContent = selfImproveEnabled
             ? 'Включено автономное изменение системы: ветка, проверки, ревью и merge в main только при успехе.'
             : (agentMode === 'chat' ? 'Обычный режим чата: только вопросы.' : 'Обычный режим задач.');
+          updateAgentChrome();
         });
       }
 
       historyPrompt.addEventListener('input', () => {
         saveDraft(agentMode, historyPrompt.value);
+        resizeHistoryPrompt();
       });
 
       taskStatusStop.addEventListener('click', () => cancelActiveTask());
@@ -3888,8 +3949,47 @@
         updateCommitsAccess();
       });
 
+      agentOptionsToggles.forEach((btn) => {
+        btn.addEventListener('click', () => setAgentOptionsOpen(!agentOptionsOpen));
+      });
+      agentOptionsClosers.forEach((el) => {
+        el.addEventListener('click', () => setAgentOptionsOpen(false));
+      });
+      if (agentOptionsBackdrop) {
+        agentOptionsBackdrop.addEventListener('click', () => setAgentOptionsOpen(false));
+      }
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (agentOptionsOpen) {
+          event.preventDefault();
+          setAgentOptionsOpen(false);
+        } else if (modelPickerOpen) {
+          event.preventDefault();
+          closeModelPicker();
+        }
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncAgentViewportHeight);
+        window.visualViewport.addEventListener('scroll', syncAgentViewportHeight);
+      }
+      window.addEventListener('resize', syncAgentViewportHeight);
+      window.addEventListener('orientationchange', () => {
+        setTimeout(syncAgentViewportHeight, 120);
+      });
+      historyPrompt.addEventListener('focus', () => {
+        if (window.innerWidth <= 760) {
+          panel.classList.add('is-composing');
+          setTimeout(syncAgentViewportHeight, 60);
+        }
+      });
+      historyPrompt.addEventListener('blur', () => {
+        panel.classList.remove('is-composing');
+      });
+
       loadModelsCache();
       applyMode(agentMode, { initial: true, loadDraft: true });
+      updateAgentChrome();
+      resizeHistoryPrompt();
       renderModelUI();
       updateCommitsAccess();
 
@@ -6413,8 +6513,50 @@
     }
   }
 
+  function initResponsiveChrome() {
+    const siteToggle = $('site-nav-toggle');
+    const siteNav = $('site-nav');
+    if (siteToggle && siteNav) {
+      const setSiteMenu = (open) => {
+        const next = Boolean(open);
+        siteNav.classList.toggle('is-open', next);
+        siteToggle.setAttribute('aria-expanded', String(next));
+        siteToggle.setAttribute('aria-label', next ? 'Закрыть меню' : 'Открыть меню');
+      };
+      siteToggle.addEventListener('click', () => setSiteMenu(!siteNav.classList.contains('is-open')));
+      siteNav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setSiteMenu(false)));
+      document.addEventListener('click', (event) => {
+        if (!siteNav.classList.contains('is-open')) return;
+        if (siteNav.contains(event.target) || siteToggle.contains(event.target)) return;
+        setSiteMenu(false);
+      });
+    }
+
+    const appToggle = $('app-menu-toggle');
+    const appNav = $('app-nav');
+    if (appToggle && appNav) {
+      const setAppMenu = (open) => {
+        const next = Boolean(open);
+        document.body.classList.toggle('app-menu-open', next);
+        appToggle.setAttribute('aria-expanded', String(next));
+        appToggle.setAttribute('aria-label', next ? 'Закрыть навигацию' : 'Открыть навигацию');
+      };
+      appToggle.addEventListener('click', () => setAppMenu(!document.body.classList.contains('app-menu-open')));
+      appNav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setAppMenu(false)));
+      document.addEventListener('click', (event) => {
+        if (!document.body.classList.contains('app-menu-open')) return;
+        if (appNav.contains(event.target) || appToggle.contains(event.target)) return;
+        setAppMenu(false);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && document.body.classList.contains('app-menu-open')) setAppMenu(false);
+      });
+    }
+  }
+
   async function init() {
     initThemeControls();
+    initResponsiveChrome();
     bindComposer();
     bindLogin();
     bindFilters();

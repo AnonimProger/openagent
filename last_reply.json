@@ -1,15 +1,28 @@
 {
-  "id": "5d2864b8-8acf-437e-b9f7-c32b107f2b12",
+  "id": "af54f90a-d3b6-436e-8583-e779220e8672",
   "mode": "edit",
-  "status": "cancelled",
-  "reply": "Задача отменена пользователем.",
-  "changed_files": [],
+  "status": "ok",
+  "reply": "Собрал и довёл до рабочего состояния результаты провалившихся веток, исправил баг с чатом и причину, по которой улучшения не доходили до main:\n- Из ветки с UI-редизайном перенесены мобильная адаптация, компактная панель агента с листом «Параметры», новое меню разделов/сайта, composer с автоподгонкой высоты, плавающие настройки режима/модели, шрифты Inter (локальные woff2) и обновлённые стили.\n- Исправлен баг «пишу в чат — перекидывает в задачу»: убрано эвристическое автопереключение chat→edit по тексту сообщения в assets/panel.js и functions/api/agent.js. Теперь обычный чат всегда остаётся чатом; в задачу/самоулучшение переводит только явный выбор режима или переключатель «Изменить систему».\n- Из ветки с доработкой раннера перенесены fallback-модели из opencode_catalog.json при лимите/недоступности модели, история раундов исправлений, расширенный промпт исправлений и проверка model_unavailable.\n- Увеличены минимальные таймауты: 600 с на реализацию и 240 с на ревью (раньше задача убивалась через 240 с и сохранялась как незавершённая WIP-ветка).\n- Обновлены README.md, fintech_bot/README.md и тесты fintech_bot/test_panel.py под новое поведение чата и раннера.\n- Проверка scripts/verify-project.mjs пройдена полностью: 4/4 чека, включая все Python unittest.",
+  "changed_files": [
+    "README.md",
+    "assets/app.css",
+    "assets/fonts/INTER-LICENSE.txt",
+    "assets/fonts/inter-cyrillic.woff2",
+    "assets/fonts/inter-latin.woff2",
+    "assets/panel.js",
+    "fintech_bot/README.md",
+    "fintech_bot/test_panel.py",
+    "functions/api/agent.js",
+    "index.html",
+    "scripts/agent-runner.mjs",
+    "scripts/self-improve-lib.mjs"
+  ],
+  "note": "После деплоя вручную проверьте на телефоне панель агента (чат, «Параметры», выбор модели, клавиатуру) и что сообщение в режиме «Чат» не переключает на «Задачу». Старые WIP-ветки после успешного merge можно удалить.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "selfImprove": true,
-  "branch": "openagent/self-improve-5d2864b8-8acf-437e-b9f7-c32b107f2b12-1991702843-a1",
-  "attemptsUsed": 1,
+  "attemptsUsed": 3,
   "runId": 51991702843,
-  "timestamp": "2026-12-26T18:43:51.844Z",
-  "completedAt": "2026-12-26T18:43:51.844Z"
+  "completedAt": "2026-12-26T18:57:54.329Z",
+  "source": "website-chat",
+  "branch": "openagent/task-af54f90a-d3b6-436e-8583-e779220e8672-1991702843-a3"
 }
