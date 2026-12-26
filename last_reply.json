@@ -1,52 +1,13 @@
 {
-  "id": "daily-self-improve-2026-12-26",
-  "mode": "edit",
+  "id": "f0a76847-0cfb-435b-989f-5117f2c0d249",
+  "mode": "chat",
   "status": "ok",
-  "reply": "Исправлена причина падения проверок при запуске из GitHub Actions по расписанию и добавлена защита от повторения:\n- Тест обхода SignalScore-гейта изолирован от окружения workflow (раньше при GITHUB_EVENT_NAME=schedule генератор корректно завершался как legacy-расписание, и тест падал).\n- В generate_post.py условие legacy-расписания вынесено в функцию legacy_schedule_blocked() и покрыто регрессионными тестами: проверка schedule/workflow_dispatch, флага FINAL_SCHEDULE_CONTROL и раннего пропуска генерации без вызова LLM.\n- scripts/verify-project.mjs теперь запускает Python-тесты в очищенном окружении без GITHUB_* и флагов пайплайна (FINAL_SCHEDULE_CONTROL, FINAL_SLOT_KIND, FINAL_SIGNAL_GATE_BYPASS), чтобы проверка была детерминированной при любом триггере workflow.\n- Обновлена документация в README.md и fintech_bot/README.md; все 95 Python-тестов и весь scripts/verify-project.mjs проходят.",
-  "changed_files": [
-    "README.md",
-    "fintech_bot/README.md",
-    "fintech_bot/generate_post.py",
-    "fintech_bot/test_v2.py",
-    "scripts/verify-project.mjs"
-  ],
-  "note": "Проверка выполнена локально: node scripts/verify-project.mjs (3/3 чека, 95 unittest). Ветка, коммит, ревью и merge — на стороне раннера.",
+  "reply": "Публикация в 12:00 МСК (субботний опрос sat_poll) не вышла не из-за ошибки в коде, а потому что GitHub Actions вообще не запустил планировщик в нужное время.\n\nЧто видно по фактам:\n- В истории запусков FinAl Planner Autopost всего 4 запуска: два ручных (25.12) и два плановых — #3 в 03:14 МСК и #4 в 09:13 МСК 26.12. Оба плановых завершились успешно, но за 10 секунд: они отработали только job plan и вернули should_run=false, потому что до слота 12:00 было ещё далеко (ранний допуск — 20 минут).\n- После 09:13 МСК не было ни одного запуска: пропущены и субботний cron в 11:43 МСК (08:43 UTC), и периодические запуски в 11:23, 13:23 и 14:23 МСК (cron 23 */2 UTC). В разделе Actions больше нет запусков Planner Autopost.\n- В state.json слота 2026-12-26:sat_poll нет, lastPublishedAt остался 25.12 21:02 UTC (00:02 МСК 26.12). Очереди queued в panel_store.json тоже нет, anti-burst не мешает (последняя публикация была более 12 часов назад), autopostEnabled не выключен.\n- Сам планировщик исправен: если подставить время 11:43, 12:23, 13:23 или 14:23 МСК, plan() возвращает should_run=true, mode=autopost, reason=schedule_window, slot_key=2026-12-26:sat_poll, kind=poll.\n\nЧто это значит и что делать:\n- GitHub Actions пропустил/сильно задержал плановые cron-запуски. Это известная особенность schedule в GitHub — он может не сработать или задержаться.\n- Окно догона слота — 360 минут, то есть опрос 12:00 ещё можно опубликовать автоматически до 18:00 МСК: ближайший плановый cron — в 15:23 МСК (12:23 UTC), и если он сработает, он должен подхватить sat_poll (delta +203 мин) и опубликовать. Но после трёх пропущенных запусков лучше не ждать.\n- Надёжный способ опубликовать сейчас: GitHub → Actions → FinAl Planner Autopost → Run workflow, target_channel = main, dry_run = false, slot = poll. Либо после 18:00 слот станет просроченным (catch_up_window_exceeded) и его нужно будет опубликовать вручную через workflow_dispatch force/slot poll.\n- Дополнительно стоит проверить вкладку Actions → FinAl Planner Autopost, не отключён ли workflow и не было ли задержек/сбоев на стороне GitHub; но в коде и конфиге блокеров для публикации в 12:00 нет.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 51931801570,
-  "completedAt": "2026-12-26T10:04:17.960Z",
-  "selfImprove": true,
-  "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2026-12-26-1931801570-a1",
-  "verification": {
-    "status": "passed",
-    "summary": "Все проверки пройдены (4)",
-    "checks": [
-      {
-        "name": "git diff --check",
-        "ok": true,
-        "durationMs": 5
-      },
-      {
-        "name": "node --check (17 файлов)",
-        "ok": true,
-        "durationMs": 425
-      },
-      {
-        "name": "JSON/YAML конфигураций и workflows",
-        "ok": true,
-        "durationMs": 110
-      },
-      {
-        "name": "python unittest (fintech_bot)",
-        "ok": true,
-        "durationMs": 1972
-      }
-    ],
-    "reviewer": {
-      "verdict": "PASS",
-      "detail": "\", data[\"prompt\"])"
-    }
-  }
+  "runId": 51943822229,
+  "completedAt": "2026-12-26T11:55:58.243Z",
+  "source": "website-chat",
+  "changed_files": []
 }
