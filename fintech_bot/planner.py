@@ -373,20 +373,33 @@ def find_due_queue_item(
                 "id": item_id,
                 "slot_key": str(item.get("slotKey") or ""),
                 "slot": evaluation.get("slot") or {},
+                "due_dt": evaluation.get("due_dt") or "",
                 "delta_minutes": evaluation.get("delta_minutes") or 0.0,
             }
         )
     if not candidates:
         return None
-    # Explicit scheduled slots first (earliest due time wins); unassigned
-    # queued items (no slot/timestamp) sort after them.
-    candidates.sort(
-        key=lambda c: (
-            0 if c["slot"].get("scheduled_msk") else 1,
-            str(c["slot"].get("scheduled_msk") or ""),
-            str(c["item"].get("createdAt") or ""),
+    # Earliest due time wins regardless of whether the time came from a preset
+    # slot, a custom slot or an explicit scheduled timestamp. Queued items with
+    # no timestamp at all sort after timed ones.
+    def candidate_key(candidate):
+        slot = candidate.get("slot") or {}
+        item = candidate.get("item") or {}
+        stamp = (
+            slot.get("scheduled_msk")
+            or candidate.get("due_dt")
+            or item.get("scheduled_at")
+            or item.get("scheduledFor")
+            or ""
         )
-    )
+        parsed = state_store_parse_iso(stamp)
+        return (
+            0 if parsed is not None else 1,
+            parsed.timestamp() if parsed is not None else float("inf"),
+            str(item.get("createdAt") or ""),
+        )
+
+    candidates.sort(key=candidate_key)
     return candidates[0]["item"]
 
 

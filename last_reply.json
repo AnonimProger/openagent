@@ -2,20 +2,20 @@
   "id": "8f3c2a9e-4b1d-4d7a-9e62-2a6d1f0c7b45",
   "mode": "edit",
   "status": "ok",
-  "reply": "Проверил все ветки openagent/* и перенёс в main качественную версию проекта, собранную из лучших частей провалившихся попыток:\n- Источник — ветка openagent/task-6b2d82aa-eaa7-49ad-8d7f-99e066bceb88-1996391083-a1 (по содержимому идентична openagent/task-af54f90a-d3b6-436e-8583-e779220e8672-1991702843-a3): она уже объединяла удачные части UI-редизайна (task-e4ea0f49, self-improve-05d2f045), исправление чата и доработки раннера (self-improve-cf401dba).\n- UI: мобильная адаптация, локальные шрифты Inter (woff2 + лицензия), компактная панель с листом «Параметры», composer с автоподгонкой высоты, меню разделов и обновлённые стили.\n- Чат: убрано эвристическое автопереключение chat→edit по тексту сообщения в assets/panel.js и functions/api/agent.js; обычный чат всегда остаётся read-only, в задачу переводит только явный выбор режима/переключатель «Изменить систему».\n- Раннер: добавлены fallback-модели из opencode_catalog.json, история раундов исправлений, расширенный промпт доработки, проверка model_unavailable; минимальные таймауты увеличены до 600 с на реализацию и 240 с на ревью.\n- Обновлены README.md, fintech_bot/README.md и регрессионные тесты fintech_bot/test_panel.py.\n- Удалён случайный вложенный клон репозитория в папке openagent/, который не должен попадать в git.\n- Ветки без уникальных полезных изменений (пустые/WIP-снимки с одним last_reply.json) не мержил.\n- Проверка scripts/verify-project.mjs пройдена полностью: 3/3 чека (node --check для 17 файлов, JSON/YAML, все Python unittest), git diff --check чистый.",
+  "reply": "Доработал три направления:\n- Продолжение упавших задач: добавлены workflow `.github/workflows/agent-continuation.yml` (cron каждые 15 минут + ручной запуск) и скрипт `scripts/agent-continuation.mjs`. Он сканирует ветки `openagent/*`, читает метаданные `.openagent/task.json`, перезапускает упавшие задачи (`failed`/`error`/`timeout` с задержкой 15 минут) и зависшие (`running`/`dispatched` старше 60 минут) через `repository_dispatch` `opencode-edit` с `resumeBranch`, обновляет счётчики в метаданных, соблюдает лимиты (3 продолжения и 12 суммарных попыток) и удаляет уже слитые в `main` ветки. Раннер сохраняет/обновляет метаданные на ветке при старте, ошибке, отмене и после неудачного merge, поддерживает `resumeBranch` для повторного запуска с сохранёнными коммитами, удаляет ветку после успешного merge и исключает `.openagent/task.json` из merge-коммита, отчёта, `changed_files` и диффа ревьюера. В `ai-agent.yml` добавлен input `resumeBranch` и проброс полей продолжения из `client_payload`.\n- Публикация в произвольное время: в панели FinAl Studio добавлены поля `datetime-local` в composer и карточках постов, кнопка «Перенести» для очереди, отправка `scheduledFor`. Backend (`functions/api/final/action.js`, `fintech_bot/control.py`) поддерживает `scheduledFor`/`scheduled_at` в `create_manual`, `edit_item` и `queue_item`, создаёт кастомный слот с корректными UTC и МСК полями, а планировщик и `due_queue_items` сортируют готовые посты по фактическому времени срабатывания независимо от пресета.\n- Количество предложений: лимит увеличен до 25, в интерфейсе доступны варианты 1/2/3/5/10/15/20/25, при выборе больше 10 показывается предупреждение о времени и лимитах ИИ; API возвращает `warnings`/`warning`, включая предупреждение при усечении до максимума или недоборе.\n- Добавлены регрессионные тесты в `fintech_bot/test_panel.py` и обновлена документация `README.md` и `fintech_bot/README.md`.\n- Проверки пройдены: `node scripts/verify-project.mjs` — 3/3 (18 JS-файлов, JSON/YAML, все Python unittest), `git diff --check` без замечаний.",
   "changed_files": [
+    ".github/workflows/agent-continuation.yml",
+    ".github/workflows/ai-agent.yml",
     "README.md",
-    "assets/app.css",
-    "assets/fonts/INTER-LICENSE.txt",
-    "assets/fonts/inter-cyrillic.woff2",
-    "assets/fonts/inter-latin.woff2",
     "assets/panel.js",
     "fintech_bot/README.md",
+    "fintech_bot/control.py",
+    "fintech_bot/planner.py",
     "fintech_bot/test_panel.py",
-    "functions/api/agent.js",
+    "functions/api/final/action.js",
     "index.html",
-    "scripts/agent-runner.mjs",
-    "scripts/self-improve-lib.mjs"
+    "scripts/agent-continuation.mjs",
+    "scripts/agent-runner.mjs"
   ],
-  "note": "Проверьте вручную на телефоне и десктопе панель агента: «Параметры», выбор модели, отправку из режима «Чат» без переключения в «Задачу». Старые ветки openagent/* после проверки можно удалить."
+  "note": "Вручную: запустить `OpenAgent Continuation` через workflow_dispatch с dryRun=true и убедиться в списке кандидатов; в FinAl Studio проверить постановку поста на произвольные дату/время, перенос из очереди и предупреждение при количестве предложений больше 10."
 }

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -649,7 +650,9 @@ class ControlActionTests(unittest.TestCase):
 
         chosen = planner.find_due_queue_item(state, store, now)
         self.assertIsNotNone(chosen)
-        self.assertEqual(chosen["id"], "known-no-time")
+        # Earlier explicit due time wins over later preset slot regardless of slot origin.
+        self.assertEqual(chosen["id"], "unknown-with-time")
+        self.assertEqual(due[0]["id"], "unknown-with-time")
         evaluation = planner.queue_item_evaluation(state, store["items"][2], now)
         self.assertEqual(evaluation["state"], "unknown_slot")
 
@@ -1810,6 +1813,379 @@ console.log(JSON.stringify({
         self.assertEqual(planner.WINDOW_MINUTES, 360)
         self.assertEqual(planner.EARLY_MINUTES, 20)
         self.assertEqual(planner.ANTI_BURST_MINUTES, 150)
+
+
+class ContinuationAndArbitraryScheduleTests(unittest.TestCase):
+    def _workflow(self, name: str):
+        path = ROOT / ".github" / "workflows" / name
+        return yaml.safe_load(path.read_text(encoding="utf-8")), path.read_text(encoding="utf-8")
+
+    def _node_json(self, script: str, *args: str):
+        result = subprocess.run(
+            ["node", "--input-type=module", "-e", script, *args],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+        lines = [line for line in result.stdout.splitlines() if line.strip()]
+        self.assertTrue(lines, result.stderr)
+        return json.loads(lines[-1])
+
+    def test_arbitrary_schedule_slot_creation_edit_and_queue(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        state = state_store.load_state(Path("/nonexistent/state.json"))
+        store = panel_store.load_store(Path("/nonexistent/store.json"))
+
+        created = control.action_create_manual(
+            {
+                "headline": "Опрос к произвольному времени",
+                "text": "Текст опроса",
+                "rubric": "poll_interactive",
+                "target": "queue",
+                "scheduledFor": "2026-12-21T22:30:00+00:00",
+            },
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(created["status"], "queued")
+        self.assertEqual(created["scheduledFor"], "2026-12-21T22:30:00+00:00")
+        self.assertEqual(created["scheduled_at"], "2026-12-21T22:30:00+00:00")
+        self.assertEqual(created["slotKind"], "poll")
+        self.assertEqual(created["slotKey"], f"2026-12-21:{created['id']}")
+
+        descriptor = control.custom_slot_descriptor(created, "2099-05-01T10:15:00+00:00")
+        self.assertEqual(descriptor["slotKey"], f"2099-05-01:{created['id']}")
+        self.assertEqual(descriptor["scheduledFor"], "2099-05-01T10:15:00+00:00")
+        self.assertEqual(descriptor["scheduled_msk"], "2099-05-01T13:15:00+03:00")
+
+        edited = control.action_edit_item(
+            {"itemId": created["id"], "scheduledFor": "2026-12-21T05:00:00+00:00"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(edited["status"], "queued")
+        self.assertEqual(edited["scheduledFor"], "2026-12-21T05:00:00+00:00")
+        self.assertIn("2026-12-21 05:00 UTC", edited["statusReason"])
+
+        draft = control.action_create_manual(
+            {"headline": "Черновик", "text": "Текст", "visualFormat": "plain_text"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(draft["status"], "draft")
+        queued = control.action_queue_item(
+            {"itemId": draft["id"], "scheduledFor": "2026-12-22T07:45:00+00:00"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(queued["status"], "queued")
+        self.assertEqual(queued["scheduledFor"], "2026-12-22T07:45:00+00:00")
+        self.assertEqual(queued["slotKind"], "main")
+        self.assertIn("2026-12-22 07:45 UTC", queued["statusReason"])
+
+    def test_arbitrary_schedule_order_and_future_waiting(self):
+        now = datetime.fromisoformat("2026-12-21T05:30:00+00:00")
+        config = load_config()
+        state = state_store.load_state(Path("/nonexistent/state.json"))
+        store = panel_store.load_store(Path("/nonexistent/store.json"))
+
+        custom = control.action_create_manual(
+            {
+                "headline": "Раньше слота",
+                "text": "Текст",
+                "visualFormat": "plain_text",
+                "target": "queue",
+                "scheduledFor": "2026-12-21T05:00:00+00:00",
+            },
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        preset = control.action_create_manual(
+            {
+                "headline": "Слот плана",
+                "text": "Текст",
+                "visualFormat": "plain_text",
+                "target": "queue",
+                "slotKey": "2026-12-21:mon_morning",
+            },
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        future = control.action_create_manual(
+            {
+                "headline": "Будущее время",
+                "text": "Текст",
+                "visualFormat": "plain_text",
+                "target": "queue",
+                "scheduledFor": "2027-01-01T10:00:00+00:00",
+            },
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+
+        due, _expired = control.due_queue_items(store, state, now)
+        due_ids = [item["id"] for item in due]
+        self.assertEqual(due_ids[0], custom["id"])
+        self.assertIn(preset["id"], due_ids)
+        self.assertNotIn(future["id"], due_ids)
+        self.assertEqual(planner.find_due_queue_item(state, store, now)["id"], custom["id"])
+        evaluation = planner.queue_item_evaluation(state, future, now)
+        self.assertEqual(evaluation["state"], "waiting")
+
+    def test_proposal_count_allows_more_than_ten_with_warning_and_cap(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        for requested, expected_count in ((12, 12), (30, 25)):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                state_path = root / "state.json"
+                store_path = root / "store.json"
+                state_store.save_state(state_path, state_store.load_state(state_path))
+                panel_store.save_store(store_path, panel_store.load_store(store_path), now)
+                counter = {"n": 0}
+
+                def fake_generate(*args, _counter=counter, **kwargs):
+                    _counter["n"] += 1
+                    number = _counter["n"]
+                    return {
+                        "should_post": True,
+                        "post_html": f"<b>Пост {number}</b>",
+                        "topic_fingerprint": f"Тема {number}",
+                        "cover": {"headline": f"Тема {number}"},
+                        "rubric": "market_fintech",
+                        "source_urls": [],
+                    }
+
+                with mock.patch.object(control, "collect_candidates", return_value={}), mock.patch.object(
+                    control, "generate_post_file", side_effect=fake_generate
+                ):
+                    result = control.run_action(
+                        "generate_proposals",
+                        {"count": requested, "action": "generate_proposals"},
+                        config=config,
+                        config_path=BOT_DIR / "config.json",
+                        state_path=state_path,
+                        store_path=store_path,
+                        now=now,
+                    )
+                self.assertTrue(result["ok"])
+                self.assertEqual(result["requested"], requested)
+                self.assertEqual(result["maxCount"], 25)
+                self.assertEqual(result["count"], expected_count)
+                self.assertEqual(len(result["items"]), expected_count)
+                warnings = " ".join(result.get("warnings") or [])
+                self.assertIn("10", warnings)
+                if requested > 25:
+                    self.assertIn("25", warnings)
+
+    def test_continuation_helpers_and_dispatch(self):
+        script = r"""
+process.env.GITHUB_REPOSITORY = 'org/repo';
+process.env.GITHUB_TOKEN = 'test-token';
+process.env.GITHUB_BRANCH = 'main';
+const { pathToFileURL } = await import('node:url');
+const m = await import(pathToFileURL(process.argv[1]).href);
+const now = Date.parse('2026-12-21T05:30:00Z');
+const failedMeta = {
+  requestId: 'req1',
+  prompt: 'do work',
+  mode: 'edit',
+  status: 'failed',
+  attempts: 1,
+  continuations: 0,
+  lastFailedAt: '2026-12-21T05:00:00Z',
+  updatedAt: '2026-12-21T05:00:00Z'
+};
+const decisionConfig = { maxCount: 3, maxAttempts: 12, retryDelayMs: 15 * 60000, staleMs: 60 * 60000 };
+const decisions = {
+  retryDelay: m.continuationDecision(
+    { ...failedMeta, lastFailedAt: '2026-12-21T05:25:00Z' },
+    'openagent/task-req1',
+    now,
+    decisionConfig
+  ),
+  retryReady: m.continuationDecision(failedMeta, 'openagent/task-req1', now, decisionConfig),
+  stale: m.continuationDecision(
+    { ...failedMeta, status: 'running', lastAttemptAt: '2026-12-21T03:00:00Z', updatedAt: '2026-12-21T03:00:00Z' },
+    'openagent/self-improve-x',
+    now,
+    decisionConfig
+  ),
+  cancelled: m.continuationDecision({ ...failedMeta, status: 'cancelled' }, 'openagent/task-req1', now, decisionConfig),
+  chat: m.continuationDecision({ ...failedMeta, mode: 'chat' }, 'openagent/task-req1', now, decisionConfig),
+  exhausted: m.continuationDecision({ ...failedMeta, continuations: 3 }, 'openagent/task-req1', now, decisionConfig)
+};
+const payload = m.buildContinuationPayload(failedMeta, 'openagent/task-req1', {}, now);
+const calls = [];
+const json = (obj) => ({ ok: true, status: 200, json: async () => obj });
+const metaBytes = Buffer.from(JSON.stringify(failedMeta)).toString('base64');
+globalThis.fetch = async (url, options = {}) => {
+  const u = new URL(url);
+  const p = u.pathname;
+  const method = options.method || 'GET';
+  calls.push({ method, path: p, body: options.body ? JSON.parse(options.body) : null });
+  if (p.endsWith('/branches')) {
+    return json([{ name: 'openagent/task-req1' }, { name: 'openagent/old-merged' }]);
+  }
+  if (p.includes('/contents/.openagent/task.json')) {
+    if (method === 'GET') {
+      if (u.searchParams.get('ref') === 'openagent/old-merged') {
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+      return json({ content: metaBytes, sha: 'sha1' });
+    }
+    if (method === 'PUT') return json({ content: { sha: 'sha2' } });
+  }
+  if (p.includes('/compare/')) {
+    return json({ ahead_by: p.includes('old-merged') ? 0 : 1 });
+  }
+  if (p.includes('/git/refs/heads/openagent/old-merged') && method === 'DELETE') {
+    return { ok: true, status: 204, json: async () => ({}) };
+  }
+  if (p.endsWith('/dispatches') && method === 'POST') {
+    return { ok: true, status: 204, json: async () => ({}) };
+  }
+  return { ok: false, status: 500, json: async () => ({ message: `unexpected ${method} ${url}` }) };
+};
+const summary = await m.runContinuation({
+  GITHUB_REPOSITORY: 'org/repo',
+  GITHUB_TOKEN: 'test-token',
+  GITHUB_BRANCH: 'main',
+  CONTINUATION_RETRY_DELAY_MINUTES: '15',
+  CONTINUATION_STALE_MINUTES: '60',
+  CONTINUATION_MAX_PER_RUN: '3',
+  CONTINUATION_MAX_COUNT: '3',
+  CONTINUATION_MAX_ATTEMPTS: '12'
+}, now);
+console.log(JSON.stringify({ decisions, payload, summary, calls }));
+"""
+        # Keep argv[1] relative so importing the module does not run main().
+        script_path = os.path.relpath(ROOT / "scripts" / "agent-continuation.mjs", ROOT)
+        data = self._node_json(script, script_path)
+        decisions = data["decisions"]
+        self.assertFalse(decisions["retryDelay"]["eligible"])
+        self.assertTrue(decisions["retryReady"]["eligible"])
+        self.assertTrue(decisions["stale"]["eligible"])
+        self.assertFalse(decisions["cancelled"]["eligible"])
+        self.assertFalse(decisions["chat"]["eligible"])
+        self.assertFalse(decisions["exhausted"]["eligible"])
+        self.assertEqual(data["payload"]["resumeBranch"], "openagent/task-req1")
+        self.assertTrue(data["payload"]["continuation"])
+        self.assertEqual(data["payload"]["continuationId"], "req1-c1")
+
+        summary = data["summary"]
+        self.assertEqual(len(summary["dispatched"]), 1)
+        self.assertEqual(summary["dispatched"][0]["branch"], "openagent/task-req1")
+        self.assertEqual(summary["dispatched"][0]["continuations"], 1)
+        self.assertIn("openagent/old-merged", summary["cleanedMerged"])
+
+        calls = data["calls"]
+        dispatch = next(call for call in calls if call["path"].endswith("/dispatches"))
+        self.assertEqual(dispatch["body"]["event_type"], "opencode-edit")
+        self.assertEqual(dispatch["body"]["client_payload"]["resumeBranch"], "openagent/task-req1")
+        put = next(call for call in calls if call["method"] == "PUT")
+        updated = json.loads(base64.b64decode(put["body"]["content"]).decode("utf-8"))
+        self.assertEqual(updated["continuations"], 1)
+        self.assertEqual(updated["status"], "dispatched")
+        self.assertNotIn("_sha", updated)
+
+    def test_continuation_workflow_runner_and_schedule_controls(self):
+        workflow, raw = self._workflow("agent-continuation.yml")
+        triggers = workflow[True]
+        self.assertIn("schedule", triggers)
+        self.assertIn("workflow_dispatch", triggers)
+        self.assertEqual(triggers["schedule"][0]["cron"], "*/15 * * * *")
+        self.assertEqual(workflow["permissions"]["contents"], "write")
+        self.assertEqual(workflow["permissions"]["actions"], "write")
+        job = workflow["jobs"]["continuation"]
+        self.assertEqual(job["runs-on"], "ubuntu-latest")
+        step = next(
+            s for s in job["steps"] if s.get("name") == "Dispatch delayed task continuations"
+        )
+        self.assertIn("node scripts/agent-continuation.mjs", step["run"])
+        for key in (
+            "CONTINUATION_RETRY_DELAY_MINUTES",
+            "CONTINUATION_STALE_MINUTES",
+            "CONTINUATION_MAX_PER_RUN",
+            "CONTINUATION_MAX_COUNT",
+            "CONTINUATION_MAX_ATTEMPTS",
+        ):
+            self.assertIn(key, step["env"])
+        self.assertNotIn("TG_BOT_TOKEN", raw)
+
+        ai_workflow, ai_raw = self._workflow("ai-agent.yml")
+        self.assertIn("resumeBranch", ai_workflow[True]["workflow_dispatch"]["inputs"])
+        for marker in ("INPUT_RESUME_BRANCH", "payload.resumeBranch", "payload.continuation", "payload.continuationId"):
+            self.assertIn(marker, ai_raw)
+
+        continuation = (ROOT / "scripts" / "agent-continuation.mjs").read_text(encoding="utf-8")
+        for marker in (
+            ".openagent/task.json",
+            "resumeBranch",
+            "opencode-edit",
+            "updateBranchMetadata",
+            "deleteMergedBranch",
+            "selectNewestByRequest",
+            "no_task_metadata",
+        ):
+            self.assertIn(marker, continuation, marker)
+
+        runner = (ROOT / "scripts" / "agent-runner.mjs").read_text(encoding="utf-8")
+        for marker in (
+            "TASK_METADATA_FILE = '.openagent/task.json'",
+            "isInternalTaskFile",
+            "markCancelledBranch",
+            "markBranchFailedAfterPromotion",
+            "deleteRemoteBranch",
+            "hydrateTaskFromMetadata",
+            "resumeBranch",
+            "continuationCount",
+        ):
+            self.assertIn(marker, runner, marker)
+
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        for marker in (
+            'value="15"',
+            'value="20"',
+            'value="25"',
+            'id="final-proposals-warning"',
+            'id="composer-schedule"',
+            'type="datetime-local"',
+        ):
+            self.assertIn(marker, html, marker)
+
+        panel = (ROOT / "assets" / "panel.js").read_text(encoding="utf-8")
+        for marker in (
+            "datetimeLocalToIso",
+            "toLocalDateTimeInput",
+            "updateProposalCountWarning",
+            "reschedule_item",
+            "scheduledFor",
+            "composer-schedule",
+        ):
+            self.assertIn(marker, panel, marker)
+
+        action = (ROOT / "functions" / "api" / "final" / "action.js").read_text(encoding="utf-8")
+        for marker in ("scheduledFor", "parseIsoSafe", "makeSlotKey", "Ручной слот"):
+            self.assertIn(marker, action, marker)
 
 
 if __name__ == "__main__":

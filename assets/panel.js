@@ -5183,6 +5183,11 @@
       const el = $(id);
       if (el) el.innerHTML = '';
     });
+    const warning = $('final-proposals-warning');
+    if (warning) {
+      warning.textContent = '';
+      warning.hidden = true;
+    }
     const ids = ['final-proposals-status', 'final-queue-status', 'final-queue-list-status'];
     ids.forEach((id) => setStatus(id, ''));
     ['composer-headline', 'composer-text', 'composer-source-urls', 'composer-instruction', 'composer-file', 'final-login-password'].forEach((id) => {
@@ -5412,6 +5417,34 @@
     </details>`;
   }
 
+  function toLocalDateTimeInput(value) {
+    if (!value) return '';
+    const dt = new Date(value);
+    if (!Number.isFinite(dt.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+  }
+
+  function datetimeLocalToIso(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const dt = new Date(raw);
+    return Number.isFinite(dt.getTime()) ? dt.toISOString() : '';
+  }
+
+  function updateProposalCountWarning() {
+    const select = $('final-proposal-count');
+    const box = $('final-proposals-warning');
+    if (!box) return '';
+    const count = Number(select ? select.value : 2) || 2;
+    const message = count > 10
+      ? `Внимание: выбрано ${count} предложений (больше 10) — генерация может занять заметно больше времени и лимитов ИИ.`
+      : '';
+    box.textContent = message;
+    box.hidden = !message;
+    return message;
+  }
+
   function slotOptionsHtml() {
     const schedule = (state.summary && state.summary.schedule) || [];
     const free = schedule.filter((slot) => !slot.itemId && !['published', 'skipped', 'failed', 'queued'].includes(slot.status)).slice(0, 20);
@@ -5426,16 +5459,23 @@
     const rel = item.relevance || {};
     const canQueue = ['proposal', 'draft', 'skipped', 'failed'].includes(status);
     const canUnqueue = status === 'queued';
+    const canSchedule = !['published', 'publishing'].includes(status);
     const canSkip = !['published', 'publishing'].includes(status);
     const canRemove = !['published', 'publishing'].includes(status);
     const canPublish = !['published', 'publishing'].includes(status);
     const actions = [];
+    const scheduleInput = canSchedule
+      ? `<input class="final-input" style="width:auto;padding:5px 8px;font-size:12px" type="datetime-local" data-final-schedule-for="${escapeHtml(item.id)}" value="${escapeHtml(toLocalDateTimeInput(item.scheduledFor || item.scheduled_at || ''))}" aria-label="Дата и время публикации">`
+      : '';
     actions.push(`<a class="final-btn is-small" href="#/final/composer?item=${encodeURIComponent(item.id)}">Редактировать</a>`);
     if (canQueue) {
       actions.push(`<select class="final-select" style="width:auto;padding:5px 8px;font-size:12px" data-final-slot-for="${escapeHtml(item.id)}" aria-label="Слот для поста">${slotOptionsHtml()}</select>`);
+      actions.push(scheduleInput);
       actions.push(`<button class="final-btn is-small is-accent" type="button" data-final-action="queue_item" data-item-id="${escapeHtml(item.id)}">В очередь</button>`);
     }
     if (canUnqueue) {
+      actions.push(scheduleInput);
+      actions.push(`<button class="final-btn is-small is-accent" type="button" data-final-action="reschedule_item" data-item-id="${escapeHtml(item.id)}">Перенести</button>`);
       actions.push(`<button class="final-btn is-small" type="button" data-final-action="unqueue_item" data-item-id="${escapeHtml(item.id)}">Снять с очереди</button>`);
     }
     if (opts.queueMode) {
@@ -5717,7 +5757,7 @@
 
   function renderFinalScreen(route) {
     if (route === 'final/overview') renderOverview();
-    else if (route === 'final/proposals') renderProposalsList();
+    else if (route === 'final/proposals') { updateProposalCountWarning(); renderProposalsList(); }
     else if (route === 'final/queue') renderQueue();
     else if (route === 'final/history') renderHistory();
     else if (route === 'final/settings') renderSettings();
@@ -5781,6 +5821,8 @@
     const sources = item && Array.isArray(post.source_urls) ? post.source_urls : (item && Array.isArray(item.sourceUrls) ? item.sourceUrls : []);
     const sourceEl = $('composer-source-urls');
     if (sourceEl) sourceEl.value = sources.join('\n');
+    const scheduleEl = $('composer-schedule');
+    if (scheduleEl) scheduleEl.value = item ? toLocalDateTimeInput(item.scheduledFor || item.scheduled_at || '') : '';
     const instruction = $('composer-instruction');
     if (instruction) instruction.value = '';
     state.composer.media = composerMediaFromItem(item);
@@ -5886,6 +5928,7 @@
 
   function validateComposer(payload) {
     if (!payload.headline) return { ok: false, error: 'Укажите заголовок поста' };
+    if (payload._scheduleInvalid) return { ok: false, error: 'Некорректная дата и время публикации' };
     const visible = visibleLength(payload.text_html);
     if (!payload.text_html.trim() || !visible) return { ok: false, error: 'Укажите текст поста' };
     if (visible > 4096) return { ok: false, error: `Текст длиннее 4096 символов (${visible})` };
@@ -5899,6 +5942,7 @@
     const rubricEl = $('composer-rubric');
     const visualEl = $('composer-visual');
     const sourceEl = $('composer-source-urls');
+    const scheduleEl = $('composer-schedule');
     const media = state.composer.media;
     let mediaPayload = null;
     if (media && media.asset_id) {
@@ -5912,13 +5956,17 @@
     }
     const sourceUrls = String(sourceEl ? sourceEl.value : '').split(/\r?\n/)
       .map((line) => line.trim()).filter((line) => /^https?:\/\//i.test(line));
+    const scheduleRaw = String(scheduleEl ? scheduleEl.value : '').trim();
+    const scheduledFor = scheduleRaw ? datetimeLocalToIso(scheduleRaw) : '';
     return {
       headline: String(headlineEl ? headlineEl.value : '').trim(),
       text_html: String(textEl ? textEl.value : '').trim(),
       rubric: String(rubricEl ? rubricEl.value : 'market_fintech') || 'market_fintech',
       visualFormat: String(visualEl ? visualEl.value : 'plain_text') || 'plain_text',
       source_urls: sourceUrls,
-      media: mediaPayload
+      media: mediaPayload,
+      scheduledFor: scheduledFor || undefined,
+      _scheduleInvalid: Boolean(scheduleRaw && !scheduledFor)
     };
   }
 
@@ -5930,10 +5978,13 @@
       toast(validation.error, true);
       return null;
     }
+    const outgoing = Object.assign({}, payload);
+    delete outgoing._scheduleInvalid;
+    if (!outgoing.scheduledFor || target !== 'queue') delete outgoing.scheduledFor;
     state.composer.busy = true;
     try {
       if (state.composer.itemId) {
-        const data = await callAction('edit_item', Object.assign({ itemId: state.composer.itemId }, payload));
+        const data = await callAction('edit_item', Object.assign({ itemId: state.composer.itemId }, outgoing));
         const item = data.item || null;
         state.composer.dirty = false;
         if (item) {
@@ -5945,7 +5996,7 @@
         toast('Изменения сохранены');
         return item;
       }
-      const data = await callAction('create_manual', Object.assign({}, payload, { target: target === 'queue' ? 'queue' : 'draft' }));
+      const data = await callAction('create_manual', Object.assign({}, outgoing, { target: target === 'queue' ? 'queue' : 'draft' }));
       const item = data.item || null;
       if (item) {
         state.composer.itemId = item.id;
@@ -6096,7 +6147,7 @@
         updateComposerMeter();
       });
     }
-    ['composer-headline', 'composer-rubric', 'composer-visual', 'composer-source-urls'].forEach((id) => {
+    ['composer-headline', 'composer-rubric', 'composer-visual', 'composer-source-urls', 'composer-schedule'].forEach((id) => {
       const el = $(id);
       if (!el) return;
       el.addEventListener('input', () => { state.composer.dirty = true; });
@@ -6139,14 +6190,23 @@
       await saveComposerDraft('queue');
       return;
     }
+    const payload = getComposerPayload();
+    const validation = validateComposer(payload);
+    if (!validation.ok) {
+      toast(validation.error, true);
+      return;
+    }
+    const scheduledFor = payload.scheduledFor || '';
     const item = await saveComposerDraft('draft');
     if (!item) return;
-    if (item.status === 'queued') {
+    if (item.status === 'queued' && !scheduledFor) {
       renderComposerExtras();
       toast('Изменения сохранены, пост уже в очереди');
       return;
     }
-    const data = await callAction('queue_item', { itemId: item.id });
+    const queuePayload = { itemId: item.id };
+    if (scheduledFor) queuePayload.scheduledFor = scheduledFor;
+    const data = await callAction('queue_item', queuePayload);
     const updated = data.item || null;
     state.composer.dirty = false;
     if (updated) {
@@ -6154,8 +6214,8 @@
       fillComposerFields(updated);
     }
     renderComposerExtras();
-    setStatus('composer-action-status', 'Пост поставлен в очередь');
-    toast('Пост поставлен в очередь');
+    setStatus('composer-action-status', scheduledFor ? 'Пост поставлен в очередь на выбранные дату и время' : 'Пост поставлен в очередь');
+    toast(scheduledFor ? 'Пост поставлен в очередь на выбранные дату и время' : 'Пост поставлен в очередь');
   }
 
   async function composerUnqueue() {
@@ -6297,15 +6357,21 @@
       if (action === 'regenerate_video') { await composerRegenerate('regenerate_video', 'Перегенерация видео'); return; }
     }
 
-    if (action === 'queue_item') {
+    if (action === 'queue_item' || action === 'reschedule_item') {
       if (!itemId) throw new Error('Не выбран пост');
       const card = button && button.closest('[data-item-id]');
       const select = card ? card.querySelector('[data-final-slot-for]') : null;
+      const scheduleInput = card ? card.querySelector('[data-final-schedule-for]') : null;
+      const scheduleRaw = scheduleInput ? String(scheduleInput.value || '').trim() : '';
+      const scheduledFor = scheduleRaw ? datetimeLocalToIso(scheduleRaw) : '';
+      if (scheduleRaw && !scheduledFor) throw new Error('Некорректная дата и время публикации');
+      if (action === 'reschedule_item' && !scheduledFor) throw new Error('Укажите дату и время публикации');
       const slotKey = select && select.value ? select.value : '';
       const payload = { itemId };
-      if (slotKey) payload.slotKey = slotKey;
+      if (scheduledFor) payload.scheduledFor = scheduledFor;
+      else if (slotKey) payload.slotKey = slotKey;
       await callAction('queue_item', payload);
-      toast('Пост поставлен в очередь');
+      toast(scheduledFor ? 'Пост поставлен в очередь на выбранные дату и время' : 'Пост поставлен в очередь');
       renderCurrent();
       return;
     }
@@ -6449,6 +6515,11 @@
   function bindFilters() {
     const form = $('final-settings-form');
     if (form) form.addEventListener('submit', submitSettings);
+    const proposalCount = $('final-proposal-count');
+    if (proposalCount) {
+      proposalCount.addEventListener('change', updateProposalCountWarning);
+      updateProposalCountWarning();
+    }
     const proposalsFilter = $('final-proposals-filter');
     if (proposalsFilter) {
       proposalsFilter.addEventListener('change', () => {

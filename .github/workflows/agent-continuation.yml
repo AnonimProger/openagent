@@ -1,0 +1,54 @@
+name: OpenAgent Continuation
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: "Показать кандидатов без обновления метаданных и запуска"
+        required: false
+        default: false
+        type: boolean
+      maxPerRun:
+        description: "Максимум продолжений за один запуск"
+        required: false
+        default: "3"
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: openagent-continuation
+  cancel-in-progress: false
+
+jobs:
+  continuation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Dispatch delayed task continuations
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
+          CONTINUATION_RETRY_DELAY_MINUTES: "15"
+          CONTINUATION_STALE_MINUTES: "60"
+          CONTINUATION_MAX_PER_RUN: ${{ inputs.maxPerRun || '3' }}
+          CONTINUATION_MAX_COUNT: "3"
+          CONTINUATION_MAX_ATTEMPTS: "12"
+          CONTINUATION_DRY_RUN: ${{ inputs.dryRun }}
+        run: node scripts/agent-continuation.mjs

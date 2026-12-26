@@ -210,6 +210,170 @@ function resolveTaskModelAgent(task) {
   };
 }
 
+const TASK_METADATA_DIR = '.openagent';
+const TASK_METADATA_FILE = '.openagent/task.json';
+const DEFAULT_MAX_CONTINUATIONS = 3;
+const RAW_CONTINUATION_MAX = Number(process.env.CONTINUATION_MAX_COUNT);
+const DEFAULT_MAX_CONTINUATIONS_VALUE = Number.isFinite(RAW_CONTINUATION_MAX)
+  ? Math.max(0, Math.min(20, RAW_CONTINUATION_MAX))
+  : DEFAULT_MAX_CONTINUATIONS;
+
+function isInternalTaskFile(file) {
+  const value = String(file || '').replace(/\\/g, '/');
+  return value === TASK_METADATA_FILE || value.startsWith(`${TASK_METADATA_DIR}/`);
+}
+
+function normalizeResumeBranch(value) {
+  const branch = String(value == null ? '' : value).trim();
+  if (!branch || branch.length > 200) return '';
+  if (!/^openagent\/[A-Za-z0-9._/-]+$/.test(branch)) return '';
+  if (branch.includes('..') || branch.endsWith('/') || branch.endsWith('.lock')) return '';
+  return branch;
+}
+
+function taskMetadataFsPath() {
+  return path.join(WORKSPACE, TASK_METADATA_DIR, 'task.json');
+}
+
+function readTaskMetadata() {
+  try {
+    const file = taskMetadataFsPath();
+    if (!fs.existsSync(file)) return null;
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch (err) {
+    console.warn(`[runner] failed to read task metadata: ${err.message}`);
+    return null;
+  }
+}
+
+function writeTaskMetadata(metadata) {
+  try {
+    fs.mkdirSync(path.join(WORKSPACE, TASK_METADATA_DIR), { recursive: true });
+    fs.writeFileSync(taskMetadataFsPath(), `${JSON.stringify(metadata, null, 2)}\n`, 'utf8');
+    return true;
+  } catch (err) {
+    console.warn(`[runner] failed to write task metadata: ${err.message}`);
+    return false;
+  }
+}
+
+function commitTaskMetadata(message) {
+  runGit(['add', '--', TASK_METADATA_FILE]);
+  const staged = stagedFiles();
+  if (!staged.includes(TASK_METADATA_FILE)) return { ok: true, changed: false };
+  const commit = runGit(['commit', '-m', message], { timeout: 120000 });
+  if (commit.status !== 0) {
+    return { ok: false, error: commit.stderr || commit.stdout || 'task metadata commit failed' };
+  }
+  return { ok: true, changed: true };
+}
+
+function buildInitialTaskMetadata(task, branch, baseSha) {
+  const now = new Date().toISOString();
+  const meta = {
+    version: 1,
+    requestId: task && task.requestId != null ? String(task.requestId).trim() : '',
+    branch,
+    baseSha: baseSha || '',
+    mode: task && task.mode === 'chat' ? 'chat' : 'edit',
+    selfImprove: Boolean(task && task.selfImprove),
+    prompt: String((task && task.prompt) || ''),
+    status: 'running',
+    attempts: 1,
+    continuations: 0,
+    maxContinuations: DEFAULT_MAX_CONTINUATIONS_VALUE,
+    runId: RUN_ID,
+    createdAt: now,
+    updatedAt: now,
+    lastAttemptAt: now
+  };
+  for (const key of ['model', 'agent', 'source', 'forceUpgrade', 'syncId']) {
+    if (task && task[key] != null && String(task[key]).trim() !== '') meta[key] = task[key];
+  }
+  return meta;
+}
+
+function hydrateTaskFromMetadata(task, metadata) {
+  if (!task || !metadata) return;
+  if (!String(task.prompt || '').trim() && metadata.prompt) task.prompt = String(metadata.prompt);
+  if (metadata.mode === 'edit' && task.mode !== 'chat') task.mode = 'edit';
+  if (metadata.selfImprove && task.mode !== 'chat') task.selfImprove = true;
+  if ((!task.requestId || !String(task.requestId).trim()) && metadata.requestId) task.requestId = String(metadata.requestId);
+  for (const key of ['model', 'agent', 'source']) {
+    if ((task[key] == null || String(task[key]).trim() === '') && metadata[key] != null) task[key] = metadata[key];
+  }
+  if (metadata.forceUpgrade && !task.forceUpgrade) task.forceUpgrade = true;
+}
+
+function ensureCommitAvailable(ref) {
+  if (!ref) return false;
+  return runGit(['cat-file', '-e', `${ref}^{commit}`], { auth: false, timeout: 30000 }).status === 0;
+}
+
+function fetchRemoteBranch(branch) {
+  const fetch = runGit(['fetch', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`], { timeout: 120000 });
+  if (fetch.status === 0) return { ok: true };
+  return { ok: false, error: fetch.stderr || fetch.stdout || `git fetch ${branch} failed` };
+}
+
+function markCancelledBranch(task, branch) {
+  if (!branch) return { ok: false };
+  try {
+    const meta = readTaskMetadata() || buildInitialTaskMetadata(task, branch, '');
+    const now = new Date().toISOString();
+    meta.status = 'cancelled';
+    meta.cancelledAt = now;
+    meta.updatedAt = now;
+    meta.lastErrorType = 'user_aborted';
+    meta.lastError = 'Задача отменена пользователем.';
+    meta.runId = RUN_ID;
+    writeTaskMetadata(meta);
+    const committed = commitTaskMetadata(`chore: cancel openagent task metadata (${meta.requestId || 'unknown'}) [skip ci]`);
+    if (!committed.ok) console.warn(`[runner] failed to commit cancelled metadata: ${committed.error}`);
+    const pushed = pushFeatureBranch(branch);
+    if (!pushed.ok) console.warn(`[runner] failed to push cancelled metadata for ${branch}: ${pushed.error}`);
+    return pushed;
+  } catch (err) {
+    console.warn(`[runner] failed to mark branch ${branch} cancelled: ${err.message}`);
+    return { ok: false };
+  }
+}
+
+function markBranchFailedAfterPromotion(task, branch, baseSha, failure) {
+  if (!branch) return { ok: false };
+  try {
+    const fetched = fetchRemoteBranch(branch);
+    if (!fetched.ok) return fetched;
+    const checkout = runGit(['checkout', '-f', '-B', branch, `origin/${branch}`], { timeout: 120000 });
+    if (checkout.status !== 0) return { ok: false, error: checkout.stderr || checkout.stdout };
+    const meta = readTaskMetadata() || buildInitialTaskMetadata(task, branch, baseSha);
+    const now = new Date().toISOString();
+    meta.branch = branch;
+    meta.baseSha = meta.baseSha || baseSha || '';
+    meta.status = 'failed';
+    meta.updatedAt = now;
+    meta.lastFailedAt = now;
+    meta.lastErrorType = (failure && failure.errorType) || 'runtime_error';
+    meta.lastError = truncate((failure && failure.errorSnippet) || 'Не удалось смержить ветку в main', 800);
+    meta.runId = RUN_ID;
+    writeTaskMetadata(meta);
+    const committed = commitTaskMetadata(`chore: failed openagent task metadata (${meta.requestId || 'unknown'}) [skip ci]`);
+    if (!committed.ok) return committed;
+    return pushFeatureBranch(branch);
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
+function deleteRemoteBranch(branch) {
+  const safe = normalizeResumeBranch(branch);
+  if (!safe || safe === MAIN_BRANCH) return { ok: false, error: 'refusing to delete non-feature branch' };
+  const res = runGit(['push', 'origin', '--delete', safe], { timeout: 120000 });
+  if (res.status === 0) return { ok: true };
+  return { ok: false, error: res.stderr || res.stdout || `git push --delete ${safe} failed` };
+}
+
 function cleanupWorkspace() {
   try {
     const lockFile = path.join(WORKSPACE, '.git', 'index.lock');
@@ -568,6 +732,77 @@ function ensureMainFresh() {
 }
 
 function prepareFeatureBranch(task) {
+  const resumedBranch = normalizeResumeBranch(task && (task.resumeBranch || task.resume_branch || task.branch));
+  if (resumedBranch) {
+    const fresh = ensureMainFresh();
+    if (!fresh.ok) return fresh;
+    // Shallow checkouts may contain only the tip of main. Fetch the existing
+    // feature branch and, when possible, deepen history so merge-base/baseSha
+    // comparisons remain accurate on a later runner.
+    const deepFetch = runGit([
+      'fetch', 'origin', '--unshallow',
+      `+refs/heads/${MAIN_BRANCH}:refs/remotes/origin/${MAIN_BRANCH}`,
+      `+refs/heads/${resumedBranch}:refs/remotes/origin/${resumedBranch}`
+    ], { timeout: 180000 });
+    if (deepFetch.status !== 0) {
+      const fetched = fetchRemoteBranch(resumedBranch);
+      if (!fetched.ok) {
+        const complete = /complete repository|does not make sense|unshallow/i.test(`${deepFetch.stderr || ''} ${deepFetch.stdout || ''}`);
+        if (complete) {
+          const retry = fetchRemoteBranch(resumedBranch);
+          if (!retry.ok) return retry;
+        } else {
+          return fetched;
+        }
+      }
+    }
+    const checkout = runGit(['checkout', '-f', '-B', resumedBranch, `origin/${resumedBranch}`], { timeout: 120000 });
+    if (checkout.status !== 0) {
+      return { ok: false, error: `git checkout -B ${resumedBranch} failed: ${checkout.stderr || checkout.stdout}` };
+    }
+    let metadata = readTaskMetadata();
+    let baseSha = metadata && metadata.baseSha ? String(metadata.baseSha) : '';
+    if (!ensureCommitAvailable(baseSha)) {
+      const mergedBase = runGit(['merge-base', `origin/${MAIN_BRANCH}`, 'HEAD']).stdout.trim();
+      baseSha = mergedBase || fresh.sha;
+    }
+    const now = new Date().toISOString();
+    if (!metadata) {
+      metadata = buildInitialTaskMetadata(task, resumedBranch, baseSha);
+      metadata.attempts = 1;
+      metadata.continuations = Math.max(0, Number(task && task.continuationCount) || 0);
+      console.log(`[runner] task metadata missing on ${resumedBranch}; recreating it`);
+    } else {
+      hydrateTaskFromMetadata(task, metadata);
+      metadata.attempts = Math.max(0, Number(metadata.attempts) || 0) + 1;
+      metadata.status = 'running';
+      metadata.runId = RUN_ID;
+      metadata.updatedAt = now;
+      metadata.lastAttemptAt = now;
+      delete metadata.nextRetryAt;
+    }
+    metadata.branch = resumedBranch;
+    metadata.baseSha = baseSha;
+    metadata.requestId = task && task.requestId != null ? String(task.requestId).trim() : String(metadata.requestId || '');
+    if (task && task.mode === 'chat') metadata.mode = 'chat';
+    else metadata.mode = 'edit';
+    if (task && task.selfImprove && metadata.mode !== 'chat') metadata.selfImprove = true;
+    if (!metadata.maxContinuations && metadata.maxContinuations !== 0) {
+      metadata.maxContinuations = DEFAULT_MAX_CONTINUATIONS_VALUE;
+    }
+    if (!writeTaskMetadata(metadata)) {
+      return { ok: false, error: 'Не удалось обновить .openagent/task.json на ветке' };
+    }
+    const metadataCommit = commitTaskMetadata(`chore: resume openagent task metadata (${metadata.requestId || 'unknown'}) [skip ci]`);
+    if (!metadataCommit.ok) return { ok: false, error: `Не удалось закоммитить метаданные задачи: ${metadataCommit.error}` };
+    const pushed = pushFeatureBranch(resumedBranch);
+    if (!pushed.ok) return { ok: false, error: `Не удалось отправить ветку ${resumedBranch}: ${pushed.error}` };
+    task.resumeBranch = resumedBranch;
+    task.branch = resumedBranch;
+    console.log(`[runner] resuming feature branch: ${resumedBranch} (base ${String(baseSha).slice(0, 12)}, attempt ${metadata.attempts})`);
+    return { ok: true, branch: resumedBranch, baseSha, metadata, resumed: true };
+  }
+
   const fresh = ensureMainFresh();
   if (!fresh.ok) return fresh;
   const baseSha = fresh.sha;
@@ -576,8 +811,16 @@ function prepareFeatureBranch(task) {
   if (created.status !== 0) {
     return { ok: false, error: `git checkout -B ${branch} failed: ${created.stderr || created.stdout}` };
   }
+  const metadata = buildInitialTaskMetadata(task, branch, baseSha);
+  if (!writeTaskMetadata(metadata)) {
+    return { ok: false, error: 'Не удалось записать .openagent/task.json' };
+  }
+  const metadataCommit = commitTaskMetadata(`chore: openagent task metadata (${metadata.requestId || 'unknown'}) [skip ci]`);
+  if (!metadataCommit.ok) return { ok: false, error: `Не удалось закоммитить метаданные задачи: ${metadataCommit.error}` };
+  const pushed = pushFeatureBranch(branch);
+  if (!pushed.ok) return { ok: false, error: `Не удалось отправить ветку ${branch}: ${pushed.error}` };
   console.log(`[runner] feature branch prepared: ${branch} (base ${baseSha.slice(0, 12)})`);
-  return { ok: true, branch, baseSha };
+  return { ok: true, branch, baseSha, metadata, resumed: false };
 }
 
 function hasBranchCommits(baseSha) {
@@ -676,6 +919,7 @@ function buildTaskReport(task, reply, model, agent) {
   report.runId = RUN_ID;
   report.completedAt = new Date().toISOString();
   if (task && task.selfImprove) report.selfImprove = true;
+  if (task && task.continuation) report.continuation = true;
   if (task && task.source) report.source = task.source;
   if (task && task.modelFallbackFrom && task.modelFallbackFrom !== model) report.modelFallbackFrom = task.modelFallbackFrom;
   if (task && task.agentFallbackFrom && task.agentFallbackFrom !== agent) report.agentFallbackFrom = task.agentFallbackFrom;
@@ -763,7 +1007,7 @@ function prepareRoundCommit(task, reply, branch, baseSha, model, agent) {
   const pending = stagedFiles();
   const committed = changedFilesBetween(baseSha);
   const plannedFiles = uniqueStrings([...committed, ...pending])
-    .filter((file) => file !== 'last_reply.json')
+    .filter((file) => file !== 'last_reply.json' && !isInternalTaskFile(file))
     .sort();
   const report = buildTaskReport(task, reply, model, agent);
   report.changed_files = plannedFiles;
@@ -788,7 +1032,7 @@ function prepareRoundCommit(task, reply, branch, baseSha, model, agent) {
     }
   }
   const actualFiles = changedFilesBetween(baseSha)
-    .filter((file) => file !== 'last_reply.json')
+    .filter((file) => file !== 'last_reply.json' && !isInternalTaskFile(file))
     .sort();
   if (actualFiles.length !== plannedFiles.length || actualFiles.some((file, index) => file !== plannedFiles[index])) {
     report.changed_files = actualFiles;
@@ -813,8 +1057,8 @@ function prepareRoundCommit(task, reply, branch, baseSha, model, agent) {
 async function runReviewer(task, model, modelCandidates, reply, baseSha, checks, pollAbort) {
   const agentCheck = validateAgentArg(OPENCODE_REVIEW_AGENT);
   const reviewAgent = agentCheck.ok && agentCheck.value ? agentCheck.value : 'plan';
-  const diffStat = runGit(['diff', '--stat', `${baseSha}..HEAD`]).stdout || '';
-  const diff = runGit(['diff', '--no-ext-diff', '--unified=2', `${baseSha}..HEAD`]).stdout || '';
+  const diffStat = runGit(['diff', '--stat', `${baseSha}..HEAD`, '--', '.', ':(exclude).openagent']).stdout || '';
+  const diff = runGit(['diff', '--no-ext-diff', '--unified=2', `${baseSha}..HEAD`, '--', '.', ':(exclude).openagent']).stdout || '';
   const log = runGit(['log', '--oneline', `${baseSha}..HEAD`]).stdout || '';
   const taskPrompt = String((task && task.prompt) || '').trim()
     || (task && task.selfImprove ? DAILY_SELF_IMPROVE_FALLBACK : '');
@@ -939,7 +1183,7 @@ async function runReviewer(task, model, modelCandidates, reply, baseSha, checks,
 function writeVerifiedReport(task, reply, branch, baseSha, model, agent, checks, review, history) {
   const report = buildTaskReport(task, reply, model, agent);
   report.changed_files = changedFilesBetween(baseSha)
-    .filter((file) => file !== 'last_reply.json')
+    .filter((file) => file !== 'last_reply.json' && !isInternalTaskFile(file))
     .sort();
   report.branch = branch;
   const rounds = Array.isArray(history) ? history.length : 0;
@@ -1024,13 +1268,32 @@ function promoteBranchToMain(branch, task, baseSha) {
     runGit(['checkout', '-f', '-B', MAIN_BRANCH, `origin/${MAIN_BRANCH}`], { timeout: 120000 });
     runGit(['reset', '--hard', `origin/${MAIN_BRANCH}`]);
     runGit(['clean', '-fd']);
-    const merge = runGit(['merge', '--no-ff', '-m', mergeMessage, branch], { timeout: 120000 });
+    const merge = runGit(['merge', '--no-ff', '--no-commit', branch], { timeout: 120000 });
     if (merge.status !== 0) {
       runGit(['merge', '--abort']);
       return {
         ok: false,
         errorType: 'runtime_error',
         errorSnippet: truncate(`git merge ${branch} в ${MAIN_BRANCH} не удался: ${merge.stderr || merge.stdout}`)
+      };
+    }
+    // Internal task metadata must never leak into main. Remove it from the
+    // prepared merge commit; the feature branch keeps its copy until cleanup.
+    try {
+      fs.rmSync(taskMetadataFsPath(), { force: true });
+      const metaDir = path.join(WORKSPACE, TASK_METADATA_DIR);
+      if (fs.existsSync(metaDir) && fs.readdirSync(metaDir).length === 0) fs.rmdirSync(metaDir);
+    } catch (err) {
+      console.warn(`[runner] failed to remove task metadata before merge commit: ${err.message}`);
+    }
+    runGit(['add', '-A']);
+    const mergeCommit = runGit(['commit', '-m', mergeMessage], { timeout: 120000 });
+    if (mergeCommit.status !== 0) {
+      runGit(['merge', '--abort']);
+      return {
+        ok: false,
+        errorType: 'runtime_error',
+        errorSnippet: truncate(`Не удалось создать merge-коммит: ${mergeCommit.stderr || mergeCommit.stdout}`)
       };
     }
     const postChecks = runProjectVerification({ cwd: WORKSPACE, base: latestMain, env: buildAgentEnv() });
@@ -1157,6 +1420,7 @@ async function executeEditTask(task, model, agent, modelCandidates) {
     return false;
   };
   const onAbort = async () => {
+    await markCancelledBranch(task, branch);
     await writeCancellationReport(task, 'Задача отменена пользователем.', branch);
     return {
       ok: false,
@@ -1168,22 +1432,47 @@ async function executeEditTask(task, model, agent, modelCandidates) {
   };
 
   const failCurrentTask = async (failure) => {
-    let pushedBranch = '';
+    let pushedBranch = branch;
     // Preserve even uncommitted failed work on the feature branch.
     const dirty = (runGit(['status', '--porcelain']).stdout || '').trim();
     if (dirty) {
       runGit(['add', '-A']);
       if (stagedFiles().length) {
-        runGit(
+        const wip = runGit(
           ['commit', '-m', `wip: preserve failed attempt (${requestId || 'unknown'}) [skip ci]`],
           { timeout: 120000 }
         );
+        if (wip.status !== 0) console.warn(`[runner] failed to commit WIP on ${branch}: ${wip.stderr || wip.stdout}`);
       }
+    }
+    const now = new Date().toISOString();
+    const metadata = readTaskMetadata() || buildInitialTaskMetadata(task, branch, baseSha);
+    metadata.branch = branch;
+    metadata.baseSha = metadata.baseSha || baseSha;
+    metadata.requestId = metadata.requestId || requestId;
+    metadata.mode = task && task.mode === 'chat' ? 'chat' : 'edit';
+    metadata.selfImprove = Boolean(task && task.selfImprove && metadata.mode !== 'chat');
+    metadata.prompt = String((task && task.prompt) || metadata.prompt || '');
+    if (task && task.model) metadata.model = task.model;
+    if (currentModel) metadata.model = currentModel;
+    if (agent) metadata.agent = agent;
+    if (task && task.source) metadata.source = task.source;
+    metadata.status = 'failed';
+    metadata.updatedAt = now;
+    metadata.lastFailedAt = now;
+    metadata.lastErrorType = failure && failure.errorType ? failure.errorType : 'runtime_error';
+    metadata.lastError = truncate(failure && failure.errorSnippet ? failure.errorSnippet : 'неизвестная ошибка', 800);
+    metadata.runId = RUN_ID;
+    if (writeTaskMetadata(metadata)) {
+      const committed = commitTaskMetadata(`chore: mark openagent task failed (${metadata.requestId || 'unknown'}) [skip ci]`);
+      if (!committed.ok) console.warn(`[runner] failed to commit failed metadata: ${committed.error}`);
     }
     if (hasBranchCommits(baseSha)) {
       const saved = pushFeatureBranch(branch);
-      if (saved.ok) pushedBranch = branch;
-      else console.warn(`[runner] failed to preserve failed branch ${branch}: ${saved.error}`);
+      if (!saved.ok) {
+        console.warn(`[runner] failed to preserve failed branch ${branch}: ${saved.error}`);
+        pushedBranch = '';
+      }
     }
     cleanupWorkspace();
     return {
@@ -1341,6 +1630,7 @@ async function executeEditTask(task, model, agent, modelCandidates) {
   }
   const promoted = promoteBranchToMain(branch, task, baseSha);
   if (!promoted.ok) {
+    markBranchFailedAfterPromotion(task, branch, baseSha, promoted);
     cleanupWorkspace();
     return {
       ok: false,
@@ -1349,6 +1639,8 @@ async function executeEditTask(task, model, agent, modelCandidates) {
       errorSnippet: promoted.errorSnippet || 'Не удалось смержить зелёную ветку в main'
     };
   }
+  const removed = deleteRemoteBranch(branch);
+  if (!removed.ok) console.warn(`[runner] merged branch ${branch} left on remote: ${removed.error}`);
   console.log(`[runner] green branch ${branch} merged into ${MAIN_BRANCH} (${String(promoted.mainSha || '').slice(0, 12)})`);
   return {
     ok: true,
@@ -1978,6 +2270,16 @@ function normalizeTaskPayload(parsed) {
   if (parsed.forceUpgrade != null) parsed.forceUpgrade = Boolean(parsed.forceUpgrade);
   if (parsed.syncId != null) parsed.syncId = String(parsed.syncId).trim();
   if (parsed.source != null) parsed.source = String(parsed.source).trim().slice(0, 80);
+  const resumeBranch = normalizeResumeBranch(parsed.resumeBranch || parsed.resume_branch);
+  if (resumeBranch) {
+    parsed.resumeBranch = resumeBranch;
+    parsed.branch = resumeBranch;
+  } else {
+    delete parsed.resumeBranch;
+    delete parsed.resume_branch;
+  }
+  if (parsed.continuation != null) parsed.continuation = Boolean(parsed.continuation);
+  if (parsed.continuationId != null) parsed.continuationId = String(parsed.continuationId).trim().slice(0, 120);
   if (parsed.mode === 'sync_models') {
     if (!parsed.syncId) parsed.syncId = parsed.requestId != null ? String(parsed.requestId) : `sync-${Date.now()}`;
   } else if (!parsed.prompt.trim() && !parsed.selfImprove) {
@@ -2143,6 +2445,15 @@ async function main() {
   }
 
   await setQueueIdle();
+
+  const failedBranch = normalizeResumeBranch(
+    (failure && failure.branch)
+    || (failedTask && (failedTask.resumeBranch || failedTask.branch))
+    || task.resumeBranch
+  );
+  if (failedBranch) {
+    failedTask = { ...failedTask, resumeBranch: failedBranch, branch: failedBranch };
+  }
 
   if (ATTEMPT_NUM < MAX_ATTEMPTS) {
     const payloadB64 = Buffer.from(JSON.stringify(failedTask), 'utf8').toString('base64');

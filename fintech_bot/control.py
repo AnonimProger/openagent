@@ -496,9 +496,9 @@ def slot_descriptor_from_slot(slot: Dict[str, Any]) -> Dict[str, Any]:
         "label": slot.get("label") or slot.get("slotKey"),
         "kind": slot.get("kind") or "main",
         "rubric": slot.get("rubric"),
-        "scheduledFor": slot.get("scheduled_msk") or slot.get("scheduledFor"),
-        "scheduledLabel": slot.get("scheduled_msk_label")
-        or slot.get("scheduledLabel")
+        "scheduledFor": slot.get("scheduledFor") or slot.get("scheduled_utc") or slot.get("scheduled_msk"),
+        "scheduledLabel": slot.get("scheduledLabel")
+        or slot.get("scheduled_msk_label")
         or slot.get("msk")
         or "",
     }
@@ -605,6 +605,54 @@ def clear_slot(item: Dict[str, Any]) -> None:
         "scheduledLabel",
     ):
         item.pop(key, None)
+
+
+def scheduled_value_from_data(data: Dict[str, Any]) -> Optional[str]:
+    """Return an explicit publication timestamp from panel/control payloads."""
+    for key in ("scheduledFor", "scheduled_at", "scheduledAt", "scheduled_for"):
+        value = data.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def custom_slot_descriptor(
+    item: Dict[str, Any],
+    scheduled_value: Any,
+    *,
+    kind: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build a planner/publisher-compatible descriptor for an arbitrary date/time.
+
+    Mirrors the Pages Function custom slot shape: the slot key is derived from
+    the UTC date and the item id, while the exact UTC timestamp is persisted in
+    ``scheduledFor``/``scheduled_at`` so planner.py can evaluate it even when it
+    is outside the preset content-plan window.
+    """
+    due_dt = parse_iso(scheduled_value)
+    if due_dt is None:
+        raise ControlError("Некорректная дата scheduled_at")
+    scheduled_iso = iso(due_dt)
+    msk_iso = due_dt.astimezone(MSK).isoformat()
+    date_part = scheduled_iso[:10]
+    scheduled_label = due_dt.strftime("%Y-%m-%d %H:%M UTC")
+    item_id = str(item.get("id") or "manual")
+    post = item.get("post") if isinstance(item.get("post"), dict) else {}
+    rubric = str(post.get("rubric") or item.get("rubric") or "")
+    visual = str(post.get("visual_format") or item.get("visualFormat") or "")
+    slot_kind = kind or ("poll" if rubric == "poll_interactive" or visual == "poll" else "main")
+    return {
+        "slotKey": f"{date_part}:{item_id}",
+        "slot_key": f"{date_part}:{item_id}",
+        "label": "Ручной слот",
+        "kind": slot_kind,
+        "rubric": rubric or item.get("rubric"),
+        "scheduledFor": scheduled_iso,
+        "scheduled_utc": scheduled_iso,
+        "scheduled_msk": msk_iso,
+        "scheduledLabel": scheduled_label,
+        "scheduled_msk_label": scheduled_label,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1058,8 +1106,15 @@ def action_generate_proposals(
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     now_dt = now or now_utc()
-    count = 1 if str(data.get("action") or "") == "generate_proposal" else int(data.get("count") or 2)
-    count = max(1, min(3, count))
+    if str(data.get("action") or "") == "generate_proposal":
+        requested = 1
+    else:
+        try:
+            requested = max(1, int(data.get("count") or 2))
+        except (TypeError, ValueError):
+            requested = 2
+    max_proposals = 25
+    count = max(1, min(max_proposals, requested))
     model = str(data.get("model") or "").strip()
     rubric = str(data.get("rubric") or "").strip()
     hints = [rubric] if rubric and rubric != "auto" else ["auto", "deep_signal", "market_fintech", "it_hype", "light_irony"]
@@ -1085,7 +1140,9 @@ def action_generate_proposals(
         collect_candidates(config_path, state_path, candidates_path)
         attempts = 0
         hint_index = 0
-        while len(created) < count and attempts < count + 1 and hint_index < len(hints) + count:
+        max_attempts = count + max(4, count // 4)
+        max_attempts = min(max_attempts, count * 2 + 4)
+        while len(created) < count and attempts < max_attempts and hint_index < len(hints) + count * 2:
             hint = hints[hint_index % len(hints)]
             hint_index += 1
             attempts += 1
@@ -1122,7 +1179,28 @@ def action_generate_proposals(
         raise ControlError(
             "Не удалось получить предложения: " + ("; ".join(errors[-2:]) if errors else "дубли тем")
         )
-    return {"ok": True, "items": created, "count": len(created)}
+    result: Dict[str, Any] = {
+        "ok": True,
+        "items": created,
+        "count": len(created),
+        "requested": requested,
+        "maxCount": max_proposals,
+    }
+    warnings: List[str] = []
+    if requested > 10:
+        warnings.append(
+            f"Запрошено {requested} предложений — это больше 10, генерация может занять больше времени."
+        )
+    if requested > max_proposals:
+        warnings.append(f"Максимум за один запуск — {max_proposals} предложений.")
+    if len(created) > 10:
+        warnings.append(f"Создано {len(created)} предложений — проверьте их перед постановкой в очередь.")
+    if len(created) < count:
+        warnings.append(f"Создано {len(created)} из {count} предложений: часть тем оказалась дублями или недоступна.")
+    if warnings:
+        result["warnings"] = warnings
+        result["warning"] = " ".join(warnings)
+    return result
 
 
 def action_create_manual(
@@ -1182,8 +1260,23 @@ def action_create_manual(
         if stored:
             item["media"] = stored
     panel_store.record_history(item, "draft", item["decision_reason"], iso(now_dt))
-    if data.get("slotKey") or data.get("autoSchedule") or data.get("queue"):
-        slot = assign_slot(state, store, item, str(data.get("slotKey") or "").strip() or None, now=now_dt)
+    scheduled_value = scheduled_value_from_data(data)
+    target = str(data.get("target") or "").strip().lower()
+    queue_requested = bool(
+        data.get("slotKey")
+        or data.get("autoSchedule")
+        or data.get("queue")
+        or target in ("queue", "queued")
+        or scheduled_value
+    )
+    if queue_requested:
+        slot_key = str(data.get("slotKey") or "").strip() or None
+        if scheduled_value and not slot_key:
+            post_rubric = str(post.get("rubric") or rubric or "")
+            kind = "poll" if post_rubric == "poll_interactive" or post.get("visual_format") == "poll" else "main"
+            slot = custom_slot_descriptor(item, scheduled_value, kind=kind)
+        else:
+            slot = assign_slot(state, store, item, slot_key, now=now_dt)
         apply_slot_to_item(item, slot)
         _touch(item, "queued", "В очереди на " + str(item.get("scheduledLabel") or item.get("slotKey")), now_dt)
     store.setdefault("items", []).append(item)
@@ -1252,14 +1345,30 @@ def action_edit_item(
     item["sourceUrls"] = item["post"].get("source_urls") or []
     reason = "Отредактировано в FinAl Studio" + (": " + ", ".join(changed) if changed else "")
     item["updatedAt"] = iso(now_dt)
-    item["statusReason"] = reason
-    item["decision_reason"] = reason
-    panel_store.record_history(item, str(item.get("status") or "draft"), reason, iso(now_dt))
-    if data.get("slotKey"):
-        slot = assign_slot(state, store, item, str(data.get("slotKey")), now=now_dt)
+    slot_key = str(data.get("slotKey") or "").strip() or None
+    scheduled_value = scheduled_value_from_data(data)
+    queue_reason = ""
+    if slot_key or scheduled_value:
+        if scheduled_value and not slot_key:
+            post = item.get("post") if isinstance(item.get("post"), dict) else {}
+            post_rubric = str(post.get("rubric") or item.get("rubric") or "")
+            kind = "poll" if post_rubric == "poll_interactive" or post.get("visual_format") == "poll" else "main"
+            slot = custom_slot_descriptor(item, scheduled_value, kind=kind)
+        else:
+            slot = assign_slot(state, store, item, slot_key, now=now_dt)
         apply_slot_to_item(item, slot)
-        if item.get("status") in ("proposal", "draft"):
-            _touch(item, "queued", "В очереди на " + str(item.get("scheduledLabel") or ""), now_dt)
+        queue_reason = "В очереди на " + str(item.get("scheduledLabel") or item.get("slotKey") or "")
+        if item.get("status") in ("proposal", "draft", "skipped", "failed"):
+            _touch(item, "queued", queue_reason, now_dt)
+        elif item.get("status") == "queued":
+            item["statusReason"] = queue_reason
+            item["decision_reason"] = queue_reason
+            item["updatedAt"] = iso(now_dt)
+            panel_store.record_history(item, "queued", queue_reason, iso(now_dt))
+    if item.get("status") != "queued" or not queue_reason:
+        item["statusReason"] = reason
+        item["decision_reason"] = reason
+        panel_store.record_history(item, str(item.get("status") or "draft"), reason, iso(now_dt))
     return {"ok": True, "item": item}
 
 
@@ -1415,7 +1524,14 @@ def action_queue_item(
     if item.get("status") == "failed":
         item["status"] = "draft"
     slot_key = str(data.get("slotKey") or "").strip() or None
-    slot = assign_slot(state, store, item, slot_key, now=now_dt)
+    scheduled_value = scheduled_value_from_data(data)
+    if scheduled_value and not slot_key:
+        post = item.get("post") if isinstance(item.get("post"), dict) else {}
+        post_rubric = str(post.get("rubric") or item.get("rubric") or "")
+        kind = "poll" if post_rubric == "poll_interactive" or post.get("visual_format") == "poll" else "main"
+        slot = custom_slot_descriptor(item, scheduled_value, kind=kind)
+    else:
+        slot = assign_slot(state, store, item, slot_key, now=now_dt)
     apply_slot_to_item(item, slot)
     item["queuedFrom"] = item.get("origin") or "manual"
     reason = "В очереди на " + str(item.get("scheduledLabel") or item.get("slotKey"))
@@ -1838,14 +1954,25 @@ def classify_queue_items(
 
 
 def _sorted_due_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return sorted(
-        rows,
-        key=lambda row: (
-            0 if (row["evaluation"].get("slot") or {}).get("scheduled_msk") else 1,
-            str((row["evaluation"].get("slot") or {}).get("scheduled_msk") or ""),
-            str(row["item"].get("createdAt") or ""),
-        ),
-    )
+    def sort_key(row: Dict[str, Any]):
+        evaluation = row.get("evaluation") or {}
+        slot = evaluation.get("slot") or {}
+        item = row.get("item") or {}
+        stamp = (
+            slot.get("scheduled_msk")
+            or evaluation.get("due_dt")
+            or item.get("scheduled_at")
+            or item.get("scheduledFor")
+            or ""
+        )
+        parsed = parse_iso(stamp)
+        return (
+            0 if parsed is not None else 1,
+            parsed.timestamp() if parsed is not None else float("inf"),
+            str(item.get("createdAt") or ""),
+        )
+
+    return sorted(rows, key=sort_key)
 
 
 def due_queue_items(

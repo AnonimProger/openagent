@@ -226,7 +226,7 @@ async function actionCreateManual(env, ctx, data) {
   const target = String(data.target || 'draft').toLowerCase();
   if (target === 'queue' || target === 'queued') {
     const slotKey = data.slotKey || null;
-    const customScheduled = data.scheduledFor || data.scheduled_at || null;
+    const customScheduled = data.scheduledFor || data.scheduled_at || data.scheduledAt || data.scheduled_for || null;
     if (customScheduled && !slotKey) {
       const dt = parseIsoSafe(customScheduled);
       if (!dt) return fail('Некорректная дата scheduled_at', 400);
@@ -234,7 +234,7 @@ async function actionCreateManual(env, ctx, data) {
       applySlotToItem(item, {
         slotKey: makeSlotKey(iso, item.id),
         label: 'Ручной слот',
-        kind: item.post.rubric === 'poll_interactive' ? 'poll' : item.origin === 'manual' ? 'manual' : 'main',
+        kind: item.post.rubric === 'poll_interactive' || item.post.visual_format === 'poll' ? 'poll' : 'main',
         rubric: item.rubric,
         scheduledFor: iso,
         scheduledLabel: dt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
@@ -325,11 +325,47 @@ async function actionEditItem(env, ctx, data) {
     post.cover = { ...(post.cover || {}), ...data.cover };
     changed = true;
   }
+  const scheduledValue = data.scheduledFor || data.scheduled_at || data.scheduledAt || data.scheduled_for || null;
+  const slotKey = data.slotKey || data.slot_key || null;
+  let queueReason = '';
+  if (scheduledValue || slotKey) {
+    try {
+      if (scheduledValue && !slotKey) {
+        const dt = parseIsoSafe(scheduledValue);
+        if (!dt) return fail('Некорректная дата scheduled_at', 400);
+        const iso = dt.toISOString();
+        applySlotToItem(item, {
+          slotKey: makeSlotKey(iso, item.id),
+          label: 'Ручной слот',
+          kind: post.rubric === 'poll_interactive' || post.visual_format === 'poll' ? 'poll' : 'main',
+          rubric: item.rubric || post.rubric,
+          scheduledFor: iso,
+          scheduledLabel: dt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+        });
+      } else {
+        const slot = assignSlot(store, state, item, slotKey, new Date(nowIso));
+        applySlotToItem(item, slot);
+      }
+      const currentStatus = normalizeStatus(item.status);
+      if (['proposal', 'draft', 'skipped', 'failed'].includes(currentStatus)) {
+        item.status = 'queued';
+        item.queuedFrom = item.origin || 'manual';
+      }
+      queueReason = `В очереди на ${item.scheduledLabel || item.slotKey}`;
+      changed = true;
+    } catch (error) {
+      return fail(error && error.message ? error.message : 'Не удалось назначить слот', 409);
+    }
+  }
   ensurePostShape(item, config);
   item.text = stripHtml(post.post_html);
   item.textPreview = item.text.slice(0, 400);
   item.updatedAt = nowIso;
-  item.statusReason = changed ? 'Отредактировано в FinAl Studio' : 'Сохранено без изменений';
+  if (queueReason && normalizeStatus(item.status) === 'queued') {
+    item.statusReason = queueReason;
+  } else {
+    item.statusReason = changed ? 'Отредактировано в FinAl Studio' : 'Сохранено без изменений';
+  }
   item.decision_reason = item.statusReason;
   recordHistory(item, canonicalStatusForHistory(item.status), item.statusReason, nowIso);
   await savePanelStore(env, store, `chore(final): edit item ${item.id}`);
@@ -353,7 +389,7 @@ async function actionQueueItem(env, ctx, data) {
   ensurePostShape(item, config);
   if (status === 'skipped') item.status = 'draft';
   const slotKey = data.slotKey || data.slot_key || null;
-  const customScheduled = data.scheduledFor || data.scheduled_at || null;
+  const customScheduled = data.scheduledFor || data.scheduled_at || data.scheduledAt || data.scheduled_for || null;
   try {
     if (customScheduled && !slotKey) {
       const dt = parseIsoSafe(customScheduled);
@@ -362,7 +398,7 @@ async function actionQueueItem(env, ctx, data) {
       applySlotToItem(item, {
         slotKey: makeSlotKey(iso, item.id),
         label: 'Ручной слот',
-        kind: item.post.rubric === 'poll_interactive' ? 'poll' : 'main',
+        kind: item.post.rubric === 'poll_interactive' || item.post.visual_format === 'poll' ? 'poll' : 'main',
         rubric: item.rubric,
         scheduledFor: iso,
         scheduledLabel: dt.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'

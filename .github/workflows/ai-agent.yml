@@ -42,6 +42,10 @@ on:
         required: false
         default: false
         type: boolean
+      resumeBranch:
+        description: "Существующая ветка openagent/* для продолжения прерванной задачи"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -112,6 +116,7 @@ jobs:
           INPUT_MODEL: ${{ inputs.model }}
           INPUT_AGENT: ${{ inputs.agent }}
           INPUT_FORCE_UPGRADE: ${{ inputs.forceUpgrade }}
+          INPUT_RESUME_BRANCH: ${{ inputs.resumeBranch }}
         run: |
           node -e '
           const fs = require("node:fs");
@@ -161,6 +166,9 @@ jobs:
             if (payload.model) task.model = String(payload.model);
             if (payload.agent) task.agent = String(payload.agent);
             if (payload.source) task.source = String(payload.source).slice(0, 80);
+            if (payload.resumeBranch) task.resumeBranch = String(payload.resumeBranch).trim();
+            if (payload.continuation) task.continuation = true;
+            if (payload.continuationId) task.continuationId = String(payload.continuationId).trim().slice(0, 120);
           } else {
             const prompt = String(process.env.INPUT_PROMPT || "").trim();
             const eventName = String(process.env.EVENT_NAME || "");
@@ -205,8 +213,10 @@ jobs:
               if (task.selfImprove) task.source = "manual-self-improve";
               const inputModel = String(process.env.INPUT_MODEL || "").trim();
               const inputAgent = String(process.env.INPUT_AGENT || "").trim();
+              const inputResumeBranch = String(process.env.INPUT_RESUME_BRANCH || "").trim();
               if (inputModel) task.model = inputModel;
               if (inputAgent) task.agent = inputAgent;
+              if (inputResumeBranch) task.resumeBranch = inputResumeBranch;
             }
           }
           const b64 = Buffer.from(JSON.stringify(task), "utf8").toString("base64");

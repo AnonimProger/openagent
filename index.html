@@ -412,6 +412,11 @@
                 <option value="1">1</option>
                 <option value="2" selected>2</option>
                 <option value="3">3</option>
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+                <option value="25">25</option>
               </select>
               <button class="final-btn is-accent" type="button" data-final-action="generate_proposals">Сгенерировать предложения</button>
               <button class="final-btn" type="button" data-final-action="refresh">Обновить</button>
@@ -430,6 +435,7 @@
             </select>
           </div>
           <div id="final-proposals-status" class="final-hint" role="status" aria-live="polite"></div>
+          <div id="final-proposals-warning" class="final-hint" role="alert" hidden></div>
           <div id="final-proposals-list" class="final-list"></div>
         </div>
       </section>
@@ -499,6 +505,11 @@
                     <option value="video_chart">Видео-график MP4</option>
                     <option value="poll">Нативный опрос</option>
                   </select>
+                </div>
+                <div class="final-field">
+                  <label for="composer-schedule">Дата и время публикации (необязательно)</label>
+                  <input id="composer-schedule" class="final-input" type="datetime-local" aria-label="Произвольные дата и время публикации">
+                  <span class="final-hint">Любая дата и время: при нажатии «В очередь» пост встанет в очередь на этот момент (локальное время браузера). Пусто — авто-слот.</span>
                 </div>
               </div>
               <div class="final-field is-wide">
