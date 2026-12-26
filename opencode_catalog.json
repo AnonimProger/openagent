@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "syncId": "384c4719-f34c-4aa1-9b16-00a73018737c",
-  "updatedAt": "2026-12-24T14:17:03.676Z",
+  "syncId": "559d3826-319a-4b81-97a0-1acc4ae96624",
+  "updatedAt": "2026-12-26T23:46:10.927Z",
   "cliVersion": "2.6.7",
   "defaultModel": "opencode/deepseek-v4.1-flash-free",
   "defaultAgent": "build",
