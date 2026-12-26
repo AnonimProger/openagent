@@ -15,8 +15,38 @@
   "agent": "build",
   "attemptsUsed": 1,
   "runId": 51931801570,
-  "completedAt": "2026-12-26T10:03:46.961Z",
+  "completedAt": "2026-12-26T10:04:17.960Z",
   "selfImprove": true,
   "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2026-12-26-1931801570-a1"
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-26-1931801570-a1",
+  "verification": {
+    "status": "passed",
+    "summary": "Все проверки пройдены (4)",
+    "checks": [
+      {
+        "name": "git diff --check",
+        "ok": true,
+        "durationMs": 5
+      },
+      {
+        "name": "node --check (17 файлов)",
+        "ok": true,
+        "durationMs": 425
+      },
+      {
+        "name": "JSON/YAML конфигураций и workflows",
+        "ok": true,
+        "durationMs": 110
+      },
+      {
+        "name": "python unittest (fintech_bot)",
+        "ok": true,
+        "durationMs": 1972
+      }
+    ],
+    "reviewer": {
+      "verdict": "PASS",
+      "detail": "\", data[\"prompt\"])"
+    }
+  }
 }
