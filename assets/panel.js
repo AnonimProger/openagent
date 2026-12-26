@@ -59,6 +59,8 @@
       const warmCountdown = document.getElementById('warm-countdown');
       const warmSleepBtn = document.getElementById('warm-sleep-btn');
       const agentFoot = document.getElementById('agent-foot');
+      const agentOptions = document.getElementById('agent-options');
+      const agentOptionsToggle = document.getElementById('agent-options-toggle');
       const contextToggle = document.getElementById('history-context-toggle');
       const contextLabel = document.getElementById('history-context-label');
       const selfImproveToggle = document.getElementById('self-improve-toggle');
@@ -135,6 +137,8 @@
       let modelsCatalog = null;
       let modelsSyncStatus = null;
       let modelPickerOpen = false;
+      let agentOptionsOpen = false;
+      let readingTimer = null;
       let modelPickerSize = readModelPickerSize();
       let modelPickerResizeState = null;
       let modelTab = 'free';
@@ -165,6 +169,39 @@
 
       function normalizeMode(mode) {
         return mode === 'edit' ? 'edit' : 'chat';
+      }
+
+      function isCompactViewport() {
+        return Boolean(window.matchMedia && window.matchMedia('(max-width: 760px)').matches);
+      }
+
+      function resizePrompt() {
+        if (!historyPrompt) return;
+        historyPrompt.style.height = 'auto';
+        const maxHeight = isCompactViewport() ? 128 : 168;
+        const nextHeight = Math.min(Math.max(historyPrompt.scrollHeight || 0, 40), maxHeight);
+        historyPrompt.style.height = `${nextHeight}px`;
+        historyPrompt.style.overflowY = (historyPrompt.scrollHeight || 0) > maxHeight ? 'auto' : 'hidden';
+      }
+
+      function setAgentOptionsOpen(open) {
+        agentOptionsOpen = Boolean(open);
+        if (panel) panel.classList.toggle('options-open', agentOptionsOpen);
+        if (agentOptions) agentOptions.setAttribute('aria-hidden', String(!agentOptionsOpen));
+        if (agentOptionsToggle) agentOptionsToggle.setAttribute('aria-expanded', String(agentOptionsOpen));
+        if (!agentOptionsOpen && modelPickerOpen) closeModelPicker();
+      }
+
+      function syncPanelViewport() {
+        if (!panel) return;
+        const vv = window.visualViewport;
+        if (!isCompactViewport() || !vv) {
+          panel.style.removeProperty('top');
+          panel.style.removeProperty('height');
+          return;
+        }
+        panel.style.top = `${Math.max(0, Math.round(vv.offsetTop))}px`;
+        panel.style.height = `${Math.max(320, Math.round(vv.height))}px`;
       }
 
       const SELF_IMPROVE_VERB = '(?:измени|измените|изменить|поменяй|поменяйте|поменять|доработай|доработайте|доработать|улучши|улучшите|улучшить|исправь|исправьте|исправить|почини|почините|починить|добавь|добавьте|добавить|удали|удалите|удалить|обнови|обновите|обновить|реализуй|реализуйте|реализовать|внедри|внедрите|внедрить|переделай|переделайте|переделать|настрой|настройте|настроить|разреши|разрешите|разрешить)';
@@ -1921,23 +1958,29 @@
 
       function openPanel() {
         renderHistory();
+        setAgentOptionsOpen(false);
         panel.classList.add('open');
         panel.setAttribute('aria-hidden', 'false');
         backdrop.classList.add('open');
         document.body.classList.add('agent-open');
         launcher.setAttribute('aria-expanded', 'true');
+        syncPanelViewport();
+        resizePrompt();
         if (unlocked && secret) {
           refreshWarmSession();
           if (!modelsCatalog) fetchModelsCatalog(false);
         }
         setTimeout(() => {
-          if (isPanelOpen()) historyPrompt.focus();
+          if (!isPanelOpen()) return;
+          const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+          if (!isCompactViewport() && !coarse) historyPrompt.focus();
         }, 380);
       }
 
       function closePanel() {
         if (modelPickerOpen) closeModelPicker();
-        panel.classList.remove('open');
+        setAgentOptionsOpen(false);
+        panel.classList.remove('open', 'is-typing', 'is-reading');
         panel.setAttribute('aria-hidden', 'true');
         backdrop.classList.remove('open');
         document.body.classList.remove('agent-open');
@@ -2097,6 +2140,7 @@
           localStorage.setItem('ai_self_improve', selfImproveEnabled ? '1' : '0');
         } catch (e) {}
         updateContextLabel();
+        resizePrompt();
         renderModelUI();
         renderHistory();
       }
@@ -2925,6 +2969,7 @@
             if (!preserveDraft) {
               if (mode === agentMode) {
                 historyPrompt.value = '';
+                resizePrompt();
                 saveDraft(mode, '');
               } else {
                 saveDraft(mode, '');
@@ -3653,13 +3698,37 @@
 
       historyPrompt.addEventListener('input', () => {
         saveDraft(agentMode, historyPrompt.value);
+        resizePrompt();
       });
+      historyPrompt.addEventListener('focus', () => {
+        panel.classList.add('is-typing');
+        syncPanelViewport();
+      });
+      historyPrompt.addEventListener('blur', () => {
+        window.setTimeout(() => panel.classList.remove('is-typing'), 120);
+      });
+      historyList.addEventListener('scroll', () => {
+        if (!isCompactViewport()) return;
+        panel.classList.add('is-reading');
+        window.clearTimeout(readingTimer);
+        readingTimer = window.setTimeout(() => panel.classList.remove('is-reading'), 650);
+      }, { passive: true });
+      if (agentOptionsToggle) {
+        agentOptionsToggle.addEventListener('click', () => {
+          setAgentOptionsOpen(!agentOptionsOpen);
+        });
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncPanelViewport);
+        window.visualViewport.addEventListener('scroll', syncPanelViewport);
+      }
 
       taskStatusStop.addEventListener('click', () => cancelActiveTask());
       warmSleepBtn.addEventListener('click', sleepWarmRunner);
 
       if (modelPickerToggle) {
         modelPickerToggle.addEventListener('click', () => {
+          if (!agentOptionsOpen) setAgentOptionsOpen(true);
           if (!unlocked) {
             openGate('Введите пароль для выбора модели.');
             return;
@@ -3683,6 +3752,8 @@
       window.addEventListener('pointercancel', stopModelPickerResize);
       window.addEventListener('resize', () => {
         if (modelPickerOpen) applyModelPickerSize();
+        syncPanelViewport();
+        resizePrompt();
       });
       document.addEventListener('click', (event) => {
         if (!modelPickerOpen) return;
@@ -3871,7 +3942,10 @@
         historyPrompt.focus();
       });
 
-      historySend.addEventListener('click', sendPrompt);
+      historySend.addEventListener('click', () => {
+        sendPrompt();
+        window.setTimeout(resizePrompt, 0);
+      });
       historyPrompt.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
           event.preventDefault();

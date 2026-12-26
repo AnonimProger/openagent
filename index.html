@@ -2,9 +2,13 @@
 <html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e13">
   <title>OpenAgent — сайт, который меняется по слову</title>
   <meta name="description" content="Опишите изменение в чате — AI-агент сам обновит сайт. А также проводник файлов из папки files/.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700;750&display=swap">
   <link rel="stylesheet" href="assets/app.css">
   <script defer src="assets/panel.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
@@ -22,16 +26,16 @@
       <nav class="app-nav" aria-label="Разделы приложения">
         <div class="app-nav-group">
           <span class="app-nav-title">OpenAgent</span>
-          <a class="app-nav-link" href="#/agent" data-route="agent"><span class="app-nav-dot" aria-hidden="true"></span>Сайт и агент</a>
+          <a class="app-nav-link" href="#/agent" data-route="agent"><svg class="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/></svg><span>Сайт и агент</span></a>
         </div>
         <div class="app-nav-group">
           <span class="app-nav-title">FinAl Studio <span aria-label="Требуется вход" title="Требуется вход">🔒</span></span>
-          <a class="app-nav-link" href="#/final/overview" data-route="final/overview"><span class="app-nav-dot" aria-hidden="true"></span>Обзор</a>
-          <a class="app-nav-link" href="#/final/proposals" data-route="final/proposals"><span class="app-nav-dot" aria-hidden="true"></span>Предложения ИИ</a>
-          <a class="app-nav-link" href="#/final/queue" data-route="final/queue"><span class="app-nav-dot" aria-hidden="true"></span>Очередь</a>
-          <a class="app-nav-link" href="#/final/composer" data-route="final/composer"><span class="app-nav-dot" aria-hidden="true"></span>Редактор</a>
-          <a class="app-nav-link" href="#/final/history" data-route="final/history"><span class="app-nav-dot" aria-hidden="true"></span>История</a>
-          <a class="app-nav-link" href="#/final/settings" data-route="final/settings"><span class="app-nav-dot" aria-hidden="true"></span>Настройки</a>
+          <a class="app-nav-link" href="#/final/overview" data-route="final/overview"><svg class="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Обзор</span></a>
+          <a class="app-nav-link" href="#/final/proposals" data-route="final/proposals"><svg class="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M19 16v4"/><path d="M17 18h4"/></svg><span>Предложения ИИ</span></a>
+          <a class="app-nav-link" href="#/final/queue" data-route="final/queue"><svg class="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span>Очередь</span></a>
+          <a class="app-nav-link" href="#/final/composer" data-route="final/composer"><svg class="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Редактор</span></a>
+          <a class="app-nav-link" href="#/final/history" data-route="final/history"><svg class="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>История</span></a>
+          <a class="app-nav-link" href="#/final/settings" data-route="final/settings"><svg class="app-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h12"/><path d="M20 18h0"/><circle cx="18" cy="18" r="2"/></svg><span>Настройки</span></a>
         </div>
       </nav>
       <div class="app-sidebar-foot">
@@ -727,64 +731,77 @@
     <div class="history-list" id="history-list" role="log" aria-live="polite" aria-label="История переписки"></div>
 
     <footer class="agent-foot" id="agent-foot">
-      <div class="agent-foot-top">
+      <div class="agent-options" id="agent-options" aria-hidden="true">
+        <div class="agent-foot-top">
+          <div class="agent-foot-meta">
+            <span id="history-count">0 сообщений</span>
+            <button id="history-clear" type="button">Очистить</button>
+          </div>
+        </div>
+        <div class="model-bar">
+          <button id="model-picker-toggle" class="model-picker-btn" type="button" aria-expanded="false" aria-controls="model-picker">
+            <span class="mp-label">Модель</span>
+            <span class="mp-value" id="model-picker-current">opencode/deepseek-v4.1-flash-free · build</span>
+          </button>
+          <button id="models-refresh-btn" class="model-icon-btn" type="button" title="Обновить каталог моделей" aria-label="Обновить каталог моделей">↻</button>
+        </div>
+        <div id="favorite-chips" class="favorite-chips" hidden></div>
+        <div id="model-warning" class="model-warning" hidden>
+          <span id="model-warning-text"></span>
+          <button id="model-reset-btn" type="button">Сбросить</button>
+        </div>
+        <div id="model-picker" class="model-picker" hidden>
+          <div class="model-picker-resize-top" data-picker-resize="top" title="Потяните вверх, чтобы увеличить окно выбора" aria-hidden="true"></div>
+          <div class="model-picker-resize-right" data-picker-resize="right" title="Потяните влево, чтобы сузить окно выбора" aria-hidden="true"></div>
+          <div class="model-picker-head">
+            <label class="model-search">
+              <span class="sr-only">Поиск моделей и агентов</span>
+              <input id="model-search-input" type="search" placeholder="Поиск моделей и агентов…" autocomplete="off">
+            </label>
+            <button id="models-sync-btn" type="button" title="Синхронизировать каталог через раннер">Обновить</button>
+            <button id="models-upgrade-btn" type="button" title="Обновить OpenCode CLI и синхронизировать каталог">CLI ↑</button>
+            <button id="model-picker-close" type="button" aria-label="Закрыть выбор модели">×</button>
+          </div>
+          <div class="model-tabs" role="tablist" aria-label="Фильтр моделей">
+            <button type="button" role="tab" data-model-tab="favorites" aria-selected="false">Избранные</button>
+            <button type="button" role="tab" data-model-tab="free" aria-selected="true" class="active">Бесплатные</button>
+            <button type="button" role="tab" data-model-tab="all" aria-selected="false">Все</button>
+          </div>
+          <div class="provider-status" id="provider-status"></div>
+          <div class="model-list" id="model-list"></div>
+          <div class="model-section-title">Агенты</div>
+          <div class="agent-list" id="agent-list"></div>
+          <div class="models-sync-status" id="models-sync-status"></div>
+        </div>
+        <div class="agent-tools-row">
+          <label class="context-toggle" for="history-context-toggle">
+            <input type="checkbox" id="history-context-toggle" checked>
+            <span id="history-context-label">Учитывать историю (0/20)</span>
+          </label>
+          <label class="context-toggle self-improve-toggle" for="self-improve-toggle" title="Автономное изменение системы: отдельная ветка, проверки, независимое ревью и merge в main только при успехе">
+            <input type="checkbox" id="self-improve-toggle">
+            <span>Изменить систему</span>
+          </label>
+          <span class="agent-api-limit" id="api-rate-limit">API: —</span>
+        </div>
+      </div>
+      <div class="agent-compose-head" id="agent-compose-head">
         <div class="agent-mode" role="radiogroup" aria-label="Режим работы агента">
           <button class="agent-mode-btn" type="button" role="radio" aria-checked="true" data-agent-mode="chat">Чат</button>
           <button class="agent-mode-btn" type="button" role="radio" aria-checked="false" data-agent-mode="edit">Задача</button>
         </div>
-        <div class="agent-foot-meta">
-          <span id="history-count">0 сообщений</span>
-          <button id="history-clear" type="button">Очистить</button>
-        </div>
-      </div>
-      <div class="model-bar">
-        <button id="model-picker-toggle" class="model-picker-btn" type="button" aria-expanded="false" aria-controls="model-picker">
-          <span class="mp-label">Модель</span>
-          <span class="mp-value" id="model-picker-current">opencode/deepseek-v4.1-flash-free · build</span>
+        <button id="agent-options-toggle" class="agent-options-btn" type="button" aria-expanded="false" aria-controls="agent-options">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10"/><path d="M18 6h2"/><circle cx="16" cy="6" r="2"/><path d="M4 12h2"/><path d="M10 12h10"/><circle cx="8" cy="12" r="2"/><path d="M4 18h12"/><circle cx="18" cy="18" r="2"/></svg>
+          <span>Настройки</span>
         </button>
-        <button id="models-refresh-btn" class="model-icon-btn" type="button" title="Обновить каталог моделей" aria-label="Обновить каталог моделей">↻</button>
       </div>
-      <div id="favorite-chips" class="favorite-chips" hidden></div>
-      <div id="model-warning" class="model-warning" hidden>
-        <span id="model-warning-text"></span>
-        <button id="model-reset-btn" type="button">Сбросить</button>
-      </div>
-      <div id="model-picker" class="model-picker" hidden>
-        <div class="model-picker-resize-top" data-picker-resize="top" title="Потяните вверх, чтобы увеличить окно выбора" aria-hidden="true"></div>
-        <div class="model-picker-resize-right" data-picker-resize="right" title="Потяните влево, чтобы сузить окно выбора" aria-hidden="true"></div>
-        <div class="model-picker-head">
-          <label class="model-search">
-            <span class="sr-only">Поиск моделей и агентов</span>
-            <input id="model-search-input" type="search" placeholder="Поиск моделей и агентов…" autocomplete="off">
-          </label>
-          <button id="models-sync-btn" type="button" title="Синхронизировать каталог через раннер">Обновить</button>
-          <button id="models-upgrade-btn" type="button" title="Обновить OpenCode CLI и синхронизировать каталог">CLI ↑</button>
-          <button id="model-picker-close" type="button" aria-label="Закрыть выбор модели">×</button>
-        </div>
-        <div class="model-tabs" role="tablist" aria-label="Фильтр моделей">
-          <button type="button" role="tab" data-model-tab="favorites" aria-selected="false">Избранные</button>
-          <button type="button" role="tab" data-model-tab="free" aria-selected="true" class="active">Бесплатные</button>
-          <button type="button" role="tab" data-model-tab="all" aria-selected="false">Все</button>
-        </div>
-        <div class="provider-status" id="provider-status"></div>
-        <div class="model-list" id="model-list"></div>
-        <div class="model-section-title">Агенты</div>
-        <div class="agent-list" id="agent-list"></div>
-        <div class="models-sync-status" id="models-sync-status"></div>
-      </div>
-      <label class="sr-only" for="history-prompt">Сообщение агенту</label>
-      <textarea id="history-prompt" rows="2" placeholder="Задайте вопрос агенту…"></textarea>
-      <div class="agent-tools-row">
-        <label class="context-toggle" for="history-context-toggle">
-          <input type="checkbox" id="history-context-toggle" checked>
-          <span id="history-context-label">Учитывать историю (0/20)</span>
-        </label>
-        <label class="context-toggle self-improve-toggle" for="self-improve-toggle" title="Автономное изменение системы: отдельная ветка, проверки, независимое ревью и merge в main только при успехе">
-          <input type="checkbox" id="self-improve-toggle">
-          <span>Изменить систему</span>
-        </label>
-        <span class="agent-api-limit" id="api-rate-limit">API: —</span>
-        <button id="history-send" type="button">Отправить</button>
+      <div class="agent-compose-box">
+        <label class="sr-only" for="history-prompt">Сообщение агенту</label>
+        <textarea id="history-prompt" rows="1" placeholder="Задайте вопрос агенту…"></textarea>
+        <button id="history-send" type="button" aria-label="Отправить сообщение">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+          <span>Отправить</span>
+        </button>
       </div>
       <div id="task-status" class="task-status" role="status" aria-live="polite" hidden>
         <span class="task-status-dot" aria-hidden="true"></span>
