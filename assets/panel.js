@@ -59,6 +59,8 @@
       const warmCountdown = document.getElementById('warm-countdown');
       const warmSleepBtn = document.getElementById('warm-sleep-btn');
       const agentFoot = document.getElementById('agent-foot');
+      const agentPreferences = document.getElementById('agent-preferences');
+      const agentPreferencesToggle = document.getElementById('agent-preferences-toggle');
       const contextToggle = document.getElementById('history-context-toggle');
       const contextLabel = document.getElementById('history-context-label');
       const selfImproveToggle = document.getElementById('self-improve-toggle');
@@ -1919,6 +1921,48 @@
         return panel.classList.contains('open');
       }
 
+      function isTouchLayout() {
+        return window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+      }
+
+      function autoResizePrompt() {
+        if (!historyPrompt) return;
+        historyPrompt.style.height = 'auto';
+        const maxHeight = isTouchLayout() ? 132 : 168;
+        const nextHeight = Math.min(Math.max(historyPrompt.scrollHeight, 24), maxHeight);
+        historyPrompt.style.height = `${nextHeight}px`;
+        historyPrompt.style.overflowY = historyPrompt.scrollHeight > maxHeight ? 'auto' : 'hidden';
+      }
+
+      function setPreferencesOpen(open) {
+        if (!agentPreferences || !agentPreferencesToggle) return;
+        const next = Boolean(open);
+        agentPreferences.hidden = !next;
+        agentPreferencesToggle.setAttribute('aria-expanded', String(next));
+        if (!next && modelPickerOpen) closeModelPicker();
+      }
+
+      function syncAgentViewport() {
+        if (!panel) return;
+        if (!isPanelOpen() || !isTouchLayout()) {
+          panel.style.removeProperty('--agent-height');
+          panel.style.removeProperty('--agent-top');
+          return;
+        }
+        const vv = window.visualViewport;
+        if (vv && vv.height) {
+          panel.style.setProperty('--agent-height', `${Math.round(vv.height)}px`);
+          panel.style.setProperty('--agent-top', `${Math.round(vv.offsetTop)}px`);
+        }
+      }
+
+      function focusPromptWhenSuitable() {
+        if (!historyPrompt) return;
+        autoResizePrompt();
+        if (isTouchLayout()) return;
+        try { historyPrompt.focus({ preventScroll: true }); } catch (e) { historyPrompt.focus(); }
+      }
+
       function openPanel() {
         renderHistory();
         panel.classList.add('open');
@@ -1926,22 +1970,27 @@
         backdrop.classList.add('open');
         document.body.classList.add('agent-open');
         launcher.setAttribute('aria-expanded', 'true');
+        syncAgentViewport();
+        autoResizePrompt();
         if (unlocked && secret) {
           refreshWarmSession();
           if (!modelsCatalog) fetchModelsCatalog(false);
         }
         setTimeout(() => {
-          if (isPanelOpen()) historyPrompt.focus();
+          if (isPanelOpen()) focusPromptWhenSuitable();
         }, 380);
       }
 
       function closePanel() {
         if (modelPickerOpen) closeModelPicker();
+        setPreferencesOpen(false);
         panel.classList.remove('open');
         panel.setAttribute('aria-hidden', 'true');
         backdrop.classList.remove('open');
         document.body.classList.remove('agent-open');
         launcher.setAttribute('aria-expanded', 'false');
+        panel.style.removeProperty('--agent-height');
+        panel.style.removeProperty('--agent-top');
         try {
           launcher.focus({ preventScroll: true });
         } catch (e) {}
@@ -3619,9 +3668,16 @@
       modeButtons.forEach((button) => {
         button.addEventListener('click', () => {
           applyMode(button.dataset.agentMode);
-          historyPrompt.focus();
+          focusPromptWhenSuitable();
         });
       });
+
+      if (agentPreferencesToggle) {
+        agentPreferencesToggle.addEventListener('click', () => {
+          const open = agentPreferences ? agentPreferences.hidden : false;
+          setPreferencesOpen(open);
+        });
+      }
 
       commitsLockBtn.addEventListener('click', () => {
         requestUnlock('', updateCommitsAccess);
@@ -3653,6 +3709,7 @@
 
       historyPrompt.addEventListener('input', () => {
         saveDraft(agentMode, historyPrompt.value);
+        autoResizePrompt();
       });
 
       taskStatusStop.addEventListener('click', () => cancelActiveTask());
@@ -3786,6 +3843,25 @@
         if (isPanelOpen()) closePanel();
         else openPanel();
       });
+
+      const heroOpenAgent = document.getElementById('hero-open-agent');
+      if (heroOpenAgent) {
+        heroOpenAgent.addEventListener('click', () => launcher.click());
+      }
+
+      if (window.matchMedia) {
+        const touchMedia = window.matchMedia('(max-width: 760px), (pointer: coarse)');
+        const onLayoutChange = () => { syncAgentViewport(); autoResizePrompt(); };
+        if (typeof touchMedia.addEventListener === 'function') touchMedia.addEventListener('change', onLayoutChange);
+      }
+      window.addEventListener('resize', () => {
+        syncAgentViewport();
+        autoResizePrompt();
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncAgentViewport);
+        window.visualViewport.addEventListener('scroll', syncAgentViewport);
+      }
 
       if (backdrop) {
         backdrop.addEventListener('click', (event) => {
@@ -4941,16 +5017,29 @@
   }
 
   /* ---------- Theme sync with the existing OpenAgent toggle ---------- */
+  function toggleTheme() {
+    const root = document.documentElement;
+    const next = root.dataset.theme === 'light' ? 'dark' : 'light';
+    root.dataset.theme = next;
+    try { localStorage.setItem('site_theme', next); } catch (e) {}
+    syncThemeButtons();
+  }
+
   function syncThemeButtons() {
     const light = document.documentElement.dataset.theme === 'light';
+    const label = light ? 'Включить тёмную тему' : 'Включить светлую тему';
     const appButton = $('app-theme-toggle');
     if (appButton) {
       appButton.textContent = light ? 'Тёмная тема' : 'Светлая тема';
-      appButton.setAttribute('aria-label', light ? 'Включить тёмную тему' : 'Включить светлую тему');
+      appButton.setAttribute('aria-label', label);
+    }
+    const mobileButton = $('app-theme-toggle-mobile');
+    if (mobileButton) {
+      mobileButton.setAttribute('aria-label', label);
+      mobileButton.setAttribute('title', label);
     }
     const legacy = $('theme-toggle');
     if (legacy) {
-      const label = light ? 'Включить тёмную тему' : 'Включить светлую тему';
       legacy.setAttribute('aria-label', label);
       legacy.setAttribute('title', label);
     }
@@ -4958,15 +5047,9 @@
 
   function initThemeControls() {
     const appButton = $('app-theme-toggle');
-    if (appButton) {
-      appButton.addEventListener('click', () => {
-        const root = document.documentElement;
-        const next = root.dataset.theme === 'light' ? 'dark' : 'light';
-        root.dataset.theme = next;
-        try { localStorage.setItem('site_theme', next); } catch (e) {}
-        syncThemeButtons();
-      });
-    }
+    if (appButton) appButton.addEventListener('click', toggleTheme);
+    const mobileButton = $('app-theme-toggle-mobile');
+    if (mobileButton) mobileButton.addEventListener('click', toggleTheme);
     const legacy = $('theme-toggle');
     if (legacy) legacy.addEventListener('click', () => window.setTimeout(syncThemeButtons, 0));
     syncThemeButtons();
@@ -5042,21 +5125,77 @@
   }
 
   function updateNav(route) {
-    document.querySelectorAll('.app-nav-link[data-route]').forEach((link) => {
-      const active = link.getAttribute('data-route') === route;
+    const primaryMobileRoutes = new Set(['agent', 'final/overview', 'final/queue', 'final/composer']);
+    document.querySelectorAll('.app-nav-link[data-route], .app-bottom-nav [data-mobile-route], .app-mobile-sheet [data-mobile-route]').forEach((link) => {
+      const active = link.getAttribute('data-route') === route || link.getAttribute('data-mobile-route') === route;
       link.classList.toggle('is-active', active);
-      if (active) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
+      if (link.classList.contains('app-nav-link') || link.closest('.app-mobile-sheet')) {
+        if (active) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
     });
+    const moreToggle = $('app-mobile-more-toggle');
+    if (moreToggle) {
+      const moreActive = route.startsWith('final/') && !primaryMobileRoutes.has(route);
+      moreToggle.classList.toggle('is-active', moreActive);
+      if (moreActive) moreToggle.setAttribute('aria-current', 'page');
+      else moreToggle.removeAttribute('aria-current');
+    }
   }
 
   function updateSessionPill() {
-    const pill = $('final-session-pill');
-    if (!pill) return;
-    pill.classList.toggle('is-ok', state.authenticated);
-    pill.textContent = state.authenticated
+    const text = state.authenticated
       ? (state.authExpiresAt ? `FinAl: вход до ${fmtDate(state.authExpiresAt)}` : 'FinAl: вход выполнен')
       : 'FinAl: требуется вход';
+    ['final-session-pill', 'final-session-pill-mobile'].forEach((id) => {
+      const pill = $(id);
+      if (!pill) return;
+      pill.classList.toggle('is-ok', state.authenticated);
+      pill.textContent = text;
+    });
+  }
+
+  /* ---------- Mobile navigation sheet ---------- */
+  function setMobileSheet(open) {
+    const sheet = $('app-mobile-sheet');
+    const sheetBackdrop = $('app-mobile-sheet-backdrop');
+    const toggle = $('app-mobile-more-toggle');
+    if (!sheet || !sheetBackdrop) return;
+    sheet.hidden = !open;
+    sheetBackdrop.hidden = !open;
+    document.body.classList.toggle('mobile-sheet-open', Boolean(open));
+    if (toggle) toggle.setAttribute('aria-expanded', String(Boolean(open)));
+    if (open) {
+      const close = $('app-mobile-sheet-close');
+      if (close) setTimeout(() => { try { close.focus({ preventScroll: true }); } catch (e) {} }, 40);
+    } else if (toggle) {
+      try { toggle.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+
+  function initMobileNavigation() {
+    const toggle = $('app-mobile-more-toggle');
+    const sheet = $('app-mobile-sheet');
+    const sheetBackdrop = $('app-mobile-sheet-backdrop');
+    const close = $('app-mobile-sheet-close');
+    if (toggle && sheet) {
+      toggle.addEventListener('click', () => setMobileSheet(sheet.hidden));
+    }
+    if (sheetBackdrop) sheetBackdrop.addEventListener('click', () => setMobileSheet(false));
+    if (close) close.addEventListener('click', () => setMobileSheet(false));
+    if (sheet) {
+      sheet.addEventListener('click', (event) => {
+        const link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+        if (link) setMobileSheet(false);
+      });
+    }
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && sheet && !sheet.hidden) setMobileSheet(false);
+    });
+    window.addEventListener('hashchange', () => setMobileSheet(false));
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 900 && sheet && !sheet.hidden) setMobileSheet(false);
+    });
   }
 
   async function checkAuth() {
@@ -6415,6 +6554,7 @@
 
   async function init() {
     initThemeControls();
+    initMobileNavigation();
     bindComposer();
     bindLogin();
     bindFilters();
