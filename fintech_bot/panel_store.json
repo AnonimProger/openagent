@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-25T21:02:11.326485+00:00",
+  "updatedAt": "2026-12-26T05:57:26.509716+00:00",
   "items": [
     {
       "id": "proposal-20261225-204929-5d2d",
@@ -166,6 +166,220 @@
       "publishedAt": "2026-12-25T21:02:11.326485+00:00",
       "postId": "proposal-20261225-204929-5d2d",
       "lastError": null
+    },
+    {
+      "id": "proposal-20261226-055843-aff1",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-26T05:57:26.509716+00:00",
+      "updatedAt": "2026-12-26T05:57:26.509716+00:00",
+      "headline": "Проверка паспорта как DDoS",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "should_post": true,
+        "skip_reason": null,
+        "rubric": "deep_signal",
+        "rubric_label": "РАЗБОР",
+        "topic_fingerprint": "Платные проверки паспортов как финансовый DDoS",
+        "source_urls": [
+          "https://news.google.com/rss/articles/CBMi2gFBVV95cUxPRTFPdmZRTkdfVU54ei1rbGhhS1hPdnpIYVdZY1NVU3ZxWGRMNnRkZ1NvSnhQTzdUcW5PNVZLOXNtQWxaLUhCT0NuYlRpb3djclQ4UkRUMXR4X2U2bnFfSG1aODZXLWpnbkR5VEtjNnBCek0ySUI5anNlOWk5Q05LdTJlSzF0aXlzS1Q5NjdDM0FhajBCU2k0RUw5SEkzRkRTR29USjBNTi1aT1QxZDJTODZURjU1UVRka3BhWG1MU3lvSjdPYTJycmJSVTJ5V1doalNyYTVzc3U5dw?oc=5"
+        ],
+        "cover": {
+          "headline": "Проверка паспорта как DDoS",
+          "subheadline": "Платные запросы превращаются в счет для банков",
+          "kpis": [
+            {
+              "value": "1 марта 2027",
+              "label": "старт схемы"
+            },
+            {
+              "value": "миллиарды ₽",
+              "label": "ущерб банкам"
+            }
+          ],
+          "chart": {
+            "enabled": false,
+            "title": "",
+            "labels": [],
+            "values": []
+          },
+          "image_prompt_en": "minimalist editorial fintech illustration of passport verification requests flooding a bank server, no text"
+        },
+        "post_html": "<b>Финансовый DDoS: паспорт как оружие</b>\n\nС 1 марта 2027 года мошенники смогут разорять банки на миллиарды рублей через платные проверки паспортов. Это атака на платный контур: каждая проверка стоит денег, и поток чужих запросов превращается в счет.\n\nБанк платит за каждую операцию, а злоумышленник заставляет выполнять их в промышленном объеме. Защита смещается к экономике API: лимиты, предоплата и контроль стоимости запроса.\n\n<a href=\"https://news.google.com/rss/articles/CBMi2gFBVV95cUxPRTFPdmZRTkdfVU54ei1rbGhhS1hPdnpIYVdZY1NVU3ZxWGRMNnRkZ1NvSnhQTzdUcW5PNVZLOXNtQWxaLUhCT0NuYlRpb3djclQ4UkRUMXR4X2U2bnFfSG1aODZXLWpnbkR5VEtjNnBCek0ySUI5anNlOWk5Q05LdTJlSzF0aXlzS1Q5NjdDM0FhajBCU2k0RUw5SEkzRkRTR29USjBNTi1aT1QxZDJTODZURjU1UVRka3BhWG1MU3lvSjdPYTJycmJSVTJ5V1doalNyYTVzc3U5dw?oc=5\">Источник</a>\n#Разбор @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 4,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 451
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "visual_format": "kpi_card",
+        "visual_reason": "deep_signal_with_kpis"
+      },
+      "text": "Финансовый DDoS: паспорт как оружие С 1 марта 2027 года мошенники смогут разорять банки на миллиарды рублей через платные проверки паспортов. Это атака на платный контур: каждая проверка стоит денег, и поток чужих запросов превращается в счет. Банк платит за каждую операцию, а злоумышленник заставляет выполнять их в промышленном объеме. Защита смещается к экономике API: лимиты, предоплата и контроль стоимости запроса. Источник #Разбор @StonksFinAl",
+      "textPreview": "Финансовый DDoS: паспорт как оружие С 1 марта 2027 года мошенники смогут разорять банки на миллиарды рублей через платные проверки паспортов. Это атака на платный контур: каждая проверка стоит денег, и поток чужих запросов превращается в счет. Банк платит за каждую операцию, а злоумышленник заставляет выполнять их в промышленном объеме. Защита смещается к экономике API: лимиты, предоплата и контро",
+      "media": {},
+      "rubric": "deep_signal",
+      "rubricLabel": "РАЗБОР",
+      "visualFormat": "kpi_card",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://news.google.com/rss/articles/CBMi2gFBVV95cUxPRTFPdmZRTkdfVU54ei1rbGhhS1hPdnpIYVdZY1NVU3ZxWGRMNnRkZ1NvSnhQTzdUcW5PNVZLOXNtQWxaLUhCT0NuYlRpb3djclQ4UkRUMXR4X2U2bnFfSG1aODZXLWpnbkR5VEtjNnBCek0ySUI5anNlOWk5Q05LdTJlSzF0aXlzS1Q5NjdDM0FhajBCU2k0RUw5SEkzRkRTR29USjBNTi1aT1QxZDJTODZURjU1UVRka3BhWG1MU3lvSjdPYTJycmJSVTJ5V1doalNyYTVzc3U5dw?oc=5"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 4,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 451
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-26T05:57:26.509716+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
+    },
+    {
+      "id": "proposal-20261226-060055-2d0c",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-26T05:57:26.509716+00:00",
+      "updatedAt": "2026-12-26T05:57:26.509716+00:00",
+      "headline": "Клон игры за 20 минут",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "should_post": true,
+        "skip_reason": null,
+        "rubric": "it_hype",
+        "rubric_label": "IT-ТРЕНД",
+        "topic_fingerprint": "xQc склонировал игру через Claude",
+        "source_urls": [
+          "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQLXJmdjR3Um5BTkZuM01qaEhLMXgzWnc3N3dUNFpyX24wbzdtelEybmh6SlVxTUR2UER0SXVHc3p6MTBqZEVWeklHbTgyOFJqNTVoWHBhSXB3RW12NWZQbm9peFREdW5tR2UxUVlNRlJudzY4ajBTTlEtVUVITEdZRE9CUmZRT0lsTjAwSFNfdUwyNlktZ195eWM0a2tNQU83ZFA3dWpsZktxVTd4dkFMZWg3QnpxWnRkRUU2b0Z2MVljSVU2QWlPRlJDcW1IV3N3?oc=5"
+        ],
+        "cover": {
+          "headline": "Клон игры за 20 минут",
+          "subheadline": "Claude воспроизвёл невыпущенную игру, началась волна возмущения",
+          "kpis": [
+            {
+              "value": "20 минут",
+              "label": "xQc склонировал игру через Claude"
+            }
+          ],
+          "chart": {
+            "enabled": false,
+            "title": "",
+            "labels": [],
+            "values": []
+          },
+          "image_prompt_en": "minimalist editorial tech illustration, abstract game controller splitting into identical copies, cold blue and neon red palette, clean geometric shapes, no text"
+        },
+        "post_html": "<b>Клон игры за 20 минут</b>\n\nxQc с помощью Claude склонировал невыпущенную инди-игру за 20 минут. Аудитория возмутилась: это не эксперимент с кодом, а публичный захват чужой идеи до релиза.\n\nГенерация сжимает прототип до 20 минут, но не отменяет права на IP, репутацию и доступ к аудитории. Кто первым показывает рабочий клон, забирает внимание, а счёт за скорость получает автор оригинала.\n\nВывод простой: чем дешевле сборка, тем дороже защита идеи до анонса и доверие аудитории.\n\n<a href=\"https://news.google.com/rss/articles/CBMi0AFBVV95cUxQLXJmdjR3Um5BTkZuM01qaEhLMXgzWnc3N3dUNFpyX24wbzdtelEybmh6SlVxTUR2UER0SXVHc3p6MTBqZEVWeklHbTgyOFJqNTVoWHBhSXB3RW12NWZQbm9peFREdW5tR2UxUVlNRlJudzY4ajBTTlEtVUVITEdZRE9CUmZRT0lsTjAwSFNfdUwyNlktZ195eWM0a2tNQU83ZFA3dWpsZktxVTd4dkFMZWg3QnpxWnRkRUU2b0Z2MVljSVU2QWlPRlJDcW1IV3N3?oc=5\">Источник</a>\n#ITтренд @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 5,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 502
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "visual_format": "plain_text",
+        "visual_reason": "it_hype_text_rotation"
+      },
+      "text": "Клон игры за 20 минут xQc с помощью Claude склонировал невыпущенную инди-игру за 20 минут. Аудитория возмутилась: это не эксперимент с кодом, а публичный захват чужой идеи до релиза. Генерация сжимает прототип до 20 минут, но не отменяет права на IP, репутацию и доступ к аудитории. Кто первым показывает рабочий клон, забирает внимание, а счёт за скорость получает автор оригинала. Вывод простой: чем дешевле сборка, тем дороже защита идеи до анонса и доверие аудитории. Источник #ITтренд @StonksFinAl",
+      "textPreview": "Клон игры за 20 минут xQc с помощью Claude склонировал невыпущенную инди-игру за 20 минут. Аудитория возмутилась: это не эксперимент с кодом, а публичный захват чужой идеи до релиза. Генерация сжимает прототип до 20 минут, но не отменяет права на IP, репутацию и доступ к аудитории. Кто первым показывает рабочий клон, забирает внимание, а счёт за скорость получает автор оригинала. Вывод простой: че",
+      "media": {},
+      "rubric": "it_hype",
+      "rubricLabel": "IT-ТРЕНД",
+      "visualFormat": "plain_text",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://news.google.com/rss/articles/CBMi0AFBVV95cUxQLXJmdjR3Um5BTkZuM01qaEhLMXgzWnc3N3dUNFpyX24wbzdtelEybmh6SlVxTUR2UER0SXVHc3p6MTBqZEVWeklHbTgyOFJqNTVoWHBhSXB3RW12NWZQbm9peFREdW5tR2UxUVlNRlJudzY4ajBTTlEtVUVITEdZRE9CUmZRT0lsTjAwSFNfdUwyNlktZ195eWM0a2tNQU83ZFA3dWpsZktxVTd4dkFMZWg3QnpxWnRkRUU2b0Z2MVljSVU2QWlPRlJDcW1IV3N3?oc=5"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 5,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 502
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-26T05:57:26.509716+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
     }
   ],
   "settings": {}
