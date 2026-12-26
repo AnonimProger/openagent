@@ -1,15 +1,14 @@
 {
-  "id": "0a8ae738-f3ad-4c56-b98e-fd54e756d569",
+  "id": "a9e220e0-e4dc-497b-a123-d93ad0bbbe36",
   "mode": "edit",
   "status": "error",
-  "errorType": "rate_limit",
+  "errorType": "runtime_error",
   "attemptsUsed": 3,
-  "runId": 51947046107,
-  "timestamp": "2026-12-26T12:26:35.049Z",
-  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: rate_limit: \u001b[0m > build · deepseek-v4.1-flash-free \u001b[91m\u001b[1mError: \u001b[0mFree usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.",
+  "runId": 51947739957,
+  "timestamp": "2026-12-26T12:46:26.858Z",
+  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: runtime_error: Не удалось сохранить ветку openagent/self-improve-a9e220e0-e4dc-497b-a123-d93ad0bbbe36-1947739957-a3: To https://github.com/AnonimProger/openagent ! [remote rejected] openagent/self-improve-a9e220e0-e4dc-497b-a123-d93ad0bbbe36-1947739957-a3 -> openagent/self-improve-a9e220e0-e4dc-497b-a123-d93ad0bb…",
   "changed_files": [],
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "selfImprove": true,
-  "branch": "openagent/self-improve-0a8ae738-f3ad-4c56-b98e-fd54e756d569-1947046107-a3"
+  "selfImprove": true
 }
