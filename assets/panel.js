@@ -5465,11 +5465,11 @@
     const canPublish = !['published', 'publishing'].includes(status);
     const actions = [];
     const scheduleInput = canSchedule
-      ? `<input class="final-input" style="width:auto;padding:5px 8px;font-size:12px" type="datetime-local" data-final-schedule-for="${escapeHtml(item.id)}" value="${escapeHtml(toLocalDateTimeInput(item.scheduledFor || item.scheduled_at || ''))}" aria-label="Дата и время публикации">`
+      ? `<input class="final-input final-inline-control" type="datetime-local" data-final-schedule-for="${escapeHtml(item.id)}" value="${escapeHtml(toLocalDateTimeInput(item.scheduledFor || item.scheduled_at || ''))}" aria-label="Дата и время публикации">`
       : '';
     actions.push(`<a class="final-btn is-small" href="#/final/composer?item=${encodeURIComponent(item.id)}">Редактировать</a>`);
     if (canQueue) {
-      actions.push(`<select class="final-select" style="width:auto;padding:5px 8px;font-size:12px" data-final-slot-for="${escapeHtml(item.id)}" aria-label="Слот для поста">${slotOptionsHtml()}</select>`);
+      actions.push(`<select class="final-select final-inline-control" data-final-slot-for="${escapeHtml(item.id)}" aria-label="Слот для поста">${slotOptionsHtml()}</select>`);
       actions.push(scheduleInput);
       actions.push(`<button class="final-btn is-small is-accent" type="button" data-final-action="queue_item" data-item-id="${escapeHtml(item.id)}">В очередь</button>`);
     }
@@ -5653,7 +5653,7 @@
     const statsEl = $('final-overview-stats');
     if (statsEl) {
       statsEl.innerHTML = [
-        ['Всего постов', stats.total || 0, 'statuses'],
+        ['Всего постов', stats.total || 0, 'в хранилище панели'],
         ['Предложения ИИ', counts.proposal || 0, 'ждут решения редактора'],
         ['Черновики', counts.draft || 0, 'готовы к правке'],
         ['В очереди', counts.queued || 0, stats.slotsTracked ? `слотов в state: ${stats.slotsTracked}` : 'запланированы к выходу'],
@@ -5667,8 +5667,9 @@
     const scheduleEl = $('final-overview-schedule');
     if (scheduleEl) {
       const schedule = (summary.schedule || []).filter((slot) => (
-        ['due', 'queued', 'upcoming'].includes(slot.status) && slot.delta_minutes >= -30 && slot.delta_minutes <= 3 * 24 * 60
-      )).slice(0, 7);
+        ['due', 'queued'].includes(slot.status) ||
+        (slot.status === 'upcoming' && slot.delta_minutes <= 0 && slot.delta_minutes >= -(3 * 24 * 60))
+      )).slice(0, 3);
       scheduleEl.innerHTML = schedule.length ? schedule.map(renderSlotCard).join('') : '<div class="final-empty">Ближайших слотов в окне 3 дней нет.</div>';
     }
     renderRunsList();
@@ -6585,24 +6586,6 @@
   }
 
   function initResponsiveChrome() {
-    const siteToggle = $('site-nav-toggle');
-    const siteNav = $('site-nav');
-    if (siteToggle && siteNav) {
-      const setSiteMenu = (open) => {
-        const next = Boolean(open);
-        siteNav.classList.toggle('is-open', next);
-        siteToggle.setAttribute('aria-expanded', String(next));
-        siteToggle.setAttribute('aria-label', next ? 'Закрыть меню' : 'Открыть меню');
-      };
-      siteToggle.addEventListener('click', () => setSiteMenu(!siteNav.classList.contains('is-open')));
-      siteNav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setSiteMenu(false)));
-      document.addEventListener('click', (event) => {
-        if (!siteNav.classList.contains('is-open')) return;
-        if (siteNav.contains(event.target) || siteToggle.contains(event.target)) return;
-        setSiteMenu(false);
-      });
-    }
-
     const appToggle = $('app-menu-toggle');
     const appNav = $('app-nav');
     if (appToggle && appNav) {
