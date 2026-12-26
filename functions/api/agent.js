@@ -5,7 +5,6 @@ import {
   requireAuth,
   normalizeMode,
   isSelfImproveMode,
-  detectSelfImproveIntent,
   buildPrefix,
   randomRequestId,
   readJsonBody,
@@ -131,12 +130,10 @@ export async function onRequestPost({ request, env }) {
 
   const baseMode = normalizeMode(body.mode);
   const wantsSelfImproveFlag = body.selfImprove === true || String(body.selfImprove || '').toLowerCase() === 'true';
-  // Chat stays read-only for normal questions. A system-change demand explicitly
-  // flagged by the UI or formulated as an imperative system change is routed to
-  // the autonomous edit pipeline (feature branch -> checks -> review -> merge).
-  const requestedSelfImprove = wantsSelfImproveFlag
-    || isSelfImproveMode(body.mode)
-    || (baseMode === 'chat' && detectSelfImproveIntent(prompt));
+  // Chat is always read-only: only an explicit UI choice or mode=self-improve
+  // routes to the autonomous edit pipeline. Never guess intent from body text,
+  // otherwise ordinary questions get hijacked into tasks.
+  const requestedSelfImprove = wantsSelfImproveFlag || isSelfImproveMode(body.mode);
   const selectedMode = requestedSelfImprove ? 'edit' : baseMode;
   const rawRequestId = body.requestId != null ? String(body.requestId).trim() : '';
   const selectedRequestId = rawRequestId || randomRequestId();
