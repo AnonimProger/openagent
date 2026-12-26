@@ -1,13 +1,14 @@
 {
-  "id": "a3614c4f-fa38-427a-b525-175e08fcada3",
+  "id": "6b2d82aa-eaa7-49ad-8d7f-99e066bceb88",
   "mode": "edit",
   "status": "error",
-  "errorType": "timeout",
+  "errorType": "rate_limit",
   "attemptsUsed": 3,
-  "runId": 51994468167,
-  "timestamp": "2026-12-26T19:27:39.576Z",
-  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: timeout: Независимая проверка не завершилась за 150 с: \u001b[0m > plan · deepseek-v4.1-flash-free \u001b[0m$ \u001b[0mgit status --short && git log --oneline -3 && git branch --all --verbose --no-abbrev | head -40 d7f875f feat: AI update (req a3614c4f-fa38-427a-b525-175e08fcada3) 68067a5 chore: cancelled task [skip ci] a…",
+  "runId": 51996391083,
+  "timestamp": "2026-12-26T19:38:34.991Z",
+  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: rate_limit: \u001b[0m > build · deepseek-v4.1-flash-free \u001b[91m\u001b[1mError: \u001b[0mFree usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.",
   "changed_files": [],
   "model": "opencode/deepseek-v4.1-flash-free",
-  "agent": "build"
+  "agent": "build",
+  "branch": "openagent/task-6b2d82aa-eaa7-49ad-8d7f-99e066bceb88-1996391083-a3"
 }
