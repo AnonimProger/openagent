@@ -3,12 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runProjectVerification } from './verify-project.mjs';
 import {
+  DEFAULT_FALLBACK_MODEL,
   MAIN_BRANCH,
   SELF_IMPROVE_SCOPE_RULES,
+  buildIterationFixPrompt,
+  buildModelCandidates,
   buildReviewPrompt,
+  isModelUnavailableOutput,
   isRateLimitOutput,
   makeFeatureBranchName,
-  parseReviewVerdict
+  parseReviewVerdict,
+  selectDefaultModel
 } from './self-improve-lib.mjs';
 
 const TOKEN = process.env.GITHUB_TOKEN || '';
@@ -18,13 +23,17 @@ const ATTEMPT_NUM = Number(process.env.ATTEMPT_NUM || 1);
 const MAX_ATTEMPTS = Number(process.env.MAX_ATTEMPTS || 3);
 const INITIAL_PAYLOAD_B64 = process.env.INITIAL_PAYLOAD_B64 || '';
 const WARM_TTL_SEC = Number(process.env.WARM_TTL_SEC || 300);
-const OPENCODE_TIMEOUT_SEC = Number(process.env.OPENCODE_TIMEOUT_SEC || 240);
-const REVIEW_TIMEOUT_SEC = Number(process.env.REVIEW_TIMEOUT_SEC || 150);
-const SELF_IMPROVE_MAX_FIXES = Math.max(0, Math.min(3, Number(process.env.SELF_IMPROVE_MAX_FIXES || 1)));
+const OPENCODE_TIMEOUT_SEC = Math.max(600, Number(process.env.OPENCODE_TIMEOUT_SEC || 600));
+const REVIEW_TIMEOUT_SEC = Math.max(240, Number(process.env.REVIEW_TIMEOUT_SEC || 240));
+const RAW_SELF_IMPROVE_MAX_FIXES = Number(process.env.SELF_IMPROVE_MAX_FIXES);
+const SELF_IMPROVE_MAX_FIXES = Math.max(
+  0,
+  Math.min(10, Number.isFinite(RAW_SELF_IMPROVE_MAX_FIXES) ? RAW_SELF_IMPROVE_MAX_FIXES : 5)
+);
 const SELF_IMPROVE_REVIEW = String(process.env.SELF_IMPROVE_REVIEW || '1').trim() !== '0';
 const OPENCODE_REVIEW_AGENT = process.env.OPENCODE_REVIEW_AGENT || 'plan';
 const BUSY_HOLD_MS = Math.max(600000, (OPENCODE_TIMEOUT_SEC + 180) * 1000);
-const OPENCODE_MODEL = process.env.OPENCODE_MODEL || 'opencode/deepseek-v4.1-flash-free';
+const ENV_OPENCODE_MODEL = process.env.OPENCODE_MODEL || '';
 const OPENCODE_AGENT = process.env.OPENCODE_AGENT || 'build';
 const OUTPUT_FILE = process.env.GITHUB_OUTPUT || '';
 const WORKSPACE = process.cwd();
@@ -138,8 +147,22 @@ function validateAgentArg(value) {
   return { ok: true, value: entered };
 }
 
+function getCatalogModels() {
+  const catalog = readExistingCatalog();
+  const models = catalog && Array.isArray(catalog.models) ? catalog.models : [];
+  const agents = catalog && Array.isArray(catalog.agents) ? catalog.agents : [];
+  return {
+    catalog,
+    models,
+    agents,
+    defaultModel: catalog && catalog.defaultModel ? String(catalog.defaultModel).trim() : '',
+    fallbackModels: catalog && Array.isArray(catalog.fallbackModels) ? catalog.fallbackModels : []
+  };
+}
+
 function resolveTaskModelAgent(task) {
-  const modelCheck = validateModelArg(task && task.model ? task.model : OPENCODE_MODEL);
+  const requestedRaw = task && task.model ? task.model : ENV_OPENCODE_MODEL;
+  const modelCheck = validateModelArg(requestedRaw);
   if (!modelCheck.ok) {
     return { ok: false, error: `Некорректная модель: ${truncate(modelCheck.value, 80)}` };
   }
@@ -147,10 +170,43 @@ function resolveTaskModelAgent(task) {
   if (!agentCheck.ok) {
     return { ok: false, error: `Некорректный агент: ${truncate(agentCheck.value, 80)}` };
   }
+  const catalogInfo = getCatalogModels();
+  const chain = buildModelCandidates({
+    catalogModels: catalogInfo.models,
+    requestedModel: modelCheck.value,
+    catalogDefault: catalogInfo.defaultModel,
+    fallbackModels: catalogInfo.fallbackModels,
+    fallbackDefault: DEFAULT_FALLBACK_MODEL
+  });
+
+  let agent = agentCheck.value || OPENCODE_AGENT || 'build';
+  let agentFallbackFrom = '';
+  if (catalogInfo.agents.length && !catalogInfo.agents.some((item) => item && item.id === agent)) {
+    const fallbackAgent = catalogInfo.agents.find((item) => item && item.id === 'build')
+      || catalogInfo.agents.find((item) => item && item.id)
+      || null;
+    if (fallbackAgent && fallbackAgent.id) {
+      agentFallbackFrom = agent;
+      agent = fallbackAgent.id;
+    }
+  }
+  if (chain.fallbackFrom || chain.missingRequested) {
+    console.log(
+      `[runner] model ${truncate(chain.fallbackFrom || chain.requestedModel, 80)} unavailable in catalog; ` +
+      `using ${chain.model} (candidates: ${chain.candidates.slice(0, 4).join(', ')})`
+    );
+  }
+  if (agentFallbackFrom) {
+    console.log(`[runner] agent ${truncate(agentFallbackFrom, 64)} unavailable in catalog; using ${agent}`);
+  }
   return {
     ok: true,
-    model: modelCheck.value || OPENCODE_MODEL,
-    agent: agentCheck.value || OPENCODE_AGENT || 'build'
+    model: chain.model,
+    fallbackModels: chain.candidates,
+    requestedModel: chain.requestedModel,
+    modelFallbackFrom: chain.fallbackFrom || (chain.missingRequested ? chain.requestedModel : ''),
+    agent,
+    agentFallbackFrom
   };
 }
 
@@ -595,23 +651,17 @@ async function writeCancellationReport(task, reason, branch) {
   return writeReportToMain(report, 'chore: cancelled task [skip ci]');
 }
 
-function buildFixPrompt(task, failure) {
+function buildFixPrompt(task, failure, history, round, maxFixes) {
   const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
-  const reason = failure && failure.errorSnippet ? failure.errorSnippet : 'проверка не пройдена';
-  const originalPrompt = String((task && task.prompt) || '').trim()
-    || (task && task.selfImprove ? DAILY_SELF_IMPROVE_FALLBACK : '');
-  return appendSystemRules([
-    'РЕЖИМ РАБОТЫ: ИСПРАВЛЕНИЕ ПО ИТОГАМ ПРОВЕРКИ.',
-    'Предыдущая реализация не прошла автоматическую проверку. Исправь все указанные проблемы в текущей ветке, не отключая и не ослабляя тесты и проверки.',
-    `Причина: ${reason}`,
-    '',
-    'Исходная задача:',
-    originalPrompt,
-    '',
-    `После исправлений обязательно обнови last_reply.json в корне репозитория с "id": "${requestId || '<requestId>'}" и "mode": "edit", "status": "ok", "reply": "что исправлено".`,
-    'Не выполняй git commit, git push, git merge и не переключай ветки — этим управляет раннер.',
-    SELF_IMPROVE_SCOPE_RULES
-  ].filter(Boolean).join('\n'), 'edit');
+  return appendSystemRules(buildIterationFixPrompt({
+    task,
+    failure,
+    history,
+    requestId,
+    round: round != null ? round : undefined,
+    maxRounds: maxFixes != null ? maxFixes : undefined,
+    scopeRules: SELF_IMPROVE_SCOPE_RULES
+  }), 'edit');
 }
 
 function buildTaskReport(task, reply, model, agent) {
@@ -627,6 +677,8 @@ function buildTaskReport(task, reply, model, agent) {
   report.completedAt = new Date().toISOString();
   if (task && task.selfImprove) report.selfImprove = true;
   if (task && task.source) report.source = task.source;
+  if (task && task.modelFallbackFrom && task.modelFallbackFrom !== model) report.modelFallbackFrom = task.modelFallbackFrom;
+  if (task && task.agentFallbackFrom && task.agentFallbackFrom !== agent) report.agentFallbackFrom = task.agentFallbackFrom;
   return report;
 }
 
@@ -653,6 +705,9 @@ async function invokeImplementation(task, prompt, model, agent, pollAbort, timeo
     return { ok: false, errorType: 'timeout', errorSnippet: truncate(log || `opencode не завершился за ${timeoutSec} с`) };
   }
   if (res.code !== 0) {
+    if (isModelUnavailableOutput(log)) {
+      return { ok: false, errorType: 'model_unavailable', errorSnippet: truncate(log) };
+    }
     if (isRateLimitOutput(log)) {
       return { ok: false, errorType: 'rate_limit', errorSnippet: truncate(log) };
     }
@@ -660,6 +715,9 @@ async function invokeImplementation(task, prompt, model, agent, pollAbort, timeo
   }
   const replyCheck = readReplyForTask(task);
   if (!replyCheck.ok) {
+    if (isModelUnavailableOutput(log)) {
+      return { ok: false, errorType: 'model_unavailable', errorSnippet: truncate(`opencode завершился без отчёта; модель недоступна: ${log}`) };
+    }
     if (isRateLimitOutput(log)) {
       return { ok: false, errorType: 'rate_limit', errorSnippet: truncate(`opencode завершился без отчёта; в логе признак лимита: ${log}`) };
     }
@@ -673,6 +731,30 @@ async function invokeImplementation(task, prompt, model, agent, pollAbort, timeo
     };
   }
   return { ok: true, reply: replyCheck.data };
+}
+
+async function invokeWithModelFallback(task, prompt, modelCandidates, startModel, agent, pollAbort, timeoutSec) {
+  const list = Array.isArray(modelCandidates) && modelCandidates.length
+    ? modelCandidates.slice()
+    : [startModel];
+  let startIndex = list.indexOf(startModel);
+  if (startIndex < 0) {
+    list.unshift(startModel);
+    startIndex = 0;
+  }
+  let lastResult = null;
+  for (let index = startIndex; index < list.length; index += 1) {
+    const model = list[index];
+    if (index > startIndex) {
+      console.warn(`[runner] switching model to ${model} after ${lastResult && lastResult.errorType}`);
+    }
+    const result = await invokeImplementation(task, prompt, model, agent, pollAbort, timeoutSec);
+    lastResult = { ...result, model };
+    if (result.ok || result.aborted) return lastResult;
+    const canFailover = result.errorType === 'model_unavailable' || result.errorType === 'rate_limit';
+    if (!canFailover || index === list.length - 1) return lastResult;
+  }
+  return lastResult;
 }
 
 function prepareRoundCommit(task, reply, branch, baseSha, model, agent) {
@@ -728,12 +810,9 @@ function prepareRoundCommit(task, reply, branch, baseSha, model, agent) {
   };
 }
 
-async function runReviewer(task, model, reply, baseSha, checks, pollAbort) {
+async function runReviewer(task, model, modelCandidates, reply, baseSha, checks, pollAbort) {
   const agentCheck = validateAgentArg(OPENCODE_REVIEW_AGENT);
   const reviewAgent = agentCheck.ok && agentCheck.value ? agentCheck.value : 'plan';
-  // Ensure the reviewer starts from a clean tree and cannot sneak edits into the merge.
-  cleanupWorkspace();
-  const headBefore = revParse('HEAD');
   const diffStat = runGit(['diff', '--stat', `${baseSha}..HEAD`]).stdout || '';
   const diff = runGit(['diff', '--no-ext-diff', '--unified=2', `${baseSha}..HEAD`]).stdout || '';
   const log = runGit(['log', '--oneline', `${baseSha}..HEAD`]).stdout || '';
@@ -748,89 +827,142 @@ async function runReviewer(task, model, reply, baseSha, checks, pollAbort) {
     checks,
     baseBranch: MAIN_BRANCH
   });
-  const res = await runCommand(
-    'opencode',
-    ['run', '--model', model, '--agent', reviewAgent, appendSystemRules(prompt, 'review')],
-    {
-      timeoutMs: Math.max(30, REVIEW_TIMEOUT_SEC) * 1000,
-      cwd: WORKSPACE,
-      env: buildAgentEnv(),
-      detached: true,
-      pollAbort,
-      abortPollMs: 2500
+  const reviewPrompt = appendSystemRules(prompt, 'review');
+  const candidates = Array.isArray(modelCandidates) && modelCandidates.length
+    ? modelCandidates.slice()
+    : [model];
+  let startIndex = candidates.indexOf(model);
+  if (startIndex < 0) {
+    candidates.unshift(model);
+    startIndex = 0;
+  }
+  let lastFailure = null;
+
+  for (let index = startIndex; index < candidates.length; index += 1) {
+    const reviewModel = candidates[index];
+    if (index > startIndex) {
+      console.warn(`[runner] switching reviewer model to ${reviewModel} after ${lastFailure && lastFailure.errorType}`);
     }
-  );
-  if (res.aborted) return { aborted: true };
-  const output = `${res.stdout}\n${res.stderr}`;
-  if (res.timedOut) {
-    return {
-      ok: false,
-      aborted: false,
-      infraFailure: true,
-      errorType: 'timeout',
-      errorSnippet: truncate(`Независимая проверка не завершилась за ${REVIEW_TIMEOUT_SEC} с: ${output}`)
-    };
-  }
-  if (res.code !== 0) {
-    return {
-      ok: false,
-      aborted: false,
-      infraFailure: true,
-      errorType: isRateLimitOutput(output) ? 'rate_limit' : 'runtime_error',
-      errorSnippet: truncate(`Проверяющий завершился с кодом ${res.code}: ${output}`)
-    };
-  }
-  const dirty = (runGit(['status', '--porcelain']).stdout || '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && !/(?:^|\/)__pycache__\/|\.pyc$/i.test(line))
-    .join('\n');
-  const headAfter = revParse('HEAD');
-  if (dirty || headAfter !== headBefore) {
+    // Ensure the reviewer starts from a clean tree and cannot sneak edits into the merge.
     cleanupWorkspace();
+    const headBefore = revParse('HEAD');
+    const res = await runCommand(
+      'opencode',
+      ['run', '--model', reviewModel, '--agent', reviewAgent, reviewPrompt],
+      {
+        timeoutMs: Math.max(30, REVIEW_TIMEOUT_SEC) * 1000,
+        cwd: WORKSPACE,
+        env: buildAgentEnv(),
+        detached: true,
+        pollAbort,
+        abortPollMs: 2500
+      }
+    );
+    if (res.aborted) return { aborted: true };
+    const output = `${res.stdout}\n${res.stderr}`;
+    if (res.timedOut) {
+      return {
+        ok: false,
+        aborted: false,
+        infraFailure: true,
+        errorType: 'timeout',
+        model: reviewModel,
+        errorSnippet: truncate(`Независимая проверка не завершилась за ${REVIEW_TIMEOUT_SEC} с: ${output}`)
+      };
+    }
+    if (res.code !== 0) {
+      const unavailable = isModelUnavailableOutput(output);
+      const rateLimited = isRateLimitOutput(output);
+      lastFailure = {
+        ok: false,
+        aborted: false,
+        infraFailure: true,
+        errorType: unavailable ? 'model_unavailable' : rateLimited ? 'rate_limit' : 'runtime_error',
+        model: reviewModel,
+        errorSnippet: truncate(`Проверяющий завершился с кодом ${res.code}: ${output}`)
+      };
+      if ((unavailable || rateLimited) && index < candidates.length - 1) continue;
+      return lastFailure;
+    }
+    const dirty = (runGit(['status', '--porcelain']).stdout || '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !/(?:^|\/)__pycache__\/|\.pyc$/i.test(line))
+      .join('\n');
+    const headAfter = revParse('HEAD');
+    if (dirty || headAfter !== headBefore) {
+      cleanupWorkspace();
+      return {
+        ok: false,
+        aborted: false,
+        skipped: false,
+        parsed: false,
+        model: reviewModel,
+        detail: 'Проверяющий изменил файлы во время read-only проверки',
+        errorSnippet: truncate(`Проверяющий нарушил режим только чтения и изменил репозиторий: ${dirty || `${headBefore || '?'} -> ${headAfter || '?'}`}`)
+      };
+    }
+    const verdict = parseReviewVerdict(output);
+    if (!verdict.parsed && (isModelUnavailableOutput(output) || isRateLimitOutput(output))) {
+      const unavailable = isModelUnavailableOutput(output);
+      lastFailure = {
+        ok: false,
+        aborted: false,
+        infraFailure: true,
+        errorType: unavailable ? 'model_unavailable' : 'rate_limit',
+        model: reviewModel,
+        errorSnippet: truncate(`Проверяющий не вернул вердикт из-за недоступности модели/лимита: ${output}`)
+      };
+      if (index < candidates.length - 1) continue;
+      return lastFailure;
+    }
     return {
-      ok: false,
+      ok: verdict.pass,
       aborted: false,
       skipped: false,
-      parsed: false,
-      detail: 'Проверяющий изменил файлы во время read-only проверки',
-      errorSnippet: truncate(`Проверяющий нарушил режим только чтения и изменил репозиторий: ${dirty || `${headBefore || '?'} -> ${headAfter || '?'}`}`)
+      parsed: verdict.parsed,
+      model: reviewModel,
+      detail: verdict.detail,
+      errorSnippet: verdict.pass ? '' : truncate(`Независимая проверка не пройдена: ${verdict.detail}`)
     };
   }
-  const verdict = parseReviewVerdict(output);
-  if (!verdict.parsed && isRateLimitOutput(output)) {
-    return {
-      ok: false,
-      aborted: false,
-      infraFailure: true,
-      errorType: 'rate_limit',
-      errorSnippet: truncate(`Проверяющий не вернул вердикт из-за лимита: ${output}`)
-    };
-  }
-  return {
-    ok: verdict.pass,
+  return lastFailure || {
+    ok: false,
     aborted: false,
-    skipped: false,
-    detail: verdict.detail,
-    parsed: verdict.parsed,
-    errorSnippet: verdict.pass ? '' : truncate(`Независимая проверка не пройдена: ${verdict.detail}`)
+    infraFailure: true,
+    errorType: 'runtime_error',
+    model,
+    errorSnippet: 'Независимая проверка недоступна'
   };
 }
 
-function writeVerifiedReport(task, reply, branch, baseSha, model, agent, checks, review) {
+function writeVerifiedReport(task, reply, branch, baseSha, model, agent, checks, review, history) {
   const report = buildTaskReport(task, reply, model, agent);
   report.changed_files = changedFilesBetween(baseSha)
     .filter((file) => file !== 'last_reply.json')
     .sort();
   report.branch = branch;
+  const rounds = Array.isArray(history) ? history.length : 0;
   report.verification = {
     status: 'passed',
     summary: checks && checks.summary ? checks.summary : 'Все проверки пройдены',
+    rounds,
+    fixRoundsUsed: Math.max(0, rounds - 1),
+    iterations: Array.isArray(history)
+      ? history.slice(-10).map((item) => ({
+          round: item.round,
+          stage: item.stage,
+          status: item.status,
+          model: item.model || '',
+          checks: item.checksSummary || '',
+          review: item.reviewDetail ? truncate(item.reviewDetail, 300) : ''
+        }))
+      : [],
     checks: checks && Array.isArray(checks.checks)
       ? checks.checks.map((check) => ({ name: check.name, ok: Boolean(check.ok), durationMs: check.durationMs || 0 }))
       : [],
     reviewer: review && !review.skipped
-      ? { verdict: review.ok ? 'PASS' : 'FAIL', detail: truncate(review.detail || (review.ok ? 'PASS' : 'FAIL'), 600) }
+      ? { verdict: review.ok ? 'PASS' : 'FAIL', detail: truncate(review.detail || (review.ok ? 'PASS' : 'FAIL'), 600), model: review.model || '' }
       : { verdict: 'skipped', detail: 'SELF_IMPROVE_REVIEW=0' }
   };
   try {
@@ -920,7 +1052,7 @@ function promoteBranchToMain(branch, task, baseSha) {
   return { ok: false, errorType: 'runtime_error', errorSnippet: 'Не удалось отправить merge-коммит в main после двух попыток' };
 }
 
-async function executeChatTask(task, model, agent) {
+async function executeChatTask(task, model, agent, modelCandidates) {
   const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
   const fresh = ensureMainFresh();
   if (!fresh.ok) return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(fresh.error) };
@@ -941,7 +1073,17 @@ async function executeChatTask(task, model, agent) {
     return false;
   };
 
-  const result = await invokeImplementation(task, finalPrompt, model, agent, issueNumber && requestId ? pollAbort : null);
+  const result = await invokeWithModelFallback(
+    task,
+    finalPrompt,
+    modelCandidates,
+    model,
+    agent,
+    issueNumber && requestId ? pollAbort : null,
+    OPENCODE_TIMEOUT_SEC
+  );
+  const usedModel = result && result.model ? result.model : model;
+  if (usedModel !== model) task.model = usedModel;
   if (result.aborted || abortSeen) {
     await writeCancellationReport(task, 'Задача отменена пользователем.');
     return { ok: false, cancelled: true, userAborted: true, errorType: 'user_aborted', errorSnippet: 'Задача отменена пользователем.' };
@@ -951,7 +1093,7 @@ async function executeChatTask(task, model, agent) {
     return result;
   }
 
-  const report = buildTaskReport(task, result.reply, model, agent);
+  const report = buildTaskReport(task, result.reply, usedModel, agent);
   report.status = result.reply.status || 'ok';
   report.changed_files = [];
   try {
@@ -987,13 +1129,19 @@ async function executeChatTask(task, model, agent) {
   return { ok: true };
 }
 
-async function executeEditTask(task, model, agent) {
+async function executeEditTask(task, model, agent, modelCandidates) {
   const requestId = task && task.requestId != null ? String(task.requestId).trim() : '';
   const prepared = prepareFeatureBranch(task);
   if (!prepared.ok) return { ok: false, errorType: 'runtime_error', errorSnippet: truncate(prepared.error) };
   const branch = prepared.branch;
   const baseSha = prepared.baseSha;
-  console.log(`[runner] executing edit task ${requestId} (selfImprove=${Boolean(task.selfImprove)}, model=${model}, agent=${agent}) on branch ${branch}`);
+  const initialModel = model;
+  let currentModel = model;
+  const candidates = Array.isArray(modelCandidates) && modelCandidates.length
+    ? modelCandidates.slice()
+    : [model];
+  if (!candidates.includes(currentModel)) candidates.unshift(currentModel);
+  console.log(`[runner] executing edit task ${requestId} (selfImprove=${Boolean(task.selfImprove)}, model=${model}, agent=${agent}, maxFixes=${SELF_IMPROVE_MAX_FIXES}) on branch ${branch}`);
 
   const issueNumber = cachedQueueIssue ? cachedQueueIssue.number : null;
   let abortSeen = false;
@@ -1051,12 +1199,26 @@ async function executeEditTask(task, model, agent) {
   let lastFailure = null;
   let verified = false;
   let reviewResult = null;
+  const history = [];
 
   for (let round = 0; round <= maxFixes; round += 1) {
-    const prompt = round === 0 ? buildPrompt(task) : buildFixPrompt(task, lastFailure);
+    const prompt = round === 0 ? buildPrompt(task) : buildFixPrompt(task, lastFailure, history, round, maxFixes);
     if (!prompt) return failCurrentTask({ errorType: 'runtime_error', errorSnippet: 'Пустой промпт задачи' });
 
-    const impl = await invokeImplementation(task, prompt, model, agent, issueNumber && requestId ? pollAbort : null);
+    const impl = await invokeWithModelFallback(
+      task,
+      prompt,
+      candidates,
+      currentModel,
+      agent,
+      issueNumber && requestId ? pollAbort : null,
+      OPENCODE_TIMEOUT_SEC
+    );
+    if (impl.model && impl.model !== currentModel && impl.ok) {
+      if (!task.modelFallbackFrom) task.modelFallbackFrom = initialModel;
+      currentModel = impl.model;
+      task.model = currentModel;
+    }
     if (impl.aborted || abortSeen) return onAbort();
     if (!impl.ok) {
       return failCurrentTask({
@@ -1066,7 +1228,7 @@ async function executeEditTask(task, model, agent) {
     }
     lastReply = impl.reply;
 
-    const committed = prepareRoundCommit(task, lastReply, branch, baseSha, model, agent);
+    const committed = prepareRoundCommit(task, lastReply, branch, baseSha, currentModel, agent);
     if (!committed.ok) {
       return failCurrentTask({ errorType: 'runtime_error', errorSnippet: truncate(committed.error) });
     }
@@ -1075,9 +1237,19 @@ async function executeEditTask(task, model, agent) {
     if (task.selfImprove && !committed.codeChanged) {
       lastFailure = {
         errorType: 'verification_failed',
+        stage: 'no_changes',
         errorSnippet: 'Агент не внёс изменений в проект: для самоулучшения нужны реальные правки и тесты.'
       };
+      history.push({
+        round: round + 1,
+        stage: 'development',
+        status: 'no_changes',
+        model: currentModel,
+        changedFiles: committed.changedFiles,
+        failure: lastFailure.errorSnippet
+      });
       lastChecks = null;
+      console.warn(`[runner] round ${round + 1}/${maxFixes + 1} made no code changes`);
       if (round < maxFixes) continue;
       break;
     }
@@ -1087,8 +1259,18 @@ async function executeEditTask(task, model, agent) {
     if (!checks.ok) {
       lastFailure = {
         errorType: 'verification_failed',
-        errorSnippet: truncate(checks.summary + (checks.errors.length ? `: ${checks.errors.join('; ')}` : ''), 1200)
+        stage: 'tests',
+        errorSnippet: truncate(checks.summary + (checks.errors.length ? `: ${checks.errors.join('; ')}` : ''), 1800)
       };
+      history.push({
+        round: round + 1,
+        stage: 'testing',
+        status: 'checks_failed',
+        model: currentModel,
+        changedFiles: committed.changedFiles,
+        checksSummary: checks.summary,
+        failure: lastFailure.errorSnippet
+      });
       console.warn(`[runner] round ${round + 1}/${maxFixes + 1} checks failed: ${lastFailure.errorSnippet}`);
       if (round < maxFixes) continue;
       break;
@@ -1096,7 +1278,7 @@ async function executeEditTask(task, model, agent) {
 
     let review = { ok: true, skipped: true, detail: 'SELF_IMPROVE_REVIEW=0' };
     if (SELF_IMPROVE_REVIEW) {
-      review = await runReviewer(task, model, lastReply, baseSha, checks, issueNumber && requestId ? pollAbort : null);
+      review = await runReviewer(task, currentModel, candidates, lastReply, baseSha, checks, issueNumber && requestId ? pollAbort : null);
       if (review.aborted || abortSeen) return onAbort();
       if (review.infraFailure) {
         return failCurrentTask({
@@ -1107,9 +1289,20 @@ async function executeEditTask(task, model, agent) {
       if (!review.ok) {
         lastFailure = {
           errorType: 'verification_failed',
+          stage: 'review',
           errorSnippet: review.errorSnippet || 'Независимая проверка не пройдена'
         };
         reviewResult = review;
+        history.push({
+          round: round + 1,
+          stage: 'review',
+          status: 'review_failed',
+          model: currentModel,
+          changedFiles: committed.changedFiles,
+          checksSummary: checks.summary,
+          reviewDetail: review.detail || '',
+          failure: lastFailure.errorSnippet
+        });
         console.warn(`[runner] round ${round + 1}/${maxFixes + 1} reviewer failed: ${lastFailure.errorSnippet}`);
         if (round < maxFixes) continue;
         break;
@@ -1117,18 +1310,28 @@ async function executeEditTask(task, model, agent) {
       reviewResult = review;
     }
 
+    history.push({
+      round: round + 1,
+      stage: 'testing',
+      status: 'passed',
+      model: currentModel,
+      changedFiles: committed.changedFiles,
+      checksSummary: checks.summary,
+      reviewDetail: review && !review.skipped ? (review.detail || 'PASS') : 'ревью отключено'
+    });
     verified = true;
     reviewResult = review;
     break;
   }
 
   if (!verified) {
-    const failure = lastFailure || { errorType: 'verification_failed', errorSnippet: 'Проверка не пройдена' };
+    const failure = lastFailure || { errorType: 'verification_failed', stage: 'tests', errorSnippet: 'Проверка не пройдена' };
+    failure.roundsUsed = history.length;
     if (lastChecks && !lastChecks.ok) failure.checks = lastChecks;
     return failCurrentTask(failure);
   }
 
-  const verifiedReport = writeVerifiedReport(task, lastReply, branch, baseSha, model, agent, lastChecks, reviewResult);
+  const verifiedReport = writeVerifiedReport(task, lastReply, branch, baseSha, currentModel, agent, lastChecks, reviewResult, history);
   if (!verifiedReport.ok) {
     return failCurrentTask({ errorType: 'runtime_error', errorSnippet: truncate(verifiedReport.error) });
   }
@@ -1164,8 +1367,13 @@ async function executeTask(task) {
   }
   const model = resolved.model;
   const agent = resolved.agent;
+  const modelCandidates = Array.isArray(resolved.fallbackModels) && resolved.fallbackModels.length
+    ? resolved.fallbackModels
+    : [model];
   task.model = model;
   task.agent = agent;
+  if (resolved.modelFallbackFrom) task.modelFallbackFrom = resolved.modelFallbackFrom;
+  if (resolved.agentFallbackFrom) task.agentFallbackFrom = resolved.agentFallbackFrom;
 
   const issueNumber = cachedQueueIssue ? cachedQueueIssue.number : null;
   if (issueNumber && requestId) {
@@ -1179,9 +1387,9 @@ async function executeTask(task) {
 
   if (task.mode === 'chat') {
     console.log(`[runner] executing chat task ${requestId} (model=${model}, agent=${agent}) on ${MAIN_BRANCH}`);
-    return executeChatTask(task, model, agent);
+    return executeChatTask(task, model, agent, modelCandidates);
   }
-  return executeEditTask(task, model, agent);
+  return executeEditTask(task, model, agent, modelCandidates);
 }
 
 function getConfiguredProvidersEnv() {
