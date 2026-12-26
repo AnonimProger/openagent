@@ -79,6 +79,25 @@ function pickPython(env) {
   return process.platform === 'win32' ? 'python' : 'python3';
 }
 
+/**
+ * Unit tests must not depend on the GitHub Actions trigger or on pipeline
+ * control flags that happen to be present in the runner environment.
+ */
+function buildTestEnv(env) {
+  const testEnv = { ...env, PYTHONDONTWRITEBYTECODE: '1' };
+  for (const key of Object.keys(testEnv)) {
+    if (
+      key.startsWith('GITHUB_') ||
+      key === 'FINAL_SCHEDULE_CONTROL' ||
+      key === 'FINAL_SLOT_KIND' ||
+      key === 'FINAL_SIGNAL_GATE_BYPASS'
+    ) {
+      delete testEnv[key];
+    }
+  }
+  return testEnv;
+}
+
 function summarizeOutput(run) {
   const combined = [run.stdout, run.stderr].filter(Boolean).join('\n');
   return truncate(combined.trim(), 4500);
@@ -161,8 +180,9 @@ export function runProjectVerification(options = {}) {
     ['-X', 'utf8', '-m', 'unittest', 'discover', '-s', 'fintech_bot', '-p', 'test_*.py'],
     {
       cwd,
-      // Keep test runs read-only for tracked __pycache__ artifacts.
-      env: { ...env, PYTHONDONTWRITEBYTECODE: '1' },
+      // Keep test runs read-only for tracked __pycache__ artifacts and
+      // deterministic regardless of the workflow trigger (schedule, dispatch, ...).
+      env: buildTestEnv(env),
       timeoutMs: Number(env.VERIFY_TESTS_TIMEOUT_SEC || 300) * 1000
     }
   );

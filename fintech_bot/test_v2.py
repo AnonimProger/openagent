@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +18,7 @@ sys.path.insert(0, str(BOT_DIR))
 
 import analytics_feedback  # noqa: E402
 import clusterer  # noqa: E402
+import collector  # noqa: E402
 import enricher  # noqa: E402
 import longread_draft  # noqa: E402
 import verifier  # noqa: E402
@@ -621,8 +624,6 @@ class ConfigV2Tests(unittest.TestCase):
         generate_post._OPENCODE_STANDALONE_SUPPORT.clear()
 
     def test_signal_gate_can_be_bypassed_for_panel_generation(self):
-        import tempfile
-
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             candidates = root / "candidates.json"
@@ -650,10 +651,15 @@ class ConfigV2Tests(unittest.TestCase):
                 str(root / "state.json"),
                 "--offline-context",
             ]
+            # Isolate the test from the workflow trigger (schedule) that may run verification.
             with mock.patch.dict(
                 "os.environ",
-                {"FINAL_SIGNAL_GATE_BYPASS": "1", "FINAL_SLOT_KIND": "main"},
-                clear=False,
+                {
+                    "FINAL_SIGNAL_GATE_BYPASS": "1",
+                    "FINAL_SLOT_KIND": "main",
+                    "GITHUB_EVENT_NAME": "workflow_dispatch",
+                },
+                clear=True,
             ), mock.patch.object(sys, "argv", argv), mock.patch.object(
                 generate_post,
                 "generate_with_backend",
@@ -661,6 +667,64 @@ class ConfigV2Tests(unittest.TestCase):
             ):
                 with self.assertRaisesRegex(RuntimeError, "backend-reached"):
                     generate_post.main()
+
+
+class ScheduleGuardTests(unittest.TestCase):
+    def test_legacy_schedule_guard_requires_control_flag(self):
+        cases = [
+            ({}, False, False),
+            ({"GITHUB_EVENT_NAME": "workflow_dispatch"}, False, False),
+            ({"GITHUB_EVENT_NAME": "schedule"}, True, True),
+            (
+                {"GITHUB_EVENT_NAME": "schedule", "FINAL_SCHEDULE_CONTROL": "true"},
+                False,
+                False,
+            ),
+        ]
+        for env, expected_collector, expected_generator in cases:
+            with self.subTest(env=env), mock.patch.dict(os.environ, env, clear=True):
+                self.assertEqual(collector.legacy_schedule_blocked(), expected_collector)
+                self.assertEqual(generate_post.legacy_schedule_blocked(), expected_generator)
+
+    def test_legacy_schedule_skips_generation_without_llm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidates = root / "candidates.json"
+            output = root / "post.json"
+            candidates.write_text(
+                json.dumps(
+                    {
+                        "candidates": [{"title": "Тема", "url": "https://example.com"}],
+                        "maxSignalScore": 80,
+                        "signalGatePassed": True,
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            argv = [
+                "generate_post.py",
+                "--candidates",
+                str(candidates),
+                "--output",
+                str(output),
+                "--config",
+                str(BOT_DIR / "config.json"),
+                "--state",
+                str(root / "state.json"),
+                "--offline-context",
+            ]
+            with mock.patch.dict(
+                os.environ, {"GITHUB_EVENT_NAME": "schedule"}, clear=True
+            ), mock.patch.object(sys, "argv", argv), mock.patch.object(
+                generate_post, "generate_with_backend"
+            ) as backend:
+                code = generate_post.main()
+            self.assertEqual(code, 0)
+            backend.assert_not_called()
+            payload = json.loads(output.read_text(encoding="utf-8"))
+            self.assertFalse(payload["should_post"])
+            self.assertEqual(payload["skip_reason"], "legacy_schedule_disabled")
 
 
 if __name__ == "__main__":

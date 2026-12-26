@@ -1,15 +1,22 @@
 {
-  "id": "05d2f045-a460-471c-872a-132ea6c69611",
+  "id": "daily-self-improve-2026-12-26",
   "mode": "edit",
-  "status": "error",
-  "errorType": "timeout",
-  "attemptsUsed": 3,
-  "runId": 51912906172,
-  "timestamp": "2026-12-26T07:17:11.694Z",
-  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: timeout: \u001b[0m > build · deepseek-v4.1-flash-free \u001b[0m→ \u001b[0mRead . \u001b[0m$ \u001b[0mls -la && git status && git log --oneline -5 total 120 drwxr-xr-x 9 runner runner 4096 Dec 26 07:13 . drwxr-xr-x 3 runner runner 4096 Dec 26 07:12 .. drwxr-xr-x 7 runner runner 4096 Dec 26 07:13 .git drwxr-xr-x 3 runner runner 4096 …",
-  "changed_files": [],
+  "status": "ok",
+  "reply": "Исправлена причина падения проверок при запуске из GitHub Actions по расписанию и добавлена защита от повторения:\n- Тест обхода SignalScore-гейта изолирован от окружения workflow (раньше при GITHUB_EVENT_NAME=schedule генератор корректно завершался как legacy-расписание, и тест падал).\n- В generate_post.py условие legacy-расписания вынесено в функцию legacy_schedule_blocked() и покрыто регрессионными тестами: проверка schedule/workflow_dispatch, флага FINAL_SCHEDULE_CONTROL и раннего пропуска генерации без вызова LLM.\n- scripts/verify-project.mjs теперь запускает Python-тесты в очищенном окружении без GITHUB_* и флагов пайплайна (FINAL_SCHEDULE_CONTROL, FINAL_SLOT_KIND, FINAL_SIGNAL_GATE_BYPASS), чтобы проверка была детерминированной при любом триггере workflow.\n- Обновлена документация в README.md и fintech_bot/README.md; все 95 Python-тестов и весь scripts/verify-project.mjs проходят.",
+  "changed_files": [
+    "README.md",
+    "fintech_bot/README.md",
+    "fintech_bot/generate_post.py",
+    "fintech_bot/test_v2.py",
+    "scripts/verify-project.mjs"
+  ],
+  "note": "Проверка выполнена локально: node scripts/verify-project.mjs (3/3 чека, 95 unittest). Ветка, коммит, ревью и merge — на стороне раннера.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
+  "attemptsUsed": 1,
+  "runId": 51931801570,
+  "completedAt": "2026-12-26T10:03:46.961Z",
   "selfImprove": true,
-  "branch": "openagent/self-improve-05d2f045-a460-471c-872a-132ea6c69611-1912906172-a3"
+  "source": "daily-schedule",
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-26-1931801570-a1"
 }
