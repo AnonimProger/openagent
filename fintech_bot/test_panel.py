@@ -1421,6 +1421,110 @@ class WorkflowAndBackendTests(unittest.TestCase):
         ):
             self.assertIn(marker, media, marker)
 
+    def test_pages_function_edit_invalidates_stale_verification(self):
+        action_path = str(ROOT / "functions" / "api" / "final" / "action.js")
+        shared_path = str(ROOT / "functions" / "api" / "final" / "_shared.js")
+        script = r"""
+import { pathToFileURL } from 'node:url';
+const [actionPath, sharedPath] = process.argv.slice(1);
+const action = await import(pathToFileURL(actionPath).href);
+const shared = await import(pathToFileURL(sharedPath).href);
+const env = { ADMIN_SECRET: 'test-secret', GITHUB_OWNER: 'org', GITHUB_REPO: 'repo', GITHUB_BRANCH: 'main' };
+const token = (await shared.createSessionToken(env)).token;
+const makeStore = () => ({
+  version: 1,
+  updatedAt: null,
+  settings: {},
+  items: [{
+    id: 'manual-1',
+    status: 'failed',
+    origin: 'manual',
+    createdAt: '2026-12-21T00:00:00.000Z',
+    updatedAt: '2026-12-21T00:00:00.000Z',
+    headline: 'Старый заголовок',
+    text: 'Старый текст',
+    rubric: 'market_fintech',
+    visualFormat: 'plain_text',
+    errorType: 'quality_gate',
+    lastError: 'Проверка качества не пройдена',
+    qualityGate: { ok: false, reason: 'verifier_passed=false' },
+    verifier_passed: false,
+    verifier_errors: ['число не найдено'],
+    verifier_report: { passed: false, errors: ['число не найдено'] },
+    nli: { verdict: 'REFUTED' },
+    post: {
+      post_html: '<b>Старый текст</b>',
+      rubric: 'market_fintech',
+      visual_format: 'plain_text',
+      verifier_passed: false,
+      verifier_errors: ['число не найдено'],
+      verifier_report: { passed: false, errors: ['число не найдено'] },
+      nli: { verdict: 'REFUTED' },
+      cover: { headline: 'Старый заголовок' }
+    }
+  }]
+});
+const config = { rubrics: [{ id: 'market_fintech', label: 'Рынок' }] };
+const state = { seenUrls: [], telegramLastIds: {}, publishedPosts: [], slots: {} };
+async function edit(payload) {
+  const store = makeStore();
+  let saved = null;
+  globalThis.fetch = async (url, options = {}) => {
+    const u = new URL(url);
+    const path = decodeURIComponent(u.pathname.split('/contents/')[1] || '');
+    const method = options.method || 'GET';
+    if (method === 'PUT') {
+      const body = JSON.parse(options.body || '{}');
+      saved = JSON.parse(Buffer.from(body.content || '', 'base64').toString('utf8'));
+      return new Response(JSON.stringify({ content: { sha: 'new-sha' }, commit: { html_url: 'https://example.test/commit' } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    const fixtures = {
+      'fintech_bot/panel_store.json': store,
+      'fintech_bot/state.json': state,
+      'fintech_bot/config.json': config
+    };
+    if (Object.prototype.hasOwnProperty.call(fixtures, path)) {
+      return new Response(JSON.stringify({
+        content: Buffer.from(JSON.stringify(fixtures[path]), 'utf8').toString('base64'),
+        encoding: 'base64',
+        sha: 'fixture-sha'
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } });
+  };
+  const res = await action.onRequestPost({
+    request: new Request('https://example.test/api/final/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cookie': `final_session=${token}` },
+      body: JSON.stringify(payload)
+    }),
+    env
+  });
+  return { status: res.status, body: await res.json(), saved };
+}
+const contentEdit = await edit({ action: 'edit_item', itemId: 'manual-1', text: 'Исправленный текст' });
+const metadataEdit = await edit({ action: 'edit_item', itemId: 'manual-1', source_urls: ['https://example.test/source'] });
+console.log(JSON.stringify({ contentEdit, metadataEdit }));
+"""
+        data = self._node_json(script, action_path, shared_path)
+        self.assertEqual(data["contentEdit"]["status"], 200)
+        self.assertTrue(data["contentEdit"]["body"]["ok"])
+        edited = data["contentEdit"]["saved"]["items"][0]
+        for key in ("verifier_passed", "verifier_errors", "verifier_report", "nli", "qualityGate", "errorType"):
+            self.assertNotIn(key, edited, key)
+            self.assertNotIn(key, edited["post"], key)
+        self.assertIsNone(edited["lastError"])
+        self.assertEqual(edited["post"]["post_html"], "Исправленный текст")
+
+        metadata = data["metadataEdit"]["saved"]["items"][0]
+        self.assertFalse(metadata["verifier_passed"])
+        self.assertEqual(metadata["verifier_report"]["passed"], False)
+        self.assertEqual(metadata["post"]["nli"]["verdict"], "REFUTED")
+        self.assertEqual(metadata["errorType"], "quality_gate")
+
     def test_removed_worker_and_legacy_artifacts(self):
         self.assertFalse((ROOT / "cloudflare" / "final_moderation_worker").exists())
         self.assertFalse((ROOT / "final_panel.json").exists())
