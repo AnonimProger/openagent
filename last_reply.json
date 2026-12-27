@@ -24,8 +24,51 @@
   "agent": "build",
   "attemptsUsed": 2,
   "runId": 52027615165,
-  "completedAt": "2026-12-27T00:10:55.785Z",
+  "completedAt": "2026-12-27T00:14:29.087Z",
   "selfImprove": true,
   "source": "website-chat-system-change",
-  "branch": "openagent/self-improve-74dd09ab-26f3-4bd8-b0e3-0f20ae9915d3-2027615165-a1"
+  "branch": "openagent/self-improve-74dd09ab-26f3-4bd8-b0e3-0f20ae9915d3-2027615165-a1",
+  "verification": {
+    "status": "passed",
+    "summary": "Все проверки пройдены (4)",
+    "rounds": 1,
+    "fixRoundsUsed": 0,
+    "iterations": [
+      {
+        "round": 1,
+        "stage": "testing",
+        "status": "passed",
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "checks": "Все проверки пройдены (4)",
+        "review": "> plan · deepseek-v4.1-flash-free"
+      }
+    ],
+    "checks": [
+      {
+        "name": "git diff --check",
+        "ok": true,
+        "durationMs": 10
+      },
+      {
+        "name": "node --check (18 файлов)",
+        "ok": true,
+        "durationMs": 458
+      },
+      {
+        "name": "JSON/YAML конфигураций и workflows",
+        "ok": true,
+        "durationMs": 93
+      },
+      {
+        "name": "python unittest (fintech_bot)",
+        "ok": true,
+        "durationMs": 1909
+      }
+    ],
+    "reviewer": {
+      "verdict": "PASS",
+      "detail": "> plan · deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free"
+    }
+  }
 }
