@@ -3512,7 +3512,7 @@ html[data-theme="light"] .agent-mode-badge.is-edit { color: #92400e; }
 .agent-sheet-body .model-picker-btn { min-height: 40px; border-radius: 11px; }
 .agent-sheet-body .model-icon-btn { width: 40px; height: 40px; border-radius: 11px; }
 .agent-sheet-body .model-picker {
-  height: clamp(200px, 34vh, 320px);
+  height: clamp(260px, 46vh, 400px);
   margin-bottom: 0;
   border-radius: 14px;
 }
@@ -3844,4 +3844,331 @@ html[data-theme="light"] .agent-mode-badge.is-edit { color: #92400e; }
 @media (prefers-reduced-motion: reduce) {
   .agent-sheet { animation: none; }
   .card:hover { transform: none; }
+}
+
+/* ============================================================
+   PWA / mobile layout polish: visual viewport keyboard handling,
+   full-height settings sheet, readable model/agent picker,
+   safe-area rhythm and removal of awkward empty gaps.
+   ============================================================ */
+html {
+  min-height: 100%;
+  background: var(--bg);
+}
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+body.agent-open {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.app-shell { min-height: 100vh; min-height: 100dvh; }
+.mobile-picker-switch { display: none; }
+
+@media (min-width: 901px) {
+  .final-screen,
+  .final-login-screen { min-height: 100vh; min-height: 100dvh; }
+}
+
+@media (max-width: 900px) {
+  .app-sidebar {
+    padding-top: calc(8px + env(safe-area-inset-top));
+  }
+  .agent-launcher {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .report-toast {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  /* With the chat panel open, keep status toasts above the composer and
+     keyboard instead of covering the input or the settings rows. */
+  body.agent-open .report-toast {
+    bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+
+  /* The panel is anchored to the real visual viewport, not just its height.
+     On iOS the visual viewport shifts down (offsetTop > 0) when the keyboard
+     opens; translating the whole panel keeps the composer flush with it. */
+  .agent-panel {
+    top: var(--agent-vv-top, 0px);
+    right: auto;
+    bottom: auto;
+    left: var(--agent-vv-left, 0px);
+    width: var(--agent-vw, 100%);
+    max-width: none;
+    height: var(--agent-vh, 100dvh);
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: translateY(110%);
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .agent-panel.open { transform: translateY(0); }
+  .agent-head {
+    min-height: 54px;
+    padding: calc(8px + env(safe-area-inset-top)) 10px 8px 14px;
+    gap: 8px;
+  }
+  .history-list {
+    padding: 12px 14px 16px;
+    gap: 12px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .agent-foot {
+    padding: 8px max(10px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    background: var(--surface);
+  }
+  .composer-box {
+    padding: 6px 6px 6px 10px;
+    border-radius: 20px;
+  }
+  #history-prompt {
+    min-height: 40px;
+    max-height: 132px;
+    padding: 8px 4px 4px 0;
+    font-size: 16px;
+  }
+  #history-status {
+    margin: 6px 6px 2px;
+  }
+
+  /* Settings and model picker become one full-height sheet with a single
+     scroll container instead of nested clipped scroll areas. */
+  .agent-sheet {
+    position: absolute;
+    inset: 0;
+    max-height: none;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: agent-sheet-in-mobile 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes agent-sheet-in-mobile {
+    from { transform: translateY(28px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .agent-sheet-head {
+    padding: calc(12px + env(safe-area-inset-top)) 14px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .agent-sheet-head h3 { font-size: 18px; }
+  .agent-sheet-close {
+    width: 44px;
+    height: 44px;
+    font-size: 24px;
+    border-radius: 12px;
+  }
+  .agent-sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    gap: 14px;
+    padding: 14px max(14px, env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  /* Children of the single scrolling sheet must never shrink: otherwise an
+     expanded picker's overflow paints over the controls below it. */
+  .agent-sheet-body > * { flex: none; }
+  .agent-sheet-body .agent-foot-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .agent-sheet-body .agent-mode-btn {
+    min-height: 44px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+  .agent-sheet-body .agent-foot-meta {
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .agent-sheet-body .agent-foot-meta button {
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    border-radius: 10px;
+  }
+  .agent-sheet-body .model-bar { gap: 8px; }
+  .agent-sheet-body .model-picker-btn {
+    min-height: 46px;
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+  .agent-sheet-body .model-picker-btn .mp-label { font-size: 10.5px; }
+  .agent-sheet-body .model-picker-btn .mp-value { font-size: 12px; }
+  .agent-sheet-body .model-icon-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    font-size: 17px;
+  }
+  .agent-sheet-body .agent-tools-row {
+    align-items: flex-start;
+    gap: 4px 14px;
+  }
+  .agent-sheet-body .context-toggle {
+    min-height: 44px;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .agent-sheet-body .context-toggle input {
+    width: 18px;
+    height: 18px;
+  }
+  .agent-sheet-body .agent-api-limit {
+    margin-left: 0;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  .agent-sheet-body .model-picker {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin-bottom: 0;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--surface-2);
+  }
+  .agent-sheet-body .model-picker-resize-top,
+  .agent-sheet-body .model-picker-resize-right { display: none; }
+  .mobile-picker-switch {
+    display: flex;
+    order: 1;
+    gap: 8px;
+    padding: 10px 10px 0;
+  }
+  /* Put the Models / Agents switch directly under the picker toolbar so the
+     agent list is immediately discoverable, before model filter tabs. */
+  .agent-sheet-body .model-picker-head { order: 0; }
+  .agent-sheet-body .model-tabs { order: 2; }
+  .agent-sheet-body .provider-status { order: 3; }
+  .agent-sheet-body .model-list { order: 4; }
+  .agent-sheet-body .model-section-title { order: 5; }
+  .agent-sheet-body .agent-list { order: 6; }
+  .agent-sheet-body .models-sync-status { order: 7; }
+  .mobile-picker-switch button {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+  .mobile-picker-switch button.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .agent-sheet-body .model-picker-head {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+  }
+  .agent-sheet-body .model-search { flex: 1 1 100%; }
+  .agent-sheet-body .model-search input {
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 11px;
+    font-size: 16px;
+  }
+  .agent-sheet-body .model-picker-head button {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 11px;
+    font-size: 12.5px;
+  }
+  #model-picker-close { margin-left: auto; }
+  .agent-sheet-body .model-tabs {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 10px 0;
+  }
+  .agent-sheet-body .model-tabs button {
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .agent-sheet-body .provider-status {
+    gap: 6px;
+    padding: 8px 12px 0;
+    font-size: 11.5px;
+  }
+  .agent-sheet-body .model-list,
+  .agent-sheet-body .agent-list {
+    flex: none;
+    min-height: 0;
+    max-height: none;
+    overflow: visible;
+    padding: 8px 10px 10px;
+  }
+  .agent-sheet-body .agent-list { padding-bottom: 12px; }
+  .agent-sheet-body .model-row {
+    min-height: 56px;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 12px;
+  }
+  .agent-sheet-body .model-row-title { font-size: 14px; }
+  .agent-sheet-body .model-row-sub { margin-top: 3px; font-size: 12px; line-height: 1.4; }
+  .agent-sheet-body .model-badge { padding: 2px 6px; font-size: 10px; }
+  .agent-sheet-body .model-star {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 20px;
+  }
+  .agent-sheet-body .model-section-title { display: none; }
+  .agent-sheet-body .models-sync-status {
+    padding: 0 12px 10px;
+    font-size: 11.5px;
+  }
+  .model-picker[data-mobile-section="models"] .agent-list { display: none; }
+  .model-picker[data-mobile-section="agents"] .model-list,
+  .model-picker[data-mobile-section="agents"] .model-tabs,
+  .model-picker[data-mobile-section="agents"] .provider-status { display: none; }
+
+  .agent-gate {
+    width: min(420px, calc(100% - 24px));
+    max-height: calc(100dvh - 24px);
+  }
+  .gate-card { padding: 20px; }
+
+  /* While the on-screen keyboard is open, keep only essentials and never add
+     the home-indicator safe-area padding between the composer and keyboard. */
+  body.agent-keyboard-open .agent-head {
+    min-height: 46px;
+    padding-top: calc(6px + env(safe-area-inset-top));
+    padding-bottom: 6px;
+  }
+  body.agent-keyboard-open .agent-options-toggle,
+  body.agent-keyboard-open .agent-warm { display: none; }
+  body.agent-keyboard-open .history-list { padding-top: 8px; }
+  body.agent-keyboard-open .agent-foot {
+    padding-top: 6px;
+    padding-bottom: 8px;
+  }
+  body.agent-keyboard-open .agent-foot .task-status { display: none; }
+  body.agent-keyboard-open .agent-sheet-body { padding-bottom: 14px; }
+}
+
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) {
+  .agent-sheet { animation: none; }
 }

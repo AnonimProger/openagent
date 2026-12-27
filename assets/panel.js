@@ -9,6 +9,13 @@
   }
 })();
 
+/* Progressive Web App: register the static-shell service worker. */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  });
+}
+
 /* FinAl / OpenAgent frontend bundle. OpenAgent scripts below keep their original behavior; the FinAl Studio App Shell is appended at the end. */
     (() => {
       const HISTORY_KEYS = {
@@ -77,6 +84,7 @@
       const modelsUpgradeBtn = document.getElementById('models-upgrade-btn');
       const modelPickerClose = document.getElementById('model-picker-close');
       const modelTabs = Array.from(document.querySelectorAll('[data-model-tab]'));
+      const mobilePickerSections = Array.from(document.querySelectorAll('[data-picker-section]'));
       const providerStatus = document.getElementById('provider-status');
       const modelList = document.getElementById('model-list');
       const agentList = document.getElementById('agent-list');
@@ -147,6 +155,12 @@
       let modelPickerResizeState = null;
       let modelTab = 'free';
       let modelSearch = '';
+      let mobilePickerSection = 'models';
+      let viewportBaselineHeight = 0;
+      let lastViewportHeight = 0;
+      let lastViewportWidth = 0;
+      let lastKeyboardOpen = false;
+      let historyAutoScrollTimer = 0;
       let modelsSyncing = false;
       let syncPollTimer = null;
       let syncPollGen = 0;
@@ -173,6 +187,16 @@
 
       function normalizeMode(mode) {
         return mode === 'edit' ? 'edit' : 'chat';
+      }
+
+      function isPhoneViewport() {
+        // The compact full-screen agent layout is shared by phones and
+        // portrait tablets (the app shell switches at 900px as well).
+        return Boolean(window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
+      }
+
+      function isEditableElement(el) {
+        return Boolean(el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT' || el.isContentEditable));
       }
 
       function readStoredValue(key) {
@@ -493,6 +517,13 @@
 
       function applyModelPickerSize() {
         if (!modelPicker || !modelPickerOpen) return;
+        // On phones the picker is a full-width single-scroll section; never
+        // apply desktop resize dimensions saved from a previous session.
+        if (isPhoneViewport()) {
+          modelPicker.style.removeProperty('width');
+          modelPicker.style.removeProperty('height');
+          return;
+        }
         const availableWidth = getModelPickerAvailableWidth();
         const minWidth = Math.min(MODEL_PICKER_MIN_WIDTH, availableWidth);
         if (modelPickerSize.width) {
@@ -514,7 +545,7 @@
       }
 
       function startModelPickerResize(axis, event) {
-        if (!modelPicker || !modelPickerOpen) return;
+        if (!modelPicker || !modelPickerOpen || isPhoneViewport()) return;
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         event.preventDefault();
         const rect = modelPicker.getBoundingClientRect();
@@ -578,8 +609,14 @@
         agentOptionsToggles.forEach((btn) => btn.setAttribute('aria-expanded', String(next)));
         if (!next && modelPickerOpen) closeModelPicker();
         if (next && agentOptions) {
+          // Free the screen space: an open keyboard must not cover the settings sheet.
+          const active = document.activeElement;
+          if (isPhoneViewport() && active && panel && panel.contains(active) && isEditableElement(active)) {
+            try { active.blur(); } catch (e) {}
+          }
           const body = agentOptions.querySelector('.agent-sheet-body');
           if (body) body.scrollTop = 0;
+          syncAgentViewportHeight();
         }
       }
 
@@ -616,10 +653,62 @@
       function syncAgentViewportHeight() {
         if (!panel) return;
         const vv = window.visualViewport;
-        const height = vv && Number.isFinite(vv.height) ? Math.round(vv.height) : window.innerHeight;
-        if (height > 0) panel.style.setProperty('--agent-vh', `${height}px`);
-        const keyboardOpen = Boolean(vv && window.innerWidth <= 760 && (vv.height < window.innerHeight - 120));
+        const height = Math.round(
+          vv && Number.isFinite(vv.height) && vv.height > 0
+            ? vv.height
+            : (window.innerHeight || document.documentElement.clientHeight || 0)
+        );
+        if (!height) return;
+        const width = Math.round(
+          vv && Number.isFinite(vv.width) && vv.width > 0
+            ? vv.width
+            : (window.innerWidth || document.documentElement.clientWidth || 0)
+        );
+        const top = Math.max(0, Math.round(vv && Number.isFinite(vv.offsetTop) ? vv.offsetTop : 0));
+        const left = Math.max(0, Math.round(vv && Number.isFinite(vv.offsetLeft) ? vv.offsetLeft : 0));
+        panel.style.setProperty('--agent-vh', `${height}px`);
+        if (width > 0) panel.style.setProperty('--agent-vw', `${width}px`);
+        panel.style.setProperty('--agent-vv-top', `${top}px`);
+        panel.style.setProperty('--agent-vv-left', `${left}px`);
+
+        const phone = isPhoneViewport();
+        if (!phone) {
+          viewportBaselineHeight = 0;
+          lastViewportHeight = height;
+          lastViewportWidth = width;
+          lastKeyboardOpen = false;
+          document.body.classList.remove('agent-keyboard-open');
+          return;
+        }
+
+        const orientationChanged = lastViewportWidth > 0 && Math.abs(width - lastViewportWidth) > 80;
+        if (orientationChanged || !viewportBaselineHeight || height > viewportBaselineHeight) {
+          viewportBaselineHeight = height;
+        }
+        lastViewportWidth = width;
+
+        const active = document.activeElement;
+        const editableFocused = Boolean(active && panel.contains(active) && isEditableElement(active));
+        // Works for both iOS overlay keyboard (layout viewport unchanged) and
+        // Android resizes-content (innerHeight shrinks together with visualViewport).
+        const keyboardOpen = Boolean(
+          editableFocused
+          && viewportBaselineHeight
+          && height < viewportBaselineHeight - 120
+        );
+        const heightChanged = lastViewportHeight > 0 && Math.abs(height - lastViewportHeight) > 1;
+        const keyboardChanged = keyboardOpen !== lastKeyboardOpen;
+        lastViewportHeight = height;
+        lastKeyboardOpen = keyboardOpen;
         document.body.classList.toggle('agent-keyboard-open', keyboardOpen && isPanelOpen());
+
+        if (isPanelOpen() && (keyboardOpen || keyboardChanged) && (heightChanged || keyboardChanged)) {
+          if (historyAutoScrollTimer) clearTimeout(historyAutoScrollTimer);
+          historyAutoScrollTimer = setTimeout(() => {
+            historyAutoScrollTimer = 0;
+            scrollHistoryToBottom();
+          }, 60);
+        }
       }
 
       function renderModelBar() {
@@ -714,6 +803,7 @@
 
       function renderModelPicker() {
         if (!modelPickerOpen) return;
+        updateMobilePickerSection();
         renderProviderStatus();
         if (!modelList || !agentList) return;
         modelList.innerHTML = '';
@@ -861,11 +951,21 @@
         }
       }
 
+      function updateMobilePickerSection() {
+        if (modelPicker) modelPicker.dataset.mobileSection = mobilePickerSection;
+        mobilePickerSections.forEach((button) => {
+          const active = button.dataset.pickerSection === mobilePickerSection;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-selected', String(active));
+        });
+      }
+
       function renderModelUI() {
         renderModelBar();
         renderFavoriteChips();
         renderModelWarning();
         updateAgentChrome();
+        updateMobilePickerSection();
         if (modelPickerOpen) renderModelPicker();
       }
 
@@ -1987,11 +2087,12 @@
         }
         // On phones opening the panel should let the user read history first;
         // auto-focusing would summon the keyboard and hide most of the screen.
-        const isPhone = window.matchMedia && window.matchMedia('(max-width: 760px)').matches;
-        if (!isPhone) {
+        if (!isPhoneViewport()) {
           setTimeout(() => {
             if (isPanelOpen()) historyPrompt.focus();
           }, 380);
+        } else {
+          setTimeout(scrollHistoryToBottom, 80);
         }
       }
 
@@ -2870,7 +2971,8 @@
           return;
         }
         const mode = normalizeMode(stored.mode);
-        if (agentMode !== mode) applyMode(mode);
+        // Never force the visible chat/task tab from a restored background task:
+        // the user may be typing in Chat while an older Task is still finishing.
         let linkedUid = stored.userMessageUid || '';
         const linkedMessage = getHistory(mode).find((m) => m && m.role === 'user' && (
           (linkedUid && String(m.uid) === String(linkedUid))
@@ -3765,6 +3867,16 @@
           renderModelPicker();
         });
       });
+      mobilePickerSections.forEach((button) => {
+        button.addEventListener('click', () => {
+          mobilePickerSection = button.dataset.pickerSection === 'agents' ? 'agents' : 'models';
+          updateMobilePickerSection();
+          if (modelPicker) {
+            const body = agentOptions ? agentOptions.querySelector('.agent-sheet-body') : null;
+            if (body) body.scrollTop = 0;
+          }
+        });
+      });
       if (modelsRefreshBtn) {
         modelsRefreshBtn.addEventListener('click', () => fetchModelsCatalog(true));
       }
@@ -3977,13 +4089,22 @@
         setTimeout(syncAgentViewportHeight, 120);
       });
       historyPrompt.addEventListener('focus', () => {
-        if (window.innerWidth <= 760) {
+        if (isPhoneViewport()) {
           panel.classList.add('is-composing');
+          syncAgentViewportHeight();
           setTimeout(syncAgentViewportHeight, 60);
+          setTimeout(() => {
+            syncAgentViewportHeight();
+            scrollHistoryToBottom();
+          }, 320);
         }
       });
       historyPrompt.addEventListener('blur', () => {
         panel.classList.remove('is-composing');
+        if (isPhoneViewport()) {
+          setTimeout(syncAgentViewportHeight, 60);
+          setTimeout(syncAgentViewportHeight, 260);
+        }
       });
 
       loadModelsCache();
@@ -3992,6 +4113,7 @@
       resizeHistoryPrompt();
       renderModelUI();
       updateCommitsAccess();
+      syncAgentViewportHeight();
 
       setInterval(renderLiveStatusTick, 1000);
       setInterval(() => {
