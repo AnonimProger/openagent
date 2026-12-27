@@ -1,13 +1,31 @@
 {
-  "id": "44b77118-9916-4fe9-8fe4-9caa35e20bcd",
-  "mode": "chat",
+  "id": "74dd09ab-26f3-4bd8-b0e3-0f20ae9915d3",
+  "mode": "edit",
   "status": "ok",
-  "reply": "Разобрал все четыре проблемы по коду. Это не «мелкие придирки» — в мобильной вёрстке и PWA реально есть недоработки. В режиме чата я ничего не правлю (только отвечаю), но ниже — точные причины и что нужно сделать в режиме «Задача».\n\n1. Поле ввода «висит» выше клавиатуры\nПричин две, и вместе они дают пустоту над клавиатурой:\n- В index.html нет viewport-fit=cover и interactive-widget=resizes-content у meta viewport. Из-за этого Android Chrome и iOS Safari по-разному меняют layout viewport при открытии клавиатуры, а env(safe-area-inset-*) и 100dvh ведут себя непредсказуемо.\n- В assets/panel.js syncAgentViewportHeight() берёт только window.visualViewport.height и ставит панели --agent-vh, но полностью игнорирует visualViewport.offsetTop/offsetLeft. Панель при этом position: fixed; top: 0. На iOS при открытии клавиатуры visual viewport сдвигается вниз (offsetTop > 0), а панель остаётся привязана к top: 0 — её низ оказывается выше реального низа экрана ровно на offsetTop. Отсюда и большой пустой промежуток между композером и клавиатурой.\n- Дополнительно: agent-keyboard-open определяется как vv.height < innerHeight - 120, но если браузер сам ресайзит layout viewport (или interactive-widget=resizes-content), innerHeight тоже уменьшается и класс не срабатывает; в мобильном CSS у .agent-foot остаётся padding с env(safe-area-inset-bottom), который при открытой клавиатуре добавляет лишний отступ; history-list при сжатии панели не прокручивается к последнему сообщению.\nКак чинить: добавить viewport-fit=cover и interactive-widget=resizes-content, считать --agent-vh по visualViewport.height и --agent-vv-top по visualViewport.offsetTop (и двигать панель/композер на этот offset, либо использовать иную схему привязки к visual viewport), корректно определять клавиатуру для обоих сценариев (iOS overlay и Android resize), убирать лишний safe-area padding при открытой клавиатуре и прокручивать чат к низу после resize/focus.\n\n2. Выдвижная панель настроек и агенты\nЗдесь несколько наложенных проблем:\n- .agent-sheet — это position: absolute внутри .agent-panel с max-height: 88%; на мобильном панель ограничена высотой --agent-vh, а сама шторка анимируется только на 18px. Содержимое .agent-sheet-body скроллится, но при коротком экране/клавиатуре высота 88% и вложенные блоки обрезают нижнюю часть — визуально шторка открывается «не полностью».\n- Внутри шторки .model-picker имеет жёсткую высоту clamp(200px, 34vh, 320px) и содержит сразу два вложенных скролла: .model-list и .agent-list, каждый flex: 1 1 0 с min-height: 44px. На телефоне на каждый список остаётся буквально по 1–2 строки: список моделей занимает верх, а блок «Агенты» прижат в самый низ и почти не виден. Плюс шрифты агентов на мобильном 13px/11px — мелко.\n- Ручки ресайза .model-picker-resize-top/right рассчитаны на мышь/pointer и на тач-экране неудобны, а сам пикер на мобильном лучше делать полноэкранным/отдельным листом, а не фиксированным окошком внутри шторки.\nКак чинить: на мобильных делать настройки полноценным bottom-sheet на всю доступную высоту (с учётом visual viewport и safe-area), убрать вложенные скроллы — один общий скролл контента, показывать модели и агентов как отдельные вкладки/секции (или увеличить область агентов), поднять размер шрифта и тач-зоны до 44px, скрыть/переделать resize-ручки на тач.\n\n3. «С телефона всё выглядит ужасно» и пустые пространства\nПомимо клавиатуры и шторки, в CSS есть жёсткие фиксированные отступы и высоты (100vh у .final-screen, фиксированный top: calc(58px + env(safe-area-inset-top)) у меню, 100vw у панели, разные padding'и у .agent-foot/.history-list, safe-area только в части мест). Нужен единый мобильный слой: 100dvh/visual viewport, viewport-fit=cover, safe-area переменные, единые отступы и отказ от лишних фиксированных высот.\n\n4. Не устанавливается как веб-приложение\nВ проекте вообще нет PWA-части: нет manifest.webmanifest, нет ссылки <link rel=\"manifest\"> в index.html, нет иконок приложения (192x192/512x512, maskable), нет theme-color, нет apple-mobile-web-app-capable/apple-touch-icon для iOS, нет service worker. Поэтому Chrome/Android не видит сайт как устанавливаемое веб-приложение и пишет, что веб-версии нет. Для установки нужно добавить манифест (name, short_name, start_url, scope, display: standalone, theme_color, background_color, icons), иконки, service worker с кэшированием оболочки и регистрацией, а также meta-теги для iOS. На Cloudflare Pages это статика, дополнительных сервисов не требуется.\n\nИтог: всё перечисленное — реальные баги вёрстки и отсутствие PWA, а не ограничения среды. Чтобы я это исправил, переключи режим на «Задача» (или включи «Изменить систему») и отправь этот список — тогда я внесу правки в index.html, assets/app.css, assets/panel.js, добавлю manifest/иконки/service worker и прогоню проверки.",
+  "reply": "Исправлены мобильный интерфейс, установка PWA и переключение режима чата:\n- Поле ввода в чате на телефоне теперь привязано к visualViewport (высота и смещение), поэтому при открытой клавиатуре композер остаётся вплотную к ней без большого пустого зазора; добавлены viewport-fit=cover и interactive-widget=resizes-content, автоскролл истории и очистка лишних отступов при открытой клавиатуре.\n- Настройки агента на телефоне открываются на весь экран единым скроллирующимся листом; выбор моделей и агентов разделён на заметные вкладки «Модели / Агенты», увеличены шрифты и тач-зоны, скрыты ручки ресайза, исправлено наложение списка на нижние настройки, тосты больше не перекрывают поле ввода.\n- Добавлено веб-приложение (PWA): manifest.webmanifest, набор PNG/SVG-иконок и apple-touch-icon, метатеги в index.html, service worker sw.js с кэшем статической оболочки (network-first для свежести, без кэширования /api/* и /last_reply.json) и его регистрация.\n- Исправлен баг переключения в режим «Задача»: восстановление фоновой задачи после перезагрузки больше не вызывает applyMode и не меняет выбранную пользователем вкладку «Чат».\n- Добавлены регрессионные тесты fintech_bot/test_web_ui.py, проверка манифеста и sw.js в scripts/verify-project.mjs, обновлена документация README.md.",
+  "changed_files": [
+    "README.md",
+    "assets/app.css",
+    "assets/panel.js",
+    "fintech_bot/test_web_ui.py",
+    "icons/apple-touch-icon.png",
+    "icons/favicon-32.png",
+    "icons/favicon.svg",
+    "icons/icon-192.png",
+    "icons/icon-512.png",
+    "icons/icon-maskable-512.png",
+    "index.html",
+    "manifest.webmanifest",
+    "scripts/verify-project.mjs",
+    "sw.js"
+  ],
+  "note": "Вручную проверьте установку PWA в Chrome/Safari и поведение клавиатуры на реальном iOS/Android; также отправьте вопрос в режиме «Чат» при незавершённой фоновой задаче и убедитесь, что вкладка не переключается.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 52026900785,
-  "completedAt": "2026-12-26T23:49:16.986Z",
-  "source": "website-chat",
-  "changed_files": []
+  "runId": 52027615165,
+  "completedAt": "2026-12-27T00:01:07.338Z",
+  "selfImprove": true,
+  "source": "website-chat-system-change",
+  "branch": "openagent/self-improve-74dd09ab-26f3-4bd8-b0e3-0f20ae9915d3-2027615165-a1"
 }

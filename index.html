@@ -2,9 +2,19 @@
 <html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>OpenAgent — сайт, который меняется по слову</title>
   <meta name="description" content="Опишите изменение в чате — AI-агент сам обновит сайт. А также проводник файлов из папки files/.">
+  <meta name="theme-color" content="#0c0e10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fbfbfc" media="(prefers-color-scheme: light)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="OpenAgent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="assets/app.css">
   <script defer src="assets/panel.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
@@ -778,7 +788,7 @@
       <div class="agent-sheet-head">
         <div>
           <span class="agent-kicker">Настройки</span>
-          <h3>Режим и модель</h3>
+          <h3>Режим, модель и агент</h3>
         </div>
         <button type="button" class="agent-sheet-close" data-agent-options-close aria-label="Закрыть параметры">×</button>
       </div>
@@ -795,7 +805,7 @@
         </div>
         <div class="model-bar">
           <button id="model-picker-toggle" class="model-picker-btn" type="button" aria-expanded="false" aria-controls="model-picker">
-            <span class="mp-label">Модель</span>
+            <span class="mp-label">Модель и агент</span>
             <span class="mp-value" id="model-picker-current">opencode/deepseek-v4.1-flash-free · build</span>
           </button>
           <button id="models-refresh-btn" class="model-icon-btn" type="button" title="Обновить каталог моделей" aria-label="Обновить каталог моделей">↻</button>
@@ -805,7 +815,7 @@
           <span id="model-warning-text"></span>
           <button id="model-reset-btn" type="button">Сбросить</button>
         </div>
-        <div id="model-picker" class="model-picker" hidden>
+        <div id="model-picker" class="model-picker" data-mobile-section="models" hidden>
           <div class="model-picker-resize-top" data-picker-resize="top" title="Потяните вверх, чтобы увеличить окно выбора" aria-hidden="true"></div>
           <div class="model-picker-resize-right" data-picker-resize="right" title="Потяните влево, чтобы сузить окно выбора" aria-hidden="true"></div>
           <div class="model-picker-head">
@@ -821,6 +831,10 @@
             <button type="button" role="tab" data-model-tab="favorites" aria-selected="false">Избранные</button>
             <button type="button" role="tab" data-model-tab="free" aria-selected="true" class="active">Бесплатные</button>
             <button type="button" role="tab" data-model-tab="all" aria-selected="false">Все</button>
+          </div>
+          <div class="mobile-picker-switch" role="tablist" aria-label="Раздел выбора">
+            <button type="button" role="tab" data-picker-section="models" aria-selected="true" class="active">Модели</button>
+            <button type="button" role="tab" data-picker-section="agents" aria-selected="false">Агенты</button>
           </div>
           <div class="provider-status" id="provider-status"></div>
           <div class="model-list" id="model-list"></div>

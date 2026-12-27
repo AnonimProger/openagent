@@ -126,6 +126,7 @@ export function runProjectVerification(options = {}) {
   for (const dir of ['assets', 'functions', 'scripts']) {
     listFiles(cwd, dir, ['.js', '.mjs'], jsFiles);
   }
+  if (fs.existsSync(path.join(cwd, 'sw.js'))) jsFiles.push('sw.js');
   jsFiles.sort();
   let jsFailed = null;
   const jsStarted = Date.now();
@@ -151,7 +152,7 @@ export function runProjectVerification(options = {}) {
   const configScript = [
     'import glob, json, sys, yaml',
     'errors = []',
-    'for p in ["opencode.json", "opencode_catalog.json", "fintech_bot/config.json", "fintech_bot/panel_store.json", "fintech_bot/state.json"]:',
+    'for p in ["opencode.json", "opencode_catalog.json", "manifest.webmanifest", "fintech_bot/config.json", "fintech_bot/panel_store.json", "fintech_bot/state.json"]:',
     '    try:',
     '        with open(p, encoding="utf-8") as fh: json.load(fh)',
     '    except Exception as exc: errors.append(f"{p}: {exc}")',
