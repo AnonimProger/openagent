@@ -1,64 +1,13 @@
 {
-  "id": "078e18b6-3431-42ac-9e8f-6d9ca34d6920",
-  "mode": "edit",
+  "id": "05f60e71-a035-4b8c-a4d6-0ee800b2bcf9",
+  "mode": "chat",
   "status": "ok",
-  "reply": "Исправлено отображение текста постов в карточках веб-интерфейса FinAl Studio:\n- В assets/panel.js текст поста по-прежнему показывается сокращённым до 340 символов с многоточием, но для длинных постов добавлена кнопка «Раскрыть текст» / «Свернуть текст» (aria-expanded). При раскрытии отображается полный item.text, состояние раскрытия сохраняется при автообновлении панели и сбрасывается при выходе из сессии; поиск поста для переключения работает и для очереди.\n- В assets/app.css добавлен стиль кнопки переключения (.final-text-toggle).\n- В fintech_bot/test_panel.py добавлен регрессионный тест на наличие механики раскрытия текста и отсутствие жёсткой обрезки без кнопки.\n- В fintech_bot/README.md обновлено описание UI.\n- Все проверки scripts/verify-project.mjs пройдены (108 Python-тестов).",
-  "changed_files": [
-    "assets/app.css",
-    "assets/panel.js",
-    "fintech_bot/README.md",
-    "fintech_bot/test_panel.py"
-  ],
-  "note": "Проверить вручную на страницах «Предложения» и «Очередь»: у длинного поста видна кнопка «Раскрыть текст», после нажатия показывается полный текст и кнопка «Свернуть текст»; раскрытие не сбрасывается после автообновления.",
+  "reply": "В основном это штатная логика выбора формата, а не баг отправки. В config.json по-прежнему coverMode = \"card\". Последние публикации:\n\n- 27.12 около 16:39 МСК, «ИИ доверили график медсестёр»: рубрика light_irony, а для иронии роутер всегда ставит visual_format = plain_text (причина irony_is_always_plain_text). Обложка не генерируется намеренно.\n- 27.12 около 13:18 МСК, «Конгресс тонет в ИИ-законопроектах»: рубрика deep_signal, но модель вернула пустые kpis и chart.enabled = false. Для deep_signal без цифр/графика роутер откатывает в plain_text (deep_signal_fallback_plain). Это защита от выдуманных цифр, но визуально это выглядит как пост без картинки.\n- 26.12 около 00:02 МСК, «Сбер и крипта без вывода»: у него visual_format = image_chart и график есть, поэтому он должен был уйти с обложкой. Пустое media: {} в panel_store.json не означает отсутствие картинки: обложка при публикации генерируется во временную папку, а в panel_store попадают только загруженные/перегенерированные вручную медиа.\n\nСейчас в предложениях лежат посты с kpi_card и KPI-цифрами («Проверка паспорта как DDoS», «Банки против S&P 500») — при публикации они получат обложку. Для it_hype формат чередуется text/card по антимонотонности, для опроса картинки нет по формату sendPoll, для дайджеста — plain_text.\n\nИтог: отсутствие картинок у двух последних постов — следствие правил выбора визуала и того, что модель не дала KPI/график, а не сломанный паблишер. Если нужна картинка у конкретного поста, в FinAl Studio можно нажать «Обложка» (regenerate_cover) или выставить формат kpi_card перед публикацией. Если же картинки не было и у «Сбер и крипта», где формат image_chart, — это уже отдельный сбой генерации обложки при публикации, и тогда нужно смотреть лог того запуска.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 52104205600,
-  "completedAt": "2026-12-27T11:53:59.518Z",
-  "selfImprove": true,
-  "source": "website-chat-system-change",
-  "branch": "openagent/self-improve-078e18b6-3431-42ac-9e8f-6d9ca34d6920-2104205600-a1",
-  "verification": {
-    "status": "passed",
-    "summary": "Все проверки пройдены (4)",
-    "rounds": 1,
-    "fixRoundsUsed": 0,
-    "iterations": [
-      {
-        "round": 1,
-        "stage": "testing",
-        "status": "passed",
-        "model": "opencode/deepseek-v4.1-flash-free",
-        "checks": "Все проверки пройдены (4)",
-        "review": "\", data[\"prompt\"])"
-      }
-    ],
-    "checks": [
-      {
-        "name": "git diff --check",
-        "ok": true,
-        "durationMs": 9
-      },
-      {
-        "name": "node --check (19 файлов)",
-        "ok": true,
-        "durationMs": 470
-      },
-      {
-        "name": "JSON/YAML конфигураций и workflows",
-        "ok": true,
-        "durationMs": 113
-      },
-      {
-        "name": "python unittest (fintech_bot)",
-        "ok": true,
-        "durationMs": 2133
-      }
-    ],
-    "reviewer": {
-      "verdict": "PASS",
-      "detail": "\", data[\"prompt\"])",
-      "model": "opencode/deepseek-v4.1-flash-free"
-    }
-  }
+  "runId": 52117404309,
+  "completedAt": "2026-12-27T13:44:49.571Z",
+  "source": "website-chat",
+  "changed_files": []
 }
