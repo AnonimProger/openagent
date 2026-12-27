@@ -1589,6 +1589,25 @@ console.log(JSON.stringify({ contentEdit, metadataEdit }));
             self.assertIn(marker, panel, marker)
         self.assertIn(".final-diagnostics-list", css)
 
+    def test_post_card_text_preview_can_expand(self):
+        panel = (ROOT / "assets" / "panel.js").read_text(encoding="utf-8")
+        css = (ROOT / "assets" / "app.css").read_text(encoding="utf-8")
+        for marker in (
+            "ITEM_TEXT_PREVIEW_LIMIT = 340",
+            "function truncateItemText",
+            "function itemTextHtml",
+            "function toggleItemText",
+            "expandedTextItems",
+            "data-final-toggle-text",
+            "aria-expanded",
+            "Раскрыть текст",
+            "Свернуть текст",
+            "final-text-toggle",
+        ):
+            self.assertIn(marker, panel, marker)
+        self.assertNotIn("String(item.text || item.textPreview || '').slice(0, 340)", panel)
+        self.assertIn(".final-text-toggle", css)
+
     def _node_json(self, script: str, *args: str):
         result = subprocess.run(
             ["node", "--input-type=module", "-e", script, *args],
