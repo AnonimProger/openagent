@@ -108,6 +108,23 @@ function ensurePostShape(item, config) {
   return item;
 }
 
+/**
+ * A manual content edit invalidates the previous automated verification.
+ * Keep this in sync with control._clear_verification_fields so a corrected
+ * post edited directly through the Pages Function can be published.
+ */
+function clearVerificationFields(item, post) {
+  for (const key of ['verifier_passed', 'verifier_errors', 'verifier_report', 'nli']) {
+    delete item[key];
+    if (post) delete post[key];
+  }
+  delete item.qualityGate;
+  if (item.errorType === 'quality_gate' || item.errorType === 'publish_blocked') {
+    delete item.errorType;
+    item.lastError = null;
+  }
+}
+
 function makeSummary(store, state, config) {
   return summarizeStore(store, state, config, new Date());
 }
@@ -272,6 +289,7 @@ async function actionEditItem(env, ctx, data) {
   ensurePostShape(item, config);
   const post = item.post;
   let changed = false;
+  let verificationStale = false;
   if (data.headline != null) {
     const headline = String(data.headline).trim().slice(0, 200);
     if (!headline) return fail('Заголовок не может быть пустым', 400);
@@ -279,13 +297,16 @@ async function actionEditItem(env, ctx, data) {
     post.cover = { ...(post.cover || {}), headline };
     post.topic_fingerprint = post.topic_fingerprint && !data.updateFingerprint ? post.topic_fingerprint : headline;
     changed = true;
+    verificationStale = true;
   }
   if (data.text_html != null || data.textHtml != null) {
     post.post_html = String(data.text_html != null ? data.text_html : data.textHtml).trim();
     changed = true;
+    verificationStale = true;
   } else if (data.text != null) {
     post.post_html = plainTextToTelegramHtml(String(data.text));
     changed = true;
+    verificationStale = true;
   }
   if (data.rubric) {
     post.rubric = String(data.rubric).trim() || post.rubric;
@@ -293,6 +314,7 @@ async function actionEditItem(env, ctx, data) {
     item.rubric = post.rubric;
     item.rubricLabel = post.rubric_label;
     changed = true;
+    verificationStale = true;
   }
   if (data.visualFormat || data.visual_format) {
     post.visual_format = String(data.visualFormat || data.visual_format).trim();
@@ -315,6 +337,7 @@ async function actionEditItem(env, ctx, data) {
     if (data.poll && typeof data.poll === 'object') post.poll = data.poll;
     else delete post.poll;
     changed = true;
+    verificationStale = true;
   }
   if (Array.isArray(data.source_urls)) {
     post.source_urls = data.source_urls.filter((u) => typeof u === 'string' && u.trim());
@@ -357,6 +380,7 @@ async function actionEditItem(env, ctx, data) {
       return fail(error && error.message ? error.message : 'Не удалось назначить слот', 409);
     }
   }
+  if (verificationStale) clearVerificationFields(item, post);
   ensurePostShape(item, config);
   item.text = stripHtml(post.post_html);
   item.textPreview = item.text.slice(0, 400);

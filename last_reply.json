@@ -1,33 +1,22 @@
 {
-  "id": "74dd09ab-26f3-4bd8-b0e3-0f20ae9915d3",
+  "id": "daily-self-improve-2026-12-27",
   "mode": "edit",
   "status": "ok",
-  "reply": "Доведена до конца прошлая частично выполненная работа по мобильному интерфейсу, PWA и багу переключения в «Задачу»:\n- Мобильная вёрстка панели агента и настроек распространена на телефоны и планшеты до 900px (раньше только до 760px): на iPad/планшете настройки больше не зажаты в маленькое окно с двумя вложенными скроллами, а открываются полноэкранным листом с одним общим скроллом.\n- Настройки: вкладки «Модели / Агенты», крупные шрифты и тач-зоны, скрытые ручки ресайза; для десктопа увеличена высота окна выбора модели, чтобы список агентов был заметно читаемее.\n- Поле ввода на телефоне привязано к visualViewport (высота и смещения), учтены viewport-fit=cover и interactive-widget=resizes-content, убраны лишние отступы над клавиатурой, история прокручивается к последнему сообщению.\n- PWA: manifest.webmanifest, иконки 192/512/maskable и apple-touch-icon, theme-color и apple-метатеги, service worker sw.js с кэшированием статической оболочки и регистрация; /api/* и /last_reply.json не кэшируются. В Chromium проверена установимость: ошибок installability нет, SW активен и закэшировал оболочку.\n- Исправлен баг «пишу в чат — перекидывает в задачу»: восстановление фоновой задачи больше не вызывает applyMode и не переключает видимую вкладку.\n- Проверена вёрстка скриншотами на 360×780, 390×844, 768×1024 и 1280×900, а также состояние с открытой клавиатурой и мобильным меню: горизонтального переполнения и перекрытий нет.\n- Добавлены регрессионные тесты fintech_bot/test_web_ui.py (включая проверку планшетного брейкпоинта), проверка manifest.webmanifest и sw.js в scripts/verify-project.mjs, обновлён README.md. Все проверки scripts/verify-project.mjs и 106 Python-тестов проходят.\n- Других веток с ошибками в доступном клоне не оказалось — текущая ветка содержала прошлую частичную реализацию, она завершена и дополнена.",
+  "reply": "Исправлено расхождение FinAl Studio между немедленным редактированием через Pages Function и фоновым control.py:\n- В functions/api/final/action.js при ручном изменении заголовка, текста, рубрики или опроса теперь очищаются устаревшие поля верификатора (verifier_passed, verifier_errors, verifier_report, nli), qualityGate и ошибка quality_gate/publish_blocked — как это уже делалось в control.py. Исправленный пост больше не блокируется на публикации старым вердиктом проверки.\n- При редактировании только метаданных (например, source_urls) результаты проверки сохраняются.\n- Добавлен интеграционный Node-тест в fintech_bot/test_panel.py, который вызывает onRequestPost для edit_item с имитацией GitHub Contents API и проверяет оба сценария; обновлено описание в fintech_bot/README.md.\n- Все проверки scripts/verify-project.mjs пройдены (107 Python-тестов).",
   "changed_files": [
-    "README.md",
-    "assets/app.css",
-    "assets/panel.js",
-    "fintech_bot/test_web_ui.py",
-    "icons/apple-touch-icon.png",
-    "icons/favicon-32.png",
-    "icons/favicon.svg",
-    "icons/icon-192.png",
-    "icons/icon-512.png",
-    "icons/icon-maskable-512.png",
-    "index.html",
-    "manifest.webmanifest",
-    "scripts/verify-project.mjs",
-    "sw.js"
+    "fintech_bot/README.md",
+    "fintech_bot/test_panel.py",
+    "functions/api/final/action.js"
   ],
-  "note": "Вручную проверьте клавиатуру и установку PWA на реальных iOS/Android (в Chromium установимость уже проверена), а также отправку вопроса в «Чат» при незавершённой фоновой задаче — вкладка не должна переключаться.",
+  "note": "Можно вручную отредактировать заблокированный по quality_gate пост в FinAl Studio и убедиться, что после исправления текста кнопка публикации больше не блокируется старым verifier_passed=false.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "attemptsUsed": 2,
-  "runId": 52027615165,
-  "completedAt": "2026-12-27T00:14:29.087Z",
+  "attemptsUsed": 1,
+  "runId": 52093889088,
+  "completedAt": "2026-12-27T10:24:10.357Z",
   "selfImprove": true,
-  "source": "website-chat-system-change",
-  "branch": "openagent/self-improve-74dd09ab-26f3-4bd8-b0e3-0f20ae9915d3-2027615165-a1",
+  "source": "daily-schedule",
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-27-2093889088-a1",
   "verification": {
     "status": "passed",
     "summary": "Все проверки пройдены (4)",
@@ -40,34 +29,34 @@
         "status": "passed",
         "model": "opencode/deepseek-v4.1-flash-free",
         "checks": "Все проверки пройдены (4)",
-        "review": "> plan · deepseek-v4.1-flash-free"
+        "review": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; тайм…"
       }
     ],
     "checks": [
       {
         "name": "git diff --check",
         "ok": true,
-        "durationMs": 10
+        "durationMs": 5
       },
       {
-        "name": "node --check (18 файлов)",
+        "name": "node --check (19 файлов)",
         "ok": true,
-        "durationMs": 458
+        "durationMs": 472
       },
       {
         "name": "JSON/YAML конфигураций и workflows",
         "ok": true,
-        "durationMs": 93
+        "durationMs": 115
       },
       {
         "name": "python unittest (fintech_bot)",
         "ok": true,
-        "durationMs": 1909
+        "durationMs": 2136
       }
     ],
     "reviewer": {
       "verdict": "PASS",
-      "detail": "> plan · deepseek-v4.1-flash-free",
+      "detail": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; таймауты — не менее 600 с на реализацию и не менее 240 с на ревью.",
       "model": "opencode/deepseek-v4.1-flash-free"
     }
   }
