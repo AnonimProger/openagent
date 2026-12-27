@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-27T10:23:27.768Z",
+  "updatedAt": "2026-12-27T13:39:07.151732+00:00",
   "items": [
     {
       "id": "proposal-20261225-204929-5d2d",
@@ -822,13 +822,13 @@
     },
     {
       "id": "proposal-20261227-101643-effd",
-      "status": "queued",
+      "status": "published",
       "origin": "ai",
       "createdAt": "2026-12-27T10:10:13.085794+00:00",
-      "updatedAt": "2026-12-27T10:23:27.768Z",
+      "updatedAt": "2026-12-27T13:39:07.151732+00:00",
       "headline": "ИИ доверили график медсестёр",
-      "statusReason": "В очереди на 2026-12-27 11:30 UTC",
-      "decision_reason": "В очереди на 2026-12-27 11:30 UTC",
+      "statusReason": "Опубликовано вручную из панели",
+      "decision_reason": "Опубликовано вручную из панели",
       "post": {
         "should_post": true,
         "skip_reason": null,
@@ -927,6 +927,16 @@
           "at": "2026-12-27T10:23:27.768Z",
           "status": "queued",
           "reason": "В очереди на 2026-12-27 11:30 UTC"
+        },
+        {
+          "at": "2026-12-27T13:39:07.151732+00:00",
+          "status": "publishing",
+          "reason": "Запущена публикация из FinAl Studio"
+        },
+        {
+          "at": "2026-12-27T13:39:07.151732+00:00",
+          "status": "published",
+          "reason": "Опубликовано вручную из панели"
         }
       ],
       "slotKey": "2026-12-27:proposal-20261227-101643-effd",
@@ -938,22 +948,25 @@
       "scheduledLabel": "2026-12-27 11:30 UTC",
       "expiresAt": "2026-12-27T17:30:00.000Z",
       "queuedFrom": "ai",
-      "lastError": null
+      "lastError": null,
+      "publishedAt": "2026-12-27T13:39:07.151732+00:00",
+      "postId": "proposal-20261227-101643-effd",
+      "publishAttempts": 0
     }
   ],
   "settings": {},
   "diagnostics": {
     "last_publish": {
-      "at": "2026-12-27T10:18:33.744653+00:00",
-      "itemId": "proposal-20261227-101131-62fc",
+      "at": "2026-12-27T13:39:07.151732+00:00",
+      "itemId": "proposal-20261227-101643-effd",
       "ok": true,
       "status": "published",
       "channel": "main",
       "reason": "Опубликовано вручную из панели"
     },
     "counters": {
-      "published": 1
+      "published": 2
     },
-    "updatedAt": "2026-12-27T10:18:33.744653+00:00"
+    "updatedAt": "2026-12-27T13:39:07.151732+00:00"
   }
 }

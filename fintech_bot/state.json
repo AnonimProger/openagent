@@ -2,7 +2,8 @@
   "seenUrls": [
     "https://news.google.com/rss/articles/CBMi3wFBVV95cUxQenRVbHlCenhBY0dqbFFVX1N0bV9jXzBTUmE3UXRyN21PcFlBSG5CcUJnQU1tdklESnNia3JPR3VQbUdKcnpVbVFaUHBaSWZHQWI3WnhlMS1vOHlBYU4yckxsQXBfRElrSmk1N0h3dGFUdFhUd2lkZVZpeE5hdG0wWGRKMGxWSUlhZVBaVEZRbVhIUE1XcGlRYTROQ1VkckZxMkFubW1RVm01dFVTb0g1SHRScGFKc1JXUEVaYUVOWmE4QnVnN3dTa1RTSzg0cnE5eHVsVG9ld1hmSTVTUnVZ?oc=5",
     "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5",
-    "https://t.me/banksta/108506"
+    "https://t.me/banksta/108506",
+    "https://t.me/banksta/108502"
   ],
   "telegramLastIds": {
     "banksta": 108418,
@@ -65,10 +66,31 @@
       "visualFormat": "plain_text",
       "signalScore": null,
       "preview": "Конгресс США тонет в ИИ-законопроектах Число законодательных инициатив в Конгрессе резко выросло: ChatGPT и Claude начали массово генерировать законопроекты, пишет Axios. Юристы уже не успевают проверять документы и исправлять ошибки нейросетей. Механика простая: ИИ снизил цену черновика, но не цену ответственности. Правовая экспертиза осталась ручной, поэтому поток ИИ-заготовок упирается в пропус"
+    },
+    {
+      "id": "proposal-20261227-101643-effd",
+      "date": "2026-12-27T13:39:07.277594+00:00",
+      "publishedAt": "2026-12-27T13:39:07.277594+00:00",
+      "slotKey": "2026-12-27:proposal-20261227-101643-effd",
+      "slotLabel": "Ручной слот",
+      "status": "published",
+      "reason": "Опубликовано вручную из панели",
+      "origin": "panel_queue",
+      "channel": "main",
+      "rubric": "light_irony",
+      "topic_fingerprint": "ИИ сорвал график медсестёр",
+      "headline": "ИИ доверили график медсестёр",
+      "urls": [
+        "https://t.me/banksta/108502"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "plain_text",
+      "signalScore": null,
+      "preview": "ИИ доверили график медсестёр: результат предсказуем В больнице Флориды нейросеть расставляла смены. Алгоритму показалось нормальным назначить одной медсестре сразу множество пациентов и поставить длинную серию смен подряд. Опыт сотрудников он не учёл. Экономия на планировании обернулась переносом риска на тех, кто держит смену. Автоматизация без проверки усталости это не оптимизация, а перекладыва"
     }
   ],
-  "lastRunAt": "2026-12-27T10:18:33.832779+00:00",
-  "lastPublishedAt": "2026-12-27T10:18:33.832779+00:00",
+  "lastRunAt": "2026-12-27T13:39:07.277594+00:00",
+  "lastPublishedAt": "2026-12-27T13:39:07.277594+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
       "slotKey": "manual:proposal-20261225-204929-5d2d",
@@ -115,22 +137,45 @@
           "reason": "Опубликовано вручную из панели"
         }
       ]
+    },
+    "2026-12-27:proposal-20261227-101643-effd": {
+      "slotKey": "2026-12-27:proposal-20261227-101643-effd",
+      "label": "Ручной слот",
+      "kind": "main",
+      "rubric": "light_irony",
+      "scheduledFor": "2026-12-27T11:30:00.000Z",
+      "scheduledLabel": "2026-12-27 11:30 UTC",
+      "status": "published",
+      "reason": "Опубликовано вручную из панели",
+      "updatedAt": "2026-12-27T13:39:07.277594+00:00",
+      "origin": "panel_queue",
+      "channel": "main",
+      "postId": "proposal-20261227-101643-effd",
+      "headline": "ИИ доверили график медсестёр",
+      "visualFormat": "plain_text",
+      "history": [
+        {
+          "at": "2026-12-27T13:39:07.277594+00:00",
+          "status": "published",
+          "reason": "Опубликовано вручную из панели"
+        }
+      ]
     }
   },
   "diagnostics": {
     "last_publish": {
-      "at": "2026-12-27T10:18:33.832779+00:00",
+      "at": "2026-12-27T13:39:07.277594+00:00",
       "ok": true,
       "status": "published",
       "reason": "Опубликовано вручную из панели",
-      "origin": "panel_manual",
+      "origin": "panel_queue",
       "channel": "main",
-      "slotKey": "manual:proposal-20261227-101131-62fc",
-      "postId": "proposal-20261227-101131-62fc"
+      "slotKey": "2026-12-27:proposal-20261227-101643-effd",
+      "postId": "proposal-20261227-101643-effd"
     },
     "counters": {
-      "published": 1
+      "published": 2
     },
-    "updatedAt": "2026-12-27T10:18:33.832779+00:00"
+    "updatedAt": "2026-12-27T13:39:07.277594+00:00"
   }
 }
