@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-27T10:23:25.855Z",
+  "updatedAt": "2026-12-27T10:23:27.768Z",
   "items": [
     {
       "id": "proposal-20261225-204929-5d2d",
@@ -822,13 +822,13 @@
     },
     {
       "id": "proposal-20261227-101643-effd",
-      "status": "proposal",
+      "status": "queued",
       "origin": "ai",
       "createdAt": "2026-12-27T10:10:13.085794+00:00",
-      "updatedAt": "2026-12-27T10:23:25.855Z",
+      "updatedAt": "2026-12-27T10:23:27.768Z",
       "headline": "ИИ доверили график медсестёр",
-      "statusReason": "Отредактировано в FinAl Studio",
-      "decision_reason": "Отредактировано в FinAl Studio",
+      "statusReason": "В очереди на 2026-12-27 11:30 UTC",
+      "decision_reason": "В очереди на 2026-12-27 11:30 UTC",
       "post": {
         "should_post": true,
         "skip_reason": null,
@@ -922,8 +922,23 @@
           "at": "2026-12-27T10:23:25.855Z",
           "status": "proposal",
           "reason": "Отредактировано в FinAl Studio"
+        },
+        {
+          "at": "2026-12-27T10:23:27.768Z",
+          "status": "queued",
+          "reason": "В очереди на 2026-12-27 11:30 UTC"
         }
-      ]
+      ],
+      "slotKey": "2026-12-27:proposal-20261227-101643-effd",
+      "slotLabel": "Ручной слот",
+      "slotKind": "main",
+      "slotRubric": "light_irony",
+      "scheduledFor": "2026-12-27T11:30:00.000Z",
+      "scheduled_at": "2026-12-27T11:30:00.000Z",
+      "scheduledLabel": "2026-12-27 11:30 UTC",
+      "expiresAt": "2026-12-27T17:30:00.000Z",
+      "queuedFrom": "ai",
+      "lastError": null
     }
   ],
   "settings": {},
