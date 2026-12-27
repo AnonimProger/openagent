@@ -6,8 +6,8 @@
     "https://t.me/banksta/108502"
   ],
   "telegramLastIds": {
-    "banksta": 108418,
-    "markettwits": 398455,
+    "banksta": 108525,
+    "markettwits": 398505,
     "smartlab": 26,
     "mmi": 0,
     "addmeto": 6248
@@ -89,7 +89,7 @@
       "preview": "ИИ доверили график медсестёр: результат предсказуем В больнице Флориды нейросеть расставляла смены. Алгоритму показалось нормальным назначить одной медсестре сразу множество пациентов и поставить длинную серию смен подряд. Опыт сотрудников он не учёл. Экономия на планировании обернулась переносом риска на тех, кто держит смену. Автоматизация без проверки усталости это не оптимизация, а перекладыва"
     }
   ],
-  "lastRunAt": "2026-12-27T13:39:07.277594+00:00",
+  "lastRunAt": "2026-12-27T19:18:18.654987+00:00",
   "lastPublishedAt": "2026-12-27T13:39:07.277594+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
@@ -160,6 +160,27 @@
           "reason": "Опубликовано вручную из панели"
         }
       ]
+    },
+    "2026-12-27:sun_digest": {
+      "slotKey": "2026-12-27:sun_digest",
+      "label": "sun_digest",
+      "kind": "digest",
+      "rubric": "weekly_digest",
+      "scheduledFor": "2026-12-27T19:00:00+03:00",
+      "scheduledLabel": "2026-12-27 19:00 МСК",
+      "status": "skipped",
+      "reason": "verification_failed: UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER",
+      "updatedAt": "2026-12-27T19:18:18.654987+00:00",
+      "origin": "auto",
+      "channel": "main",
+      "headline": "verification_failed: UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER",
+      "history": [
+        {
+          "at": "2026-12-27T19:18:18.654987+00:00",
+          "status": "skipped",
+          "reason": "verification_failed: UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER"
+        }
+      ]
     }
   },
   "diagnostics": {
@@ -174,8 +195,19 @@
       "postId": "proposal-20261227-101643-effd"
     },
     "counters": {
-      "published": 2
+      "published": 2,
+      "skipped": 1
     },
-    "updatedAt": "2026-12-27T13:39:07.277594+00:00"
+    "updatedAt": "2026-12-27T19:18:18.654987+00:00",
+    "last_skip": {
+      "at": "2026-12-27T19:18:18.654987+00:00",
+      "ok": false,
+      "status": "skipped",
+      "reason": "verification_failed: UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER",
+      "origin": "auto",
+      "channel": "main",
+      "slotKey": "2026-12-27:sun_digest",
+      "postId": null
+    }
   }
 }
