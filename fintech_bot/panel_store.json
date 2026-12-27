@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-26T06:46:37.761Z",
+  "updatedAt": "2026-12-27T10:10:13.085794+00:00",
   "items": [
     {
       "id": "proposal-20261225-204929-5d2d",
@@ -393,6 +393,514 @@
       "expiresAt": "2026-12-28T11:45:00.000Z",
       "queuedFrom": null,
       "lastError": null
+    },
+    {
+      "id": "proposal-20261227-101131-62fc",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-27T10:10:13.085794+00:00",
+      "updatedAt": "2026-12-27T10:10:13.085794+00:00",
+      "headline": "Конгресс тонет в ИИ-законопроектах",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "should_post": true,
+        "rubric": "deep_signal",
+        "rubric_label": "РАЗБОР",
+        "topic_fingerprint": "Конгресс США и ИИ-законопроекты",
+        "source_urls": [
+          "https://t.me/banksta/108506"
+        ],
+        "cover": {
+          "headline": "Конгресс тонет в ИИ-законопроектах",
+          "subheadline": "Поток черновиков обгоняет ручную проверку юристов",
+          "kpis": [],
+          "chart": {
+            "enabled": false,
+            "title": "",
+            "labels": [],
+            "values": []
+          },
+          "image_prompt_en": "minimalist editorial illustration of legislative documents piling up in a marble hall while a small glowing AI cursor drafts another page, muted navy and ochre palette, no text"
+        },
+        "post_html": "<b>Конгресс США тонет в ИИ-законопроектах</b>\n\nЧисло законодательных инициатив в Конгрессе резко выросло: ChatGPT и Claude начали массово генерировать законопроекты, пишет Axios. Юристы уже не успевают проверять документы и исправлять ошибки нейросетей.\n\nМеханика простая: ИИ снизил цену черновика, но не цену ответственности. Правовая экспертиза осталась ручной, поэтому поток ИИ-заготовок упирается в пропускную способность проверки, а не в скорость генерации.\n\nВывод для команд: автоматизация ускоряет вход, но не контроль. Если проверку не перестроить под новый объём, экономия на черновиках превращается в очередь, ошибки и ручной разбор.\n\n<a href=\"https://t.me/banksta/108506\">Источник</a>\n#Разбор @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 0,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 663
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "visual_format": "plain_text",
+        "visual_reason": "deep_signal_fallback_plain"
+      },
+      "text": "Конгресс США тонет в ИИ-законопроектах Число законодательных инициатив в Конгрессе резко выросло: ChatGPT и Claude начали массово генерировать законопроекты, пишет Axios. Юристы уже не успевают проверять документы и исправлять ошибки нейросетей. Механика простая: ИИ снизил цену черновика, но не цену ответственности. Правовая экспертиза осталась ручной, поэтому поток ИИ-заготовок упирается в пропускную способность проверки, а не в скорость генерации. Вывод для команд: автоматизация ускоряет вход, но не контроль. Если проверку не перестроить под новый объём, экономия на черновиках превращается в очередь, ошибки и ручной разбор. Источник #Разбор @StonksFinAl",
+      "textPreview": "Конгресс США тонет в ИИ-законопроектах Число законодательных инициатив в Конгрессе резко выросло: ChatGPT и Claude начали массово генерировать законопроекты, пишет Axios. Юристы уже не успевают проверять документы и исправлять ошибки нейросетей. Механика простая: ИИ снизил цену черновика, но не цену ответственности. Правовая экспертиза осталась ручной, поэтому поток ИИ-заготовок упирается в пропус",
+      "media": {},
+      "rubric": "deep_signal",
+      "rubricLabel": "РАЗБОР",
+      "visualFormat": "plain_text",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://t.me/banksta/108506"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 0,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 663
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-27T10:10:13.085794+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
+    },
+    {
+      "id": "proposal-20261227-101337-64eb",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-27T10:10:13.085794+00:00",
+      "updatedAt": "2026-12-27T10:10:13.085794+00:00",
+      "headline": "ИИ-атаки на платёжный контур",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "rubric": "deep_signal",
+        "rubric_label": "РАЗБОР",
+        "should_post": true,
+        "skip_reason": null,
+        "topic_fingerprint": "ИИ-атаки на платёжные организации Китая",
+        "source_urls": [
+          "https://news.google.com/rss/articles/CBMimwFBVV95cUxOM2ZZckZiUXhtN1V3ZG5oUkx4RG5SaVJiaTJzZjN2RF9yT1lNMjNrbEozSHg2bzRfaVZlSU44TjI0N2cwZHZCeHNoQnZqMjZHTlZFYUlaU09mWlY4LTNZZHk3bHlLa3ltSWw4VHBneWRQbHIydmxQSWlIa0tpSk9Vc3BuNnhSakE0aXNHaGNPZGlTNlNENjcyb2cxYw?oc=5"
+        ],
+        "cover": {
+          "headline": "ИИ-атаки на платёжный контур",
+          "subheadline": "Волна атак на десятки платёжных организаций Китая",
+          "kpis": [],
+          "chart": {
+            "enabled": false,
+            "title": "",
+            "labels": [],
+            "values": []
+          },
+          "image_prompt_en": "minimalist editorial fintech illustration of payment network nodes hit by waves of cyberattacks, muted navy and amber palette, no text"
+        },
+        "post_html": "<b>ИИ-атаки на платёжный контур Китая</b>\n\nВолна ИИ-атак затронула десятки платёжных организаций Китая, пишет ForkLog. Генерация фишинга дешевеет, поэтому попыток больше, чем успевает разбирать служба безопасности.\n\nРасходы уходят от реакции на инцидент к постоянной проверке транзакций и антифроду. Платят банки, процессинг и клиенты: комиссиями, лимитами и задержками.\n\nВывод: защита платёжного контура становится переменной стоимостью транзакции, а не разовым ИТ-проектом.\n\n<a href=\"https://news.google.com/rss/articles/CBMimwFBVV95cUxOM2ZZckZiUXhtN1V3ZG5oUkx4RG5SaVJiaTJzZjN2RF9yT1lNMjNrbEozSHg2bzRfaVZlSU44TjI0N2cwZHZCeHNoQnZqMjZHTlZFYUlaU09mWlY4LTNZZHk3bHlLa3ltSWw4VHBneWRQbHIydmxQSWlIa0tpSk9Vc3BuNnhSakE0aXNHaGNPZGlTNlNENjcyb2cxYw?oc=5\">ForkLog</a>\n#Разбор #Финтех @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 0,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 502
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "visual_format": "plain_text",
+        "visual_reason": "deep_signal_fallback_plain"
+      },
+      "text": "ИИ-атаки на платёжный контур Китая Волна ИИ-атак затронула десятки платёжных организаций Китая, пишет ForkLog. Генерация фишинга дешевеет, поэтому попыток больше, чем успевает разбирать служба безопасности. Расходы уходят от реакции на инцидент к постоянной проверке транзакций и антифроду. Платят банки, процессинг и клиенты: комиссиями, лимитами и задержками. Вывод: защита платёжного контура становится переменной стоимостью транзакции, а не разовым ИТ-проектом. ForkLog #Разбор #Финтех @StonksFinAl",
+      "textPreview": "ИИ-атаки на платёжный контур Китая Волна ИИ-атак затронула десятки платёжных организаций Китая, пишет ForkLog. Генерация фишинга дешевеет, поэтому попыток больше, чем успевает разбирать служба безопасности. Расходы уходят от реакции на инцидент к постоянной проверке транзакций и антифроду. Платят банки, процессинг и клиенты: комиссиями, лимитами и задержками. Вывод: защита платёжного контура стано",
+      "media": {},
+      "rubric": "deep_signal",
+      "rubricLabel": "РАЗБОР",
+      "visualFormat": "plain_text",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://news.google.com/rss/articles/CBMimwFBVV95cUxOM2ZZckZiUXhtN1V3ZG5oUkx4RG5SaVJiaTJzZjN2RF9yT1lNMjNrbEozSHg2bzRfaVZlSU44TjI0N2cwZHZCeHNoQnZqMjZHTlZFYUlaU09mWlY4LTNZZHk3bHlLa3ltSWw4VHBneWRQbHIydmxQSWlIa0tpSk9Vc3BuNnhSakE0aXNHaGNPZGlTNlNENjcyb2cxYw?oc=5"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 0,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 502
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-27T10:10:13.085794+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
+    },
+    {
+      "id": "proposal-20261227-101524-43c0",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-27T10:10:13.085794+00:00",
+      "updatedAt": "2026-12-27T10:10:13.085794+00:00",
+      "headline": "Банки против S&P 500",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "should_post": true,
+        "skip_reason": null,
+        "rubric": "market_fintech",
+        "rubric_label": "ФИНТЕХ",
+        "topic_fingerprint": "Региональные банки США против S&P 500",
+        "source_urls": [
+          "https://news.google.com/rss/articles/CBMiywFBVV95cUxNZjR0UHpLV1R0S0x4Zl94eXBDWVBadFh0M0JWTHE2UFZhcm9IUFYwM05NODNWTk1EVmpqZk1LbW8zd0phRENLdlR5QVVHdHNBNkZFWGpiZ3NQMDBMUkhtcnVvcC1TVWpKWWUzeDJidy1QSW9ZdHJHSlNUYnNvLXJGT1B1cEhvLXhkc19kWjJrTTdVdDVoX2dmUEtLbWZFdWplV3V6aG5fc3UyU1FLM2FjeHFsVGNsTmNwQlBoNWVqd05FSURCcDhDRXRLQQ?oc=5"
+        ],
+        "cover": {
+          "headline": "Банки против S&P 500",
+          "subheadline": "KRE на минимуме за 20 лет",
+          "kpis": [
+            {
+              "value": "20 лет",
+              "label": "история KRE"
+            },
+            {
+              "value": "S&P 500",
+              "label": "бенчмарк"
+            }
+          ],
+          "chart": {
+            "enabled": false,
+            "title": "",
+            "labels": [],
+            "values": []
+          },
+          "image_prompt_en": "minimalist editorial fintech illustration of regional bank blocks trailing a rising market index, muted navy and amber palette, no text"
+        },
+        "post_html": "<b>Региональные банки США: худший угол</b>\n\nАкции региональных банков США вышли на слабейшую точку против S&P 500 за 20-летнюю историю KRE. Рынок закладывает больше премии за риск.\n\nМеханика простая. Региональные банки сидят на кредитном портфеле и чувствительны к ставке, фондированию и качеству займов. Рост резервов или сжатие маржи бьют по мультипликаторам быстрее отчётности. Для финтеха это дороже капитал: слабые банки осторожнее покупают технологии.\n\n<a href=\"https://news.google.com/rss/articles/CBMiywFBVV95cUxNZjR0UHpLV1R0S0x4Zl94eXBDWVBadFh0M0JWTHE2UFZhcm9IUFYwM05NODNWTk1EVmpqZk1LbW8zd0phRENLdlR5QVVHdHNBNkZFWGpiZ3NQMDBMUkhtcnVvcC1TVWpKWWUzeDJidy1QSW9ZdHJHSlNUYnNvLXJGT1B1cEhvLXhkc19kWjJrTTdVdDVoX2dmUEtLbWZFdWplV3V6aG5fc3UyU1FLM2FjeHFsVGNsTmNwQlBoNWVqd05FSURCcDhDRXRLQQ?oc=5\">Источник</a>\n#Финтех #Банки @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 6,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 485
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "visual_format": "kpi_card",
+        "visual_reason": "market_has_kpis"
+      },
+      "text": "Региональные банки США: худший угол Акции региональных банков США вышли на слабейшую точку против S&P 500 за 20-летнюю историю KRE. Рынок закладывает больше премии за риск. Механика простая. Региональные банки сидят на кредитном портфеле и чувствительны к ставке, фондированию и качеству займов. Рост резервов или сжатие маржи бьют по мультипликаторам быстрее отчётности. Для финтеха это дороже капитал: слабые банки осторожнее покупают технологии. Источник #Финтех #Банки @StonksFinAl",
+      "textPreview": "Региональные банки США: худший угол Акции региональных банков США вышли на слабейшую точку против S&P 500 за 20-летнюю историю KRE. Рынок закладывает больше премии за риск. Механика простая. Региональные банки сидят на кредитном портфеле и чувствительны к ставке, фондированию и качеству займов. Рост резервов или сжатие маржи бьют по мультипликаторам быстрее отчётности. Для финтеха это дороже капит",
+      "media": {},
+      "rubric": "market_fintech",
+      "rubricLabel": "ФИНТЕХ",
+      "visualFormat": "kpi_card",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://news.google.com/rss/articles/CBMiywFBVV95cUxNZjR0UHpLV1R0S0x4Zl94eXBDWVBadFh0M0JWTHE2UFZhcm9IUFYwM05NODNWTk1EVmpqZk1LbW8zd0phRENLdlR5QVVHdHNBNkZFWGpiZ3NQMDBMUkhtcnVvcC1TVWpKWWUzeDJidy1QSW9ZdHJHSlNUYnNvLXJGT1B1cEhvLXhkc19kWjJrTTdVdDVoX2dmUEtLbWZFdWplV3V6aG5fc3UyU1FLM2FjeHFsVGNsTmNwQlBoNWVqd05FSURCcDhDRXRLQQ?oc=5"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 6,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 485
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-27T10:10:13.085794+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
+    },
+    {
+      "id": "proposal-20261227-101607-d876",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-27T10:10:13.085794+00:00",
+      "updatedAt": "2026-12-27T10:10:13.085794+00:00",
+      "headline": "AI пишет законы пачками",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "should_post": true,
+        "skip_reason": null,
+        "rubric": "it_hype",
+        "rubric_label": "IT-ТРЕНД",
+        "topic_fingerprint": "ИИ-генерация законопроектов перегрузила Конгресс",
+        "source_urls": [
+          "https://t.me/banksta/108506"
+        ],
+        "cover": {
+          "headline": "AI пишет законы пачками",
+          "subheadline": "Юристы Конгресса не успевают проверять документы",
+          "kpis": [],
+          "chart": {
+            "enabled": false,
+            "title": "",
+            "labels": [],
+            "values": []
+          },
+          "image_prompt_en": "minimalist editorial illustration of towering stacks of legislative documents and a small review desk, muted blue and grey palette, no text"
+        },
+        "post_html": "<b>Конгресс тонет в AI-законопроектах</b>\n\nChatGPT и Claude начали массово генерировать законопроекты в США: юристы Конгресса не успевают вычитывать документы и исправлять ошибки нейросетей, пишет Axios. Число инициатив за восемь лет резко выросло, и поток продолжает расти.\n\nМеханика простая: модель пишет черновик почти бесплатно, но проверка, юридическая сверка и исправление ошибок остаются ручным трудом. Узкое место смещается из генерации в верификацию.\n\nДля IT это знакомый паттерн: дешевый синтез текста упирается в стоимость контроля качества. Преимущество получают те, кто строит аудит, трассировку и проверку выводов моделей.\n\n<a href=\"https://t.me/banksta/108506\">Источник</a>\n#ITтренд @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 0,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 657
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "visual_format": "plain_text",
+        "visual_reason": "it_hype_fallback_plain"
+      },
+      "text": "Конгресс тонет в AI-законопроектах ChatGPT и Claude начали массово генерировать законопроекты в США: юристы Конгресса не успевают вычитывать документы и исправлять ошибки нейросетей, пишет Axios. Число инициатив за восемь лет резко выросло, и поток продолжает расти. Механика простая: модель пишет черновик почти бесплатно, но проверка, юридическая сверка и исправление ошибок остаются ручным трудом. Узкое место смещается из генерации в верификацию. Для IT это знакомый паттерн: дешевый синтез текста упирается в стоимость контроля качества. Преимущество получают те, кто строит аудит, трассировку и проверку выводов моделей. Источник #ITтренд @StonksFinAl",
+      "textPreview": "Конгресс тонет в AI-законопроектах ChatGPT и Claude начали массово генерировать законопроекты в США: юристы Конгресса не успевают вычитывать документы и исправлять ошибки нейросетей, пишет Axios. Число инициатив за восемь лет резко выросло, и поток продолжает расти. Механика простая: модель пишет черновик почти бесплатно, но проверка, юридическая сверка и исправление ошибок остаются ручным трудом.",
+      "media": {},
+      "rubric": "it_hype",
+      "rubricLabel": "IT-ТРЕНД",
+      "visualFormat": "plain_text",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://t.me/banksta/108506"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 0,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 657
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-27T10:10:13.085794+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
+    },
+    {
+      "id": "proposal-20261227-101643-effd",
+      "status": "proposal",
+      "origin": "ai",
+      "createdAt": "2026-12-27T10:10:13.085794+00:00",
+      "updatedAt": "2026-12-27T10:10:13.085794+00:00",
+      "headline": "ИИ доверили график медсестёр",
+      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "post": {
+        "should_post": true,
+        "skip_reason": null,
+        "rubric": "light_irony",
+        "rubric_label": "ИРОНИЯ",
+        "topic_fingerprint": "ИИ сорвал график медсестёр",
+        "source_urls": [
+          "https://t.me/banksta/108502"
+        ],
+        "cover": {
+          "headline": "ИИ доверили график медсестёр",
+          "subheadline": "Алгоритм не учёл опыт сотрудников",
+          "kpis": [],
+          "chart": {
+            "enabled": false,
+            "title": "",
+            "labels": [],
+            "values": []
+          },
+          "image_prompt_en": "minimalist editorial illustration of chaotic hospital shift scheduling, no text"
+        },
+        "post_html": "<b>ИИ доверили график медсестёр: результат предсказуем</b>\n\nВ больнице Флориды нейросеть расставляла смены. Алгоритму показалось нормальным назначить одной медсестре сразу множество пациентов и поставить длинную серию смен подряд. Опыт сотрудников он не учёл.\n\nЭкономия на планировании обернулась переносом риска на тех, кто держит смену. Автоматизация без проверки усталости это не оптимизация, а перекладывание ответственности.\n\n<a href=\"https://t.me/banksta/108502\">Источник</a>\n#Ирония @StonksFinAl",
+        "modelUsed": "opencode/deepseek-v4.1-flash-free",
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        },
+        "verifier_passed": true,
+        "verifier_errors": [],
+        "verifier_report": {
+          "passed": true,
+          "errors": [],
+          "warnings": [],
+          "grounding": {
+            "checked": 0,
+            "ungrounded": []
+          },
+          "style": {
+            "plain_length": 450
+          },
+          "nli": {
+            "verdict": "nli_skipped",
+            "skipped": true,
+            "passed": true,
+            "reason": "not_required"
+          }
+        },
+        "visual_format": "plain_text",
+        "visual_reason": "irony_is_always_plain_text"
+      },
+      "text": "ИИ доверили график медсестёр: результат предсказуем В больнице Флориды нейросеть расставляла смены. Алгоритму показалось нормальным назначить одной медсестре сразу множество пациентов и поставить длинную серию смен подряд. Опыт сотрудников он не учёл. Экономия на планировании обернулась переносом риска на тех, кто держит смену. Автоматизация без проверки усталости это не оптимизация, а перекладывание ответственности. Источник #Ирония @StonksFinAl",
+      "textPreview": "ИИ доверили график медсестёр: результат предсказуем В больнице Флориды нейросеть расставляла смены. Алгоритму показалось нормальным назначить одной медсестре сразу множество пациентов и поставить длинную серию смен подряд. Опыт сотрудников он не учёл. Экономия на планировании обернулась переносом риска на тех, кто держит смену. Автоматизация без проверки усталости это не оптимизация, а перекладыва",
+      "media": {},
+      "rubric": "light_irony",
+      "rubricLabel": "ИРОНИЯ",
+      "visualFormat": "plain_text",
+      "signalScore": null,
+      "sourceUrls": [
+        "https://t.me/banksta/108502"
+      ],
+      "rationale": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "signal_breakdown": null,
+      "verifier_report": {
+        "passed": true,
+        "errors": [],
+        "warnings": [],
+        "grounding": {
+          "checked": 0,
+          "ungrounded": []
+        },
+        "style": {
+          "plain_length": 450
+        },
+        "nli": {
+          "verdict": "nli_skipped",
+          "skipped": true,
+          "passed": true,
+          "reason": "not_required"
+        }
+      },
+      "history": [
+        {
+          "at": "2026-12-27T10:10:13.085794+00:00",
+          "status": "proposal",
+          "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        }
+      ]
     }
   ],
   "settings": {}
