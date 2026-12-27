@@ -190,7 +190,9 @@ if ('serviceWorker' in navigator) {
       }
 
       function isPhoneViewport() {
-        return Boolean(window.matchMedia && window.matchMedia('(max-width: 760px)').matches);
+        // The compact full-screen agent layout is shared by phones and
+        // portrait tablets (the app shell switches at 900px as well).
+        return Boolean(window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
       }
 
       function isEditableElement(el) {

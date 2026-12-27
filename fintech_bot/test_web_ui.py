@@ -72,9 +72,12 @@ class WebUiAndPwaTests(unittest.TestCase):
         self.assertIn("body.agent-keyboard-open .agent-foot", css)
         self.assertIn(".mobile-picker-switch", css)
         self.assertIn("data-mobile-section=\"agents\"", css)
-        # Nested picker scroll and touch resize handles must be disabled on phones.
+        # The compact single-scroll sheet is shared by phones and tablets.
+        self.assertRegex(css, r"(?s)\.agent-panel\s*\{[^}]*top:\s*var\(--agent-vv-top")
         self.assertIn(".agent-sheet-body .model-picker-resize-top", css)
         self.assertIn(".agent-sheet-body > * { flex: none; }", css)
+        panel_source = (ROOT / "assets" / "panel.js").read_text(encoding="utf-8")
+        self.assertIn("max-width: 900px", panel_source)
 
     def test_restored_background_task_does_not_switch_visible_mode(self) -> None:
         panel = (ROOT / "assets" / "panel.js").read_text(encoding="utf-8")
