@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-27T10:10:13.085794+00:00",
+  "updatedAt": "2026-12-27T10:18:33.744653+00:00",
   "items": [
     {
       "id": "proposal-20261225-204929-5d2d",
@@ -396,13 +396,13 @@
     },
     {
       "id": "proposal-20261227-101131-62fc",
-      "status": "proposal",
+      "status": "published",
       "origin": "ai",
       "createdAt": "2026-12-27T10:10:13.085794+00:00",
-      "updatedAt": "2026-12-27T10:10:13.085794+00:00",
+      "updatedAt": "2026-12-27T10:18:33.744653+00:00",
       "headline": "Конгресс тонет в ИИ-законопроектах",
-      "statusReason": "Предложение сгенерировано нейросетью по свежим источникам.",
-      "decision_reason": "Предложение сгенерировано нейросетью по свежим источникам.",
+      "statusReason": "Опубликовано вручную из панели",
+      "decision_reason": "Опубликовано вручную из панели",
       "post": {
         "should_post": true,
         "rubric": "deep_signal",
@@ -490,8 +490,26 @@
           "at": "2026-12-27T10:10:13.085794+00:00",
           "status": "proposal",
           "reason": "Предложение сгенерировано нейросетью по свежим источникам."
+        },
+        {
+          "at": "2026-12-27T10:18:33.744653+00:00",
+          "status": "publishing",
+          "reason": "Запущена публикация из FinAl Studio"
+        },
+        {
+          "at": "2026-12-27T10:18:33.744653+00:00",
+          "status": "published",
+          "reason": "Опубликовано вручную из панели"
         }
-      ]
+      ],
+      "slotKey": "manual:proposal-20261227-101131-62fc",
+      "slotLabel": "Пост из панели",
+      "slotKind": "main",
+      "scheduledLabel": "Ручная публикация",
+      "publishedAt": "2026-12-27T10:18:33.744653+00:00",
+      "postId": "proposal-20261227-101131-62fc",
+      "lastError": null,
+      "publishAttempts": 0
     },
     {
       "id": "proposal-20261227-101337-64eb",
@@ -903,5 +921,19 @@
       ]
     }
   ],
-  "settings": {}
+  "settings": {},
+  "diagnostics": {
+    "last_publish": {
+      "at": "2026-12-27T10:18:33.744653+00:00",
+      "itemId": "proposal-20261227-101131-62fc",
+      "ok": true,
+      "status": "published",
+      "channel": "main",
+      "reason": "Опубликовано вручную из панели"
+    },
+    "counters": {
+      "published": 1
+    },
+    "updatedAt": "2026-12-27T10:18:33.744653+00:00"
+  }
 }

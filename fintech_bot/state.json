@@ -1,7 +1,8 @@
 {
   "seenUrls": [
     "https://news.google.com/rss/articles/CBMi3wFBVV95cUxQenRVbHlCenhBY0dqbFFVX1N0bV9jXzBTUmE3UXRyN21PcFlBSG5CcUJnQU1tdklESnNia3JPR3VQbUdKcnpVbVFaUHBaSWZHQWI3WnhlMS1vOHlBYU4yckxsQXBfRElrSmk1N0h3dGFUdFhUd2lkZVZpeE5hdG0wWGRKMGxWSUlhZVBaVEZRbVhIUE1XcGlRYTROQ1VkckZxMkFubW1RVm01dFVTb0g1SHRScGFKc1JXUEVaYUVOWmE4QnVnN3dTa1RTSzg0cnE5eHVsVG9ld1hmSTVTUnVZ?oc=5",
-    "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5"
+    "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5",
+    "https://t.me/banksta/108506"
   ],
   "telegramLastIds": {
     "banksta": 108418,
@@ -43,10 +44,31 @@
       "visualFormat": "image_chart",
       "signalScore": null,
       "preview": "Сбер включил крипту, но закрыл выход В «Сбербанк Онлайн» запущена покупка биткоина и эфира. Вывод запрещён: клиент получает позицию в приложении, но не может отправить активы на внешний кошелёк. Это закрытый контур, а не открытый кастоди. Банк держит актив у себя, зарабатывает на спреде и комиссии, а внешний вывод отсечён. Клиент ставит на BTC и ETH, но не управляет активом. Сигнал рынку: спрос на"
+    },
+    {
+      "id": "proposal-20261227-101131-62fc",
+      "date": "2026-12-27T10:18:33.832779+00:00",
+      "publishedAt": "2026-12-27T10:18:33.832779+00:00",
+      "slotKey": "manual:proposal-20261227-101131-62fc",
+      "slotLabel": "Пост из панели",
+      "status": "published",
+      "reason": "Опубликовано вручную из панели",
+      "origin": "panel_manual",
+      "channel": "main",
+      "rubric": "deep_signal",
+      "topic_fingerprint": "Конгресс США и ИИ-законопроекты",
+      "headline": "Конгресс тонет в ИИ-законопроектах",
+      "urls": [
+        "https://t.me/banksta/108506"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "plain_text",
+      "signalScore": null,
+      "preview": "Конгресс США тонет в ИИ-законопроектах Число законодательных инициатив в Конгрессе резко выросло: ChatGPT и Claude начали массово генерировать законопроекты, пишет Axios. Юристы уже не успевают проверять документы и исправлять ошибки нейросетей. Механика простая: ИИ снизил цену черновика, но не цену ответственности. Правовая экспертиза осталась ручной, поэтому поток ИИ-заготовок упирается в пропус"
     }
   ],
-  "lastRunAt": "2026-12-25T21:02:13.090897+00:00",
-  "lastPublishedAt": "2026-12-25T21:02:13.090897+00:00",
+  "lastRunAt": "2026-12-27T10:18:33.832779+00:00",
+  "lastPublishedAt": "2026-12-27T10:18:33.832779+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
       "slotKey": "manual:proposal-20261225-204929-5d2d",
@@ -70,6 +92,45 @@
           "reason": "Опубликовано вручную из панели"
         }
       ]
+    },
+    "manual:proposal-20261227-101131-62fc": {
+      "slotKey": "manual:proposal-20261227-101131-62fc",
+      "label": "Пост из панели",
+      "kind": "main",
+      "rubric": "deep_signal",
+      "scheduledFor": null,
+      "scheduledLabel": "Ручная публикация",
+      "status": "published",
+      "reason": "Опубликовано вручную из панели",
+      "updatedAt": "2026-12-27T10:18:33.832779+00:00",
+      "origin": "panel_manual",
+      "channel": "main",
+      "postId": "proposal-20261227-101131-62fc",
+      "headline": "Конгресс тонет в ИИ-законопроектах",
+      "visualFormat": "plain_text",
+      "history": [
+        {
+          "at": "2026-12-27T10:18:33.832779+00:00",
+          "status": "published",
+          "reason": "Опубликовано вручную из панели"
+        }
+      ]
     }
+  },
+  "diagnostics": {
+    "last_publish": {
+      "at": "2026-12-27T10:18:33.832779+00:00",
+      "ok": true,
+      "status": "published",
+      "reason": "Опубликовано вручную из панели",
+      "origin": "panel_manual",
+      "channel": "main",
+      "slotKey": "manual:proposal-20261227-101131-62fc",
+      "postId": "proposal-20261227-101131-62fc"
+    },
+    "counters": {
+      "published": 1
+    },
+    "updatedAt": "2026-12-27T10:18:33.832779+00:00"
   }
 }
