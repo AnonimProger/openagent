@@ -1,63 +1,21 @@
 {
-  "id": "daily-self-improve-2026-12-27",
+  "id": "078e18b6-3431-42ac-9e8f-6d9ca34d6920",
   "mode": "edit",
   "status": "ok",
-  "reply": "Исправлено расхождение FinAl Studio между немедленным редактированием через Pages Function и фоновым control.py:\n- В functions/api/final/action.js при ручном изменении заголовка, текста, рубрики или опроса теперь очищаются устаревшие поля верификатора (verifier_passed, verifier_errors, verifier_report, nli), qualityGate и ошибка quality_gate/publish_blocked — как это уже делалось в control.py. Исправленный пост больше не блокируется на публикации старым вердиктом проверки.\n- При редактировании только метаданных (например, source_urls) результаты проверки сохраняются.\n- Добавлен интеграционный Node-тест в fintech_bot/test_panel.py, который вызывает onRequestPost для edit_item с имитацией GitHub Contents API и проверяет оба сценария; обновлено описание в fintech_bot/README.md.\n- Все проверки scripts/verify-project.mjs пройдены (107 Python-тестов).",
+  "reply": "Исправлено отображение текста постов в карточках веб-интерфейса FinAl Studio:\n- В assets/panel.js текст поста по-прежнему показывается сокращённым до 340 символов с многоточием, но для длинных постов добавлена кнопка «Раскрыть текст» / «Свернуть текст» (aria-expanded). При раскрытии отображается полный item.text, состояние раскрытия сохраняется при автообновлении панели и сбрасывается при выходе из сессии; поиск поста для переключения работает и для очереди.\n- В assets/app.css добавлен стиль кнопки переключения (.final-text-toggle).\n- В fintech_bot/test_panel.py добавлен регрессионный тест на наличие механики раскрытия текста и отсутствие жёсткой обрезки без кнопки.\n- В fintech_bot/README.md обновлено описание UI.\n- Все проверки scripts/verify-project.mjs пройдены (108 Python-тестов).",
   "changed_files": [
+    "assets/app.css",
+    "assets/panel.js",
     "fintech_bot/README.md",
-    "fintech_bot/test_panel.py",
-    "functions/api/final/action.js"
+    "fintech_bot/test_panel.py"
   ],
-  "note": "Можно вручную отредактировать заблокированный по quality_gate пост в FinAl Studio и убедиться, что после исправления текста кнопка публикации больше не блокируется старым verifier_passed=false.",
+  "note": "Проверить вручную на страницах «Предложения» и «Очередь»: у длинного поста видна кнопка «Раскрыть текст», после нажатия показывается полный текст и кнопка «Свернуть текст»; раскрытие не сбрасывается после автообновления.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 52093889088,
-  "completedAt": "2026-12-27T10:24:10.357Z",
+  "runId": 52104205600,
+  "completedAt": "2026-12-27T11:53:01.107Z",
   "selfImprove": true,
-  "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2026-12-27-2093889088-a1",
-  "verification": {
-    "status": "passed",
-    "summary": "Все проверки пройдены (4)",
-    "rounds": 1,
-    "fixRoundsUsed": 0,
-    "iterations": [
-      {
-        "round": 1,
-        "stage": "testing",
-        "status": "passed",
-        "model": "opencode/deepseek-v4.1-flash-free",
-        "checks": "Все проверки пройдены (4)",
-        "review": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; тайм…"
-      }
-    ],
-    "checks": [
-      {
-        "name": "git diff --check",
-        "ok": true,
-        "durationMs": 5
-      },
-      {
-        "name": "node --check (19 файлов)",
-        "ok": true,
-        "durationMs": 472
-      },
-      {
-        "name": "JSON/YAML конфигураций и workflows",
-        "ok": true,
-        "durationMs": 115
-      },
-      {
-        "name": "python unittest (fintech_bot)",
-        "ok": true,
-        "durationMs": 2136
-      }
-    ],
-    "reviewer": {
-      "verdict": "PASS",
-      "detail": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; таймауты — не менее 600 с на реализацию и не менее 240 с на ревью.",
-      "model": "opencode/deepseek-v4.1-flash-free"
-    }
-  }
+  "source": "website-chat-system-change",
+  "branch": "openagent/self-improve-078e18b6-3431-42ac-9e8f-6d9ca34d6920-2104205600-a1"
 }

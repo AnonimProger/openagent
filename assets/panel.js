@@ -5209,6 +5209,7 @@ if ('serviceWorker' in navigator) {
     runsTimer: null,
     proposalFilter: 'all',
     historyFilter: 'all',
+    expandedTextItems: new Set(),
     composer: {
       itemId: null,
       loadedKey: null,
@@ -5347,6 +5348,7 @@ if ('serviceWorker' in navigator) {
     state.summary = null;
     state.runs = [];
     state.pendingRuns = [];
+    state.expandedTextItems = new Set();
     state.composer = { itemId: null, loadedKey: null, dirty: false, media: null, busy: false };
     closePendingTimer();
     clearFinalDom();
@@ -5575,6 +5577,42 @@ if ('serviceWorker' in navigator) {
     )).join('');
   }
 
+  const ITEM_TEXT_PREVIEW_LIMIT = 340;
+
+  function truncateItemText(text) {
+    const value = String(text || '');
+    if (value.length <= ITEM_TEXT_PREVIEW_LIMIT) return value;
+    return `${value.slice(0, ITEM_TEXT_PREVIEW_LIMIT).trimEnd()}…`;
+  }
+
+  function itemTextHtml(item) {
+    const fullText = String(item.text || item.textPreview || '');
+    if (!fullText.trim()) return '';
+    const expanded = Boolean(item.id && state.expandedTextItems.has(item.id));
+    const isLong = fullText.length > ITEM_TEXT_PREVIEW_LIMIT;
+    const shown = isLong && !expanded ? truncateItemText(fullText) : fullText;
+    if (!isLong) return `<div class="final-item-text">${escapeHtml(shown)}</div>`;
+    return `<div class="final-item-text">${escapeHtml(shown)}</div>
+      <button class="final-btn is-small is-ghost final-text-toggle" type="button" data-final-toggle-text="${escapeHtml(item.id)}" aria-expanded="${expanded ? 'true' : 'false'}">${expanded ? 'Свернуть текст' : 'Раскрыть текст'}</button>`;
+  }
+
+  function toggleItemText(button) {
+    const itemId = button.getAttribute('data-final-toggle-text');
+    if (!itemId) return;
+    const expanding = !state.expandedTextItems.has(itemId);
+    if (expanding) state.expandedTextItems.add(itemId);
+    else state.expandedTextItems.delete(itemId);
+    const item = findItem(itemId);
+    const fullText = item ? String(item.text || item.textPreview || '') : '';
+    const card = button.closest('.final-item');
+    const textEl = card ? card.querySelector('.final-item-text') : null;
+    if (textEl && fullText) {
+      textEl.textContent = expanding ? fullText : truncateItemText(fullText);
+    }
+    button.textContent = expanding ? 'Свернуть текст' : 'Раскрыть текст';
+    button.setAttribute('aria-expanded', expanding ? 'true' : 'false');
+  }
+
   function itemCard(item, options) {
     const opts = options || {};
     const status = item.status || 'proposal';
@@ -5613,7 +5651,6 @@ if ('serviceWorker' in navigator) {
     if (canRemove) {
       actions.push(`<button class="final-btn is-small is-danger" type="button" data-final-action="remove_item" data-item-id="${escapeHtml(item.id)}">Удалить</button>`);
     }
-    const text = String(item.text || item.textPreview || '').slice(0, 340);
     const lastError = String(item.lastError || '').trim();
     const attempts = Number(item.publishAttempts || 0) || 0;
     const queueState = String(item.queueState || '').trim();
@@ -5638,7 +5675,7 @@ if ('serviceWorker' in navigator) {
         <span class="final-hint">${escapeHtml(fmtDate(item.updatedAt || item.createdAt))}</span>
       </div>
       ${item.scheduledLabel || item.slotKey ? `<div class="final-item-meta"><span class="final-chip is-square">Слот: ${escapeHtml(item.scheduledLabel || item.slotKey)}</span>${item.slotKey ? `<span class="final-hint">${escapeHtml(item.slotKey)}</span>` : ''}</div>` : ''}
-      ${text ? `<div class="final-item-text">${escapeHtml(text)}</div>` : ''}
+      ${itemTextHtml(item)}
       ${mediaHtml(item)}
       <div class="final-reason ${lastError ? 'is-error' : ''}"><strong>Причина решения:</strong> ${escapeHtml(reasonText || '—')}</div>
       ${queueReason && queueReason !== reasonText ? `<div class="final-reason"><strong>Очередь:</strong> ${escapeHtml(queueReason)}</div>` : ''}
@@ -5898,8 +5935,14 @@ if ('serviceWorker' in navigator) {
 
   /* ---------- Composer / editor ---------- */
   function findItem(itemId) {
-    if (!itemId || !state.summary || !Array.isArray(state.summary.items)) return null;
-    return state.summary.items.find((item) => item && item.id === itemId) || null;
+    if (!itemId || !state.summary) return null;
+    const pools = [state.summary.items, state.summary.queue];
+    for (const pool of pools) {
+      if (!Array.isArray(pool)) continue;
+      const found = pool.find((item) => item && item.id === itemId);
+      if (found) return found;
+    }
+    return null;
   }
 
   function setSelectValue(select, value) {
@@ -6559,6 +6602,12 @@ if ('serviceWorker' in navigator) {
   }
 
   function onDocumentClick(event) {
+    const textToggle = event.target && event.target.closest ? event.target.closest('[data-final-toggle-text]') : null;
+    if (textToggle) {
+      event.preventDefault();
+      toggleItemText(textToggle);
+      return;
+    }
     const button = event.target && event.target.closest ? event.target.closest('[data-final-action]') : null;
     if (!button || button.disabled) return;
     event.preventDefault();
