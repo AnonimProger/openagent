@@ -14,8 +14,51 @@
   "agent": "build",
   "attemptsUsed": 2,
   "runId": 52286241052,
-  "completedAt": "2026-12-28T11:37:04.112Z",
+  "completedAt": "2026-12-28T11:38:21.642Z",
   "selfImprove": true,
   "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2026-12-28-2286241052-a1"
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-28-2286241052-a1",
+  "verification": {
+    "status": "passed",
+    "summary": "Все проверки пройдены (4)",
+    "rounds": 1,
+    "fixRoundsUsed": 0,
+    "iterations": [
+      {
+        "round": 1,
+        "stage": "testing",
+        "status": "passed",
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "checks": "Все проверки пройдены (4)",
+        "review": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; тайм…"
+      }
+    ],
+    "checks": [
+      {
+        "name": "git diff --check",
+        "ok": true,
+        "durationMs": 5
+      },
+      {
+        "name": "node --check (19 файлов)",
+        "ok": true,
+        "durationMs": 419
+      },
+      {
+        "name": "JSON/YAML конфигураций и workflows",
+        "ok": true,
+        "durationMs": 80
+      },
+      {
+        "name": "python unittest (fintech_bot)",
+        "ok": true,
+        "durationMs": 1659
+      }
+    ],
+    "reviewer": {
+      "verdict": "PASS",
+      "detail": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; таймауты — не менее 600 с на реализацию и не менее 240 с на ревью.",
+      "model": "opencode/deepseek-v4.1-flash-free"
+    }
+  }
 }
