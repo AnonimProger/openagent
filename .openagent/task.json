@@ -6,15 +6,18 @@
   "mode": "edit",
   "selfImprove": true,
   "prompt": "",
-  "status": "running",
+  "status": "failed",
   "attempts": 1,
   "continuations": 0,
   "maxContinuations": 3,
   "runId": 52286241052,
   "createdAt": "2026-12-28T11:33:49.813Z",
-  "updatedAt": "2026-12-28T11:33:49.813Z",
+  "updatedAt": "2026-12-28T11:34:01.643Z",
   "lastAttemptAt": "2026-12-28T11:33:49.813Z",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "source": "daily-schedule"
+  "source": "daily-schedule",
+  "lastFailedAt": "2026-12-28T11:34:01.643Z",
+  "lastErrorType": "rate_limit",
+  "lastError": "\u001b[0m > build · hy4-flash-free \u001b[91m\u001b[1mError: \u001b[0mFree usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models."
 }
