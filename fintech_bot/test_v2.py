@@ -164,6 +164,116 @@ class VerifierTests(unittest.TestCase):
         codes = [e["code"] for e in result["errors"]]
         self.assertIn("UNGROUNDED_NUMBER", codes)
 
+    def test_numbered_list_markers_are_not_factual_numbers(self):
+        values = [
+            item["value"]
+            for item in verifier.extract_numbers("<p>1. Ставка 14%</p><p>2. Выручка 12,4 млрд</p>")
+        ]
+        self.assertEqual(values, [14.0, 12.4e9])
+
+        post = {
+            "should_post": True,
+            "rubric": "weekly_digest",
+            "source_urls": ["https://cbr.ru/press/1"],
+            "post_html": (
+                "<b>ДАЙДЖЕСТ НЕДЕЛИ</b>\n\n"
+                "1. Банк России сохранил ключевую ставку на уровне 14,00% годовых.\n"
+                "2. Выручка компаний выросла до 12,4 млрд рублей за квартал.\n"
+                "3. Подробности и новые решения регулятора читайте в полном разборе недели.\n\n"
+                '<a href="https://cbr.ru/press/1">Источник</a> #Финтех @StonksFinAl'
+            ),
+            "cover": {
+                "headline": "Дайджест недели",
+                "subheadline": "",
+                "kpis": [],
+                "chart": {"enabled": False, "title": "", "labels": [], "values": []},
+            },
+        }
+        result = verifier.verify_post(post, self.source, None, load_config())
+        self.assertTrue(result["passed"], result["errors"])
+        self.assertEqual(result["grounding"]["checked"], 2)
+
+        fabricated = dict(post)
+        fabricated["post_html"] = post["post_html"].replace("12,4 млрд", "99,9 млрд")
+        failed = verifier.verify_post(fabricated, self.source, None, load_config())
+        self.assertFalse(failed["passed"])
+        self.assertIn("UNGROUNDED_NUMBER", [e["code"] for e in failed["errors"]])
+
+    def test_generation_grounds_numbers_from_prompt_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            candidates = root / "candidates.json"
+            output = root / "post.json"
+            candidates.write_text(
+                json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "title": "ЦБ сохранил ставку на уровне 14%",
+                                "summary": "Банк России сохранил ключевую ставку 14% годовых.",
+                                "url": "https://cbr.ru/press/1",
+                                "source": "ЦБ РФ пресс-релизы",
+                                "source_type": "rss",
+                                "topic": "fintech",
+                            }
+                        ],
+                        "clusters": [],
+                        "maxSignalScore": 80,
+                        "signalGatePassed": True,
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            generated = {
+                "should_post": True,
+                "rubric": "weekly_digest",
+                "rubric_label": "ДАЙДЖЕСТ",
+                "topic_fingerprint": "Дайджест недели",
+                "source_urls": ["https://cbr.ru/press/1"],
+                "post_html": (
+                    "<b>ДАЙДЖЕСТ НЕДЕЛИ</b>\n\n"
+                    "1. Банк России сохранил ключевую ставку на уровне 14,00% годовых и подтвердил курс на сдерживание инфляции.\n"
+                    "2. Игроки рынка ждут новых решений регулятора и готовятся к пересмотру ставок по кредитам и депозитам.\n"
+                    "3. Подробности недели читайте в карточках и в полном разборе.\n\n"
+                    '<a href="https://cbr.ru/press/1">Источник</a> #Финтех @StonksFinAl'
+                ),
+                "cover": {
+                    "headline": "Дайджест недели",
+                    "subheadline": "",
+                    "kpis": [],
+                    "chart": {"enabled": False, "title": "", "labels": [], "values": []},
+                    "image_prompt_en": "",
+                },
+            }
+            argv = [
+                "generate_post.py",
+                "--candidates",
+                str(candidates),
+                "--output",
+                str(output),
+                "--config",
+                str(BOT_DIR / "config.json"),
+                "--state",
+                str(root / "state.json"),
+                "--offline-context",
+            ]
+            with mock.patch.dict(
+                "os.environ",
+                {"GITHUB_EVENT_NAME": "workflow_dispatch", "FINAL_SLOT_KIND": "digest"},
+                clear=True,
+            ), mock.patch.object(sys, "argv", argv), mock.patch.object(
+                generate_post,
+                "generate_with_backend",
+                return_value=(generated, "opencode/test", ""),
+            ):
+                code = generate_post.main()
+            self.assertEqual(code, 0)
+            payload = json.loads(output.read_text(encoding="utf-8"))
+            self.assertTrue(payload.get("should_post"), payload)
+            self.assertTrue(payload.get("verifier_passed"))
+            self.assertEqual(payload.get("verifier_report", {}).get("errors"), [])
+
     def test_slop_and_markdown_blocked(self):
         post = {
             "should_post": True,

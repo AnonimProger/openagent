@@ -261,15 +261,13 @@ def normalize_special_rubrics(
     return data
 
 
-def build_prompt(
-    editorial: str,
-    candidates_payload: Dict[str, Any],
-    rubric_hint: str,
-    output_path: Path,
-    extra_context: Optional[Dict[str, Any]] = None,
-) -> str:
+def _compact_model_input(candidates_payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Project candidates/clusters to the exact view passed to the model."""
+    payload = candidates_payload if isinstance(candidates_payload, dict) else {}
     compact_candidates = []
-    for item in (candidates_payload.get("candidates") or [])[:35]:
+    for item in (payload.get("candidates") or [])[:35]:
+        if not isinstance(item, dict):
+            continue
         compact_candidates.append(
             {
                 "title": item.get("title", ""),
@@ -284,7 +282,9 @@ def build_prompt(
             }
         )
     compact_clusters = []
-    for cluster in (candidates_payload.get("clusters") or [])[:5]:
+    for cluster in (payload.get("clusters") or [])[:5]:
+        if not isinstance(cluster, dict):
+            continue
         compact_clusters.append(
             {
                 "cluster_id": cluster.get("cluster_id"),
@@ -299,13 +299,39 @@ def build_prompt(
                 "summary": str(cluster.get("summary") or "")[:400],
             }
         )
-    input_data = {
-        "rubric_hint": None if rubric_hint in ("", "auto") else rubric_hint,
-        "lastRubric": candidates_payload.get("lastRubric"),
-        "recentlyPublishedTopics": candidates_payload.get("recentlyPublishedTopics", []),
-        "maxSignalScore": candidates_payload.get("maxSignalScore"),
+    return {
+        "lastRubric": payload.get("lastRubric"),
+        "recentlyPublishedTopics": payload.get("recentlyPublishedTopics", []),
+        "maxSignalScore": payload.get("maxSignalScore"),
         "candidates": compact_candidates,
         "clusters": compact_clusters,
+    }
+
+
+def build_grounding_source(candidates_payload: Dict[str, Any], source_text: str = "") -> str:
+    """All numeric inputs the model is allowed to use for grounding.
+
+    The prompt explicitly allows numbers from candidates, clusters and
+    sourceFullText/marketData. Verification must check against the same set,
+    otherwise a valid digest or post using a candidate's number is rejected.
+    """
+    compact = _compact_model_input(candidates_payload)
+    parts = [str(source_text or "")]
+    if compact["candidates"] or compact["clusters"]:
+        parts.append(json.dumps(compact, ensure_ascii=False))
+    return "\n".join(part for part in parts if part)
+
+
+def build_prompt(
+    editorial: str,
+    candidates_payload: Dict[str, Any],
+    rubric_hint: str,
+    output_path: Path,
+    extra_context: Optional[Dict[str, Any]] = None,
+) -> str:
+    input_data = {
+        "rubric_hint": None if rubric_hint in ("", "auto") else rubric_hint,
+        **_compact_model_input(candidates_payload),
     }
     if extra_context:
         input_data["sourceFullText"] = extra_context.get("source_fulltext", "")
@@ -730,6 +756,7 @@ def main() -> int:
     extra_context, source_text, enrichment = build_live_context(
         candidates_payload, config, state, online=not args.offline_context
     )
+    grounding_source = build_grounding_source(candidates_payload, source_text)
     prompt = build_prompt(
         load_editorial_prompt(),
         candidates_payload,
@@ -779,12 +806,12 @@ def main() -> int:
     accepted_backend = "openai_compat" if "(openai_compat" in str(model_used or "") else "opencode"
 
     for attempt in range(max_attempts + 1):
-        verification = verifier.verify_post(data, source_text, enrichment, config)
+        verification = verifier.verify_post(data, grounding_source, enrichment, config)
         nli_result: Optional[Dict[str, Any]] = None
         if verification.get("passed") or True:
             nli_result = verifier.nli_check(
                 data,
-                source_text,
+                grounding_source,
                 config,
                 model=nli_model,
             )
