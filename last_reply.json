@@ -1,0 +1,21 @@
+{
+  "id": "daily-self-improve-2026-12-28",
+  "mode": "edit",
+  "status": "ok",
+  "reply": "Устранена ложная блокировка валидных постов верификатором FinAl (включая воскресный дайджест):\n- fintech_bot/verifier.py: порядковые номера пунктов списка в начале строки («1.», «2)») больше не извлекаются как фактические числа; десятичные числа, даты и значения в середине текста проверяются как раньше.\n- fintech_bot/generate_post.py: добавлен build_grounding_source — верификатор и NLI теперь сверяют числа с теми же входами, которые разрешены модели в промпте (кандидаты и кластеры в дополнение к полному тексту и рыночным данным). Раньше число из кандидата могло быть отклонено как неподтверждённое.\n- fintech_bot/test_v2.py: добавлены тесты на игнорирование нумерации списков, сохранение блокировки выдуманных чисел и сквозную генерацию дайджеста с числом из кандидата.\n- fintech_bot/README.md: обновлено описание правил сверки чисел.\n- Все проверки scripts/verify-project.mjs пройдены (110 Python-тестов).",
+  "changed_files": [
+    "fintech_bot/README.md",
+    "fintech_bot/generate_post.py",
+    "fintech_bot/test_v2.py",
+    "fintech_bot/verifier.py"
+  ],
+  "note": "Можно вручную запустить final-planner.yml с slot=digest и dry_run=true: нумерованный дайджест с числами из кандидатов должен проходить проверку, а выдуманное число по-прежнему блокироваться.",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "agent": "build",
+  "attemptsUsed": 2,
+  "runId": 52286241052,
+  "completedAt": "2026-12-28T11:37:04.112Z",
+  "selfImprove": true,
+  "source": "daily-schedule",
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-28-2286241052-a1"
+}

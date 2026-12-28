@@ -86,6 +86,11 @@ NUMBER_RE = re.compile(
     re.IGNORECASE | re.UNICODE,
 )
 
+# Numbered list markers ("1.", "2)") are formatting, not factual claims.
+# A single/double digit followed by a dot or parenthesis is stripped only at
+# the start of a line, so decimals (2.5), dates (24.12) and real values stay.
+LIST_ORDINAL_RE = re.compile(r"^\s*\d{1,2}[.)](?:\s+|$)")
+
 
 def normalize_number(raw: str, unit: str = "", sign: str = "") -> Optional[Dict[str, Any]]:
     """Normalize one numeric token to {'value': float, 'percent': bool}."""
@@ -120,7 +125,10 @@ def normalize_number(raw: str, unit: str = "", sign: str = "") -> Optional[Dict[
 
 def extract_numbers(text: str) -> List[Dict[str, Any]]:
     result: List[Dict[str, Any]] = []
-    plain = html_lib.unescape(BeautifulSoup(text or "", "html.parser").get_text(" ", strip=True))
+    plain = html_lib.unescape(BeautifulSoup(text or "", "html.parser").get_text("\n", strip=True))
+    # Keep line boundaries so numbered list markers can be stripped without
+    # touching numbers in the middle of sentences.
+    plain = "\n".join(LIST_ORDINAL_RE.sub("", line, count=1) for line in plain.splitlines())
     for match in NUMBER_RE.finditer(plain):
         parsed = normalize_number(match.group("num"), match.group("unit") or "", match.group("sign") or "")
         if parsed is None:
