@@ -3,11 +3,13 @@
     "https://news.google.com/rss/articles/CBMi3wFBVV95cUxQenRVbHlCenhBY0dqbFFVX1N0bV9jXzBTUmE3UXRyN21PcFlBSG5CcUJnQU1tdklESnNia3JPR3VQbUdKcnpVbVFaUHBaSWZHQWI3WnhlMS1vOHlBYU4yckxsQXBfRElrSmk1N0h3dGFUdFhUd2lkZVZpeE5hdG0wWGRKMGxWSUlhZVBaVEZRbVhIUE1XcGlRYTROQ1VkckZxMkFubW1RVm01dFVTb0g1SHRScGFKc1JXUEVaYUVOWmE4QnVnN3dTa1RTSzg0cnE5eHVsVG9ld1hmSTVTUnVZ?oc=5",
     "https://news.google.com/rss/articles/CBMiygFBVV95cUxNM25nTGpmX0h6X1ZhTGtwWm5BWEFZQUlvX1VWQ1draFd5MmMta2Y4dW13YlRQR2RHUkQ3ZGU4U0dTeHRsUnBxQnFNY0lVUlZDekQwMFk4NU83N0otVndLcWUxZFdWdGRRdk1EeUZYWGdpVzlPdUR0a3o3QTlIa1pDR3A1bF9LSWUtZTBfYnFKNE5ndnV3Xy1oby1SNEtUcmNMSnVSb0UzRGhGekZuTnIxUHFBMDdRYm9SWXdOb0dSWHZfWDkzWnZGWW1R?oc=5",
     "https://t.me/banksta/108506",
-    "https://t.me/banksta/108502"
+    "https://t.me/banksta/108502",
+    "https://t.me/banksta/108587",
+    "https://t.me/markettwits/398650"
   ],
   "telegramLastIds": {
-    "banksta": 108525,
-    "markettwits": 398505,
+    "banksta": 108592,
+    "markettwits": 398651,
     "smartlab": 26,
     "mmi": 0,
     "addmeto": 6248
@@ -87,10 +89,32 @@
       "visualFormat": "plain_text",
       "signalScore": null,
       "preview": "ИИ доверили график медсестёр: результат предсказуем В больнице Флориды нейросеть расставляла смены. Алгоритму показалось нормальным назначить одной медсестре сразу множество пациентов и поставить длинную серию смен подряд. Опыт сотрудников он не учёл. Экономия на планировании обернулась переносом риска на тех, кто держит смену. Автоматизация без проверки усталости это не оптимизация, а перекладыва"
+    },
+    {
+      "id": "post-1798485423826",
+      "date": "2026-12-28T19:17:02.096433+00:00",
+      "publishedAt": "2026-12-28T19:17:02.096433+00:00",
+      "slotKey": "2026-12-28:mon_evening",
+      "slotLabel": "mon_evening",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "origin": "auto",
+      "channel": "main",
+      "rubric": "deep_signal",
+      "topic_fingerprint": "USDT без НДС, майнинг под статьей",
+      "headline": "USDT без НДС, майнинг под статьей",
+      "urls": [
+        "https://t.me/banksta/108587",
+        "https://t.me/markettwits/398650"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "video_chart",
+      "signalScore": null,
+      "preview": "USDT без НДС, майнинг под статьей Путин подписал закон: операции с USDT освобождены от НДС 22%, льгота распространяется на сделки с 1 сентября 2026 года. Одновременно незарегистрированным майнерам грозят штраф до 1,5 млн ₽ при добыче на 3,5 млн ₽ и до 5 лет колонии при доходе свыше 13 млн ₽. Все полученное от незаконного майнинга имущество конфискуют. Это не поддержка крипты, а сборка периметра: о"
     }
   ],
-  "lastRunAt": "2026-12-27T19:18:18.654987+00:00",
-  "lastPublishedAt": "2026-12-27T13:39:07.277594+00:00",
+  "lastRunAt": "2026-12-28T19:17:02.096433+00:00",
+  "lastPublishedAt": "2026-12-28T19:17:02.096433+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
       "slotKey": "manual:proposal-20261225-204929-5d2d",
@@ -181,24 +205,47 @@
           "reason": "verification_failed: UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER; UNGROUNDED_NUMBER"
         }
       ]
+    },
+    "2026-12-28:mon_evening": {
+      "slotKey": "2026-12-28:mon_evening",
+      "label": "mon_evening",
+      "kind": "main",
+      "rubric": "deep_signal",
+      "scheduledFor": "2026-12-28T19:00:00+03:00",
+      "scheduledLabel": "2026-12-28 19:00 МСК",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "updatedAt": "2026-12-28T19:17:02.096433+00:00",
+      "origin": "auto",
+      "channel": "main",
+      "postId": "post-1798485423826",
+      "headline": "USDT без НДС, майнинг под статьей",
+      "visualFormat": "video_chart",
+      "history": [
+        {
+          "at": "2026-12-28T19:17:02.096433+00:00",
+          "status": "published",
+          "reason": "Опубликовано автоматически по расписанию"
+        }
+      ]
     }
   },
   "diagnostics": {
     "last_publish": {
-      "at": "2026-12-27T13:39:07.277594+00:00",
+      "at": "2026-12-28T19:17:02.096433+00:00",
       "ok": true,
       "status": "published",
-      "reason": "Опубликовано вручную из панели",
-      "origin": "panel_queue",
+      "reason": "Опубликовано автоматически по расписанию",
+      "origin": "auto",
       "channel": "main",
-      "slotKey": "2026-12-27:proposal-20261227-101643-effd",
-      "postId": "proposal-20261227-101643-effd"
+      "slotKey": "2026-12-28:mon_evening",
+      "postId": "post-1798485423826"
     },
     "counters": {
-      "published": 2,
+      "published": 3,
       "skipped": 1
     },
-    "updatedAt": "2026-12-27T19:18:18.654987+00:00",
+    "updatedAt": "2026-12-28T19:17:02.096433+00:00",
     "last_skip": {
       "at": "2026-12-27T19:18:18.654987+00:00",
       "ok": false,
