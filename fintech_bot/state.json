@@ -5,11 +5,12 @@
     "https://t.me/banksta/108506",
     "https://t.me/banksta/108502",
     "https://t.me/banksta/108587",
-    "https://t.me/markettwits/398650"
+    "https://t.me/markettwits/398650",
+    "https://t.me/markettwits/398718"
   ],
   "telegramLastIds": {
-    "banksta": 108592,
-    "markettwits": 398651,
+    "banksta": 108635,
+    "markettwits": 398720,
     "smartlab": 26,
     "mmi": 0,
     "addmeto": 6248
@@ -111,10 +112,31 @@
       "visualFormat": "video_chart",
       "signalScore": null,
       "preview": "USDT без НДС, майнинг под статьей Путин подписал закон: операции с USDT освобождены от НДС 22%, льгота распространяется на сделки с 1 сентября 2026 года. Одновременно незарегистрированным майнерам грозят штраф до 1,5 млн ₽ при добыче на 3,5 млн ₽ и до 5 лет колонии при доходе свыше 13 млн ₽. Все полученное от незаконного майнинга имущество конфискуют. Это не поддержка крипты, а сборка периметра: о"
+    },
+    {
+      "id": "post-1798548583273",
+      "date": "2026-12-29T12:49:42.605303+00:00",
+      "publishedAt": "2026-12-29T12:49:42.605303+00:00",
+      "slotKey": "2026-12-29:tue_midday",
+      "slotLabel": "tue_midday",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "origin": "auto",
+      "channel": "main",
+      "rubric": "market_fintech",
+      "topic_fingerprint": "ВТБ купил миноритарную долю в РВБ",
+      "headline": "ВТБ покупает долю в РВБ",
+      "urls": [
+        "https://t.me/markettwits/398718"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "kpi_card",
+      "signalScore": null,
+      "preview": "ВТБ платит 375 млрд за миноритарный пакет Банк закрыл сделку с РВБ: на долю в финтех-активах группы ушло 375 млрд руб. Это почти все средства от SPO. Формально пакет миноритарный, но ВТБ получает кратно большую экономическую долю, чем его участие в капитале. Экономика ставки: банк рассчитывает расширить клиентскую базу с 35 млн до 65 млн человек. То есть платит не за контроль в капитале, а за дост"
     }
   ],
-  "lastRunAt": "2026-12-28T19:17:02.096433+00:00",
-  "lastPublishedAt": "2026-12-28T19:17:02.096433+00:00",
+  "lastRunAt": "2026-12-29T12:49:42.605303+00:00",
+  "lastPublishedAt": "2026-12-29T12:49:42.605303+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
       "slotKey": "manual:proposal-20261225-204929-5d2d",
@@ -228,24 +250,47 @@
           "reason": "Опубликовано автоматически по расписанию"
         }
       ]
+    },
+    "2026-12-29:tue_midday": {
+      "slotKey": "2026-12-29:tue_midday",
+      "label": "tue_midday",
+      "kind": "main",
+      "rubric": "market_fintech",
+      "scheduledFor": "2026-12-29T13:00:00+03:00",
+      "scheduledLabel": "2026-12-29 13:00 МСК",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "updatedAt": "2026-12-29T12:49:42.605303+00:00",
+      "origin": "auto",
+      "channel": "main",
+      "postId": "post-1798548583273",
+      "headline": "ВТБ покупает долю в РВБ",
+      "visualFormat": "kpi_card",
+      "history": [
+        {
+          "at": "2026-12-29T12:49:42.605303+00:00",
+          "status": "published",
+          "reason": "Опубликовано автоматически по расписанию"
+        }
+      ]
     }
   },
   "diagnostics": {
     "last_publish": {
-      "at": "2026-12-28T19:17:02.096433+00:00",
+      "at": "2026-12-29T12:49:42.605303+00:00",
       "ok": true,
       "status": "published",
       "reason": "Опубликовано автоматически по расписанию",
       "origin": "auto",
       "channel": "main",
-      "slotKey": "2026-12-28:mon_evening",
-      "postId": "post-1798485423826"
+      "slotKey": "2026-12-29:tue_midday",
+      "postId": "post-1798548583273"
     },
     "counters": {
-      "published": 3,
+      "published": 4,
       "skipped": 1
     },
-    "updatedAt": "2026-12-28T19:17:02.096433+00:00",
+    "updatedAt": "2026-12-29T12:49:42.605303+00:00",
     "last_skip": {
       "at": "2026-12-27T19:18:18.654987+00:00",
       "ok": false,
