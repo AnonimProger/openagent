@@ -282,7 +282,7 @@ async function dispatchContinuation(payload) {
   return { ok: false, error: data && data.message ? data.message : `HTTP ${res.status}` };
 }
 
-function selectNewestByRequest(metas) {
+export function selectNewestByRequest(metas) {
   const groups = new Map();
   for (const meta of metas) {
     const key = meta.requestId || meta.branch;
