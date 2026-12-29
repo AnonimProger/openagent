@@ -1,14 +1,24 @@
 {
-  "id": "720e3ebe-ea46-4870-8a7b-a26249e3d40f",
+  "id": "daily-self-improve-2026-12-29",
   "mode": "edit",
-  "status": "error",
-  "errorType": "timeout",
-  "attemptsUsed": 3,
-  "runId": 52353956499,
-  "timestamp": "2026-12-28T18:47:35.383Z",
-  "reply": "Не удалось выполнить задачу после 3 попыток на разных раннерах. Причина: timeout: \u001b[0m > build · deepseek-v4.1-flash-free \u001b[0m$ \u001b[0mgit status && git log --oneline -10 && git branch -a On branch openagent/self-improve-720e3ebe-ea46-4870-8a7b-a26249e3d40f-2353956499-a3 Your branch is ahead of 'origin/openagent/self-improve-720e3ebe-ea46-4870-8a7b-a26249e3d40f-2353956499-a3' by 1 …",
-  "changed_files": [],
+  "status": "ok",
+  "reply": "- Добавлены JS-юнит-тесты `scripts/self-improve-lib.test.mjs` и `scripts/agent-continuation.test.mjs` (30 тестов) для ранжирования и выбора моделей, fallback-цепочки, разбора вердикта ревьюера, промптов исправления/ревью, решений о продолжении задач и выбора новых веток.\n- В `scripts/verify-project.mjs` добавлен обязательный этап `node --test` по файлам `*.test.mjs` в `scripts/` и `tests/` с очищенным от `GITHUB_*` и флагов пайплайна окружением; теперь проверка проекта включает JS-тесты наряду с синтаксисом, JSON/YAML и Python-тестами.\n- Исправлен `safeBranchSlug` в `scripts/self-improve-lib.mjs`: slug больше не содержит недопустимых для git последовательностей `..` и суффикса `.lock`.\n- Экспортирована чистая функция `selectNewestByRequest` в `scripts/agent-continuation.mjs` для тестирования; логика не изменена.\n- Обновлены `README.md` и `AGENTS.md`: описан новый этап JS-тестов и команда локального запуска.",
+  "changed_files": [
+    "AGENTS.md",
+    "README.md",
+    "scripts/agent-continuation.mjs",
+    "scripts/agent-continuation.test.mjs",
+    "scripts/self-improve-lib.mjs",
+    "scripts/self-improve-lib.test.mjs",
+    "scripts/verify-project.mjs"
+  ],
+  "note": "Проверено: node scripts/verify-project.mjs --base HEAD — все 5 проверок зелёные (включая 30 JS-тестов и 110 Python-тестов).",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "selfImprove": true
+  "attemptsUsed": 1,
+  "runId": 52506170531,
+  "completedAt": "2026-12-29T11:04:01.357Z",
+  "selfImprove": true,
+  "source": "daily-schedule",
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-29-2506170531-a1"
 }

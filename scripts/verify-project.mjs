@@ -6,7 +6,8 @@
  *   1. git diff --check (whitespace/conflict markers)
  *   2. node --check for every project JS/MJS file
  *   3. JSON/YAML parsing for project configuration and workflows
- *   4. the complete Python unittest suite
+ *   4. JavaScript unit tests (node --test on *.test.mjs in scripts/ and tests/)
+ *   5. the complete Python unittest suite
  *
  * Returns a structured result and never calls an LLM. The runner combines this
  * with the read-only reviewer pass before merging a feature branch into main.
@@ -175,7 +176,34 @@ export function runProjectVerification(options = {}) {
     output: configRes.ok ? '' : summarizeOutput(configRes) || configRes.error || 'parse error'
   });
 
-  // 4. Full Python test suite.
+  // 4. JavaScript unit tests for deterministic, dependency-free helpers.
+  const jsTestFiles = [];
+  for (const dir of ['scripts', 'tests']) {
+    listFiles(cwd, dir, ['.test.mjs'], jsTestFiles);
+  }
+  jsTestFiles.sort();
+  const jsTestsStarted = Date.now();
+  let jsTestsFailed = null;
+  if (jsTestFiles.length) {
+    const jsTestsRes = runTool(process.execPath, ['--test', ...jsTestFiles], {
+      cwd,
+      // Tests get the same sanitized environment as Python: no workflow flags
+      // or GITHUB_* runner variables can change their behavior.
+      env: buildTestEnv(env),
+      timeoutMs: Number(env.VERIFY_JS_TESTS_TIMEOUT_SEC || 120) * 1000
+    });
+    if (!jsTestsRes.ok) {
+      jsTestsFailed = summarizeOutput(jsTestsRes) || jsTestsRes.error || `exit ${jsTestsRes.status}`;
+    }
+  }
+  checks.push({
+    name: `node --test (${jsTestFiles.length} файлов)`,
+    ok: !jsTestsFailed,
+    durationMs: Date.now() - jsTestsStarted,
+    output: jsTestsFailed || ''
+  });
+
+  // 5. Full Python test suite.
   const testsRes = runTool(
     py,
     ['-X', 'utf8', '-m', 'unittest', 'discover', '-s', 'fintech_bot', '-p', 'test_*.py'],

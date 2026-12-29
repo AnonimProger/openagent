@@ -11,8 +11,14 @@ export function safeBranchSlug(value, fallback = 'task') {
   const raw = String(value == null ? '' : value)
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, '-')
+    // Git rejects ".." and component names ending with ".lock".
+    .replace(/\.{2,}/g, '.')
+    .replace(/\.lock$/g, '')
     .replace(/^[-.]+|[-.]+$/g, '')
-    .slice(0, 48);
+    .slice(0, 48)
+    .replace(/\.{2,}/g, '.')
+    .replace(/\.lock$/g, '')
+    .replace(/^[-.]+|[-.]+$/g, '');
   return raw || fallback;
 }
 
