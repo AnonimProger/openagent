@@ -1,67 +1,17 @@
 {
-  "id": "daily-self-improve-2026-12-29",
+  "id": "dab4ee48-5e02-471c-9350-88d6baf43a1e",
   "mode": "edit",
   "status": "ok",
-  "reply": "- Добавлены JS-юнит-тесты `scripts/self-improve-lib.test.mjs` и `scripts/agent-continuation.test.mjs` (30 тестов) для ранжирования и выбора моделей, fallback-цепочки, разбора вердикта ревьюера, промптов исправления/ревью, решений о продолжении задач и выбора новых веток.\n- В `scripts/verify-project.mjs` добавлен обязательный этап `node --test` по файлам `*.test.mjs` в `scripts/` и `tests/` с очищенным от `GITHUB_*` и флагов пайплайна окружением; теперь проверка проекта включает JS-тесты наряду с синтаксисом, JSON/YAML и Python-тестами.\n- Исправлен `safeBranchSlug` в `scripts/self-improve-lib.mjs`: slug больше не содержит недопустимых для git последовательностей `..` и суффикса `.lock`.\n- Экспортирована чистая функция `selectNewestByRequest` в `scripts/agent-continuation.mjs` для тестирования; логика не изменена.\n- Обновлены `README.md` и `AGENTS.md`: описан новый этап JS-тестов и команда локального запуска.",
+  "reply": "Сгенерирована иллюстрация-обложка проекта OpenAgent и сохранена в папку files/: files/openagent-project.png (1600×900). На изображении отражены ключевые элементы проекта: веб-интерфейс с чатом и задачами, ИИ-агент, ветка с проверками и merge в main, папка файлов, PWA на телефоне и график публикаций. Использована фирменная тёмная палитра с коралловым акцентом.",
   "changed_files": [
-    "AGENTS.md",
-    "README.md",
-    "scripts/agent-continuation.mjs",
-    "scripts/agent-continuation.test.mjs",
-    "scripts/self-improve-lib.mjs",
-    "scripts/self-improve-lib.test.mjs",
-    "scripts/verify-project.mjs"
+    "files/openagent-project.png"
   ],
-  "note": "Проверено: node scripts/verify-project.mjs --base HEAD — все 5 проверок зелёные (включая 30 JS-тестов и 110 Python-тестов).",
+  "note": "Картинка автоматически появится в разделе «Файлы» на сайте.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 52506170531,
-  "completedAt": "2026-12-29T11:06:06.327Z",
-  "selfImprove": true,
-  "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2026-12-29-2506170531-a1",
-  "verification": {
-    "status": "passed",
-    "summary": "Все проверки пройдены (4)",
-    "rounds": 1,
-    "fixRoundsUsed": 0,
-    "iterations": [
-      {
-        "round": 1,
-        "stage": "testing",
-        "status": "passed",
-        "model": "opencode/deepseek-v4.1-flash-free",
-        "checks": "Все проверки пройдены (4)",
-        "review": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; тайм…"
-      }
-    ],
-    "checks": [
-      {
-        "name": "git diff --check",
-        "ok": true,
-        "durationMs": 3
-      },
-      {
-        "name": "node --check (21 файлов)",
-        "ok": true,
-        "durationMs": 381
-      },
-      {
-        "name": "JSON/YAML конфигураций и workflows",
-        "ok": true,
-        "durationMs": 72
-      },
-      {
-        "name": "python unittest (fintech_bot)",
-        "ok": true,
-        "durationMs": 1476
-      }
-    ],
-    "reviewer": {
-      "verdict": "PASS",
-      "detail": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; таймауты — не менее 600 с на реализацию и не менее 240 с на ревью.",
-      "model": "opencode/deepseek-v4.1-flash-free"
-    }
-  }
+  "runId": 52607334172,
+  "completedAt": "2026-12-29T20:31:00.751Z",
+  "source": "website-chat",
+  "branch": "openagent/task-dab4ee48-5e02-471c-9350-88d6baf43a1e-2607334172-a1"
 }
