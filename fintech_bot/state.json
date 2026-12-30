@@ -6,14 +6,15 @@
     "https://t.me/banksta/108502",
     "https://t.me/banksta/108587",
     "https://t.me/markettwits/398650",
-    "https://t.me/markettwits/398718"
+    "https://t.me/markettwits/398718",
+    "https://t.me/banksta/108699"
   ],
   "telegramLastIds": {
-    "banksta": 108635,
-    "markettwits": 398720,
+    "banksta": 108703,
+    "markettwits": 398839,
     "smartlab": 26,
     "mmi": 0,
-    "addmeto": 6248
+    "addmeto": 6250
   },
   "publishedPosts": [
     {
@@ -133,10 +134,31 @@
       "visualFormat": "kpi_card",
       "signalScore": null,
       "preview": "ВТБ платит 375 млрд за миноритарный пакет Банк закрыл сделку с РВБ: на долю в финтех-активах группы ушло 375 млрд руб. Это почти все средства от SPO. Формально пакет миноритарный, но ВТБ получает кратно большую экономическую долю, чем его участие в капитале. Экономика ставки: банк рассчитывает расширить клиентскую базу с 35 млн до 65 млн человек. То есть платит не за контроль в капитале, а за дост"
+    },
+    {
+      "id": "post-1798632073920",
+      "date": "2026-12-30T12:01:13.222556+00:00",
+      "publishedAt": "2026-12-30T12:01:13.222556+00:00",
+      "slotKey": "2026-12-30:wed_midday",
+      "slotLabel": "wed_midday",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "origin": "auto",
+      "channel": "main",
+      "rubric": "deep_signal",
+      "topic_fingerprint": "Налог на вклады дал 800 млрд",
+      "headline": "Вклады финансируют 800 млрд НДФЛ",
+      "urls": [
+        "https://t.me/banksta/108699"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "kpi_card",
+      "signalScore": null,
+      "preview": "Вклады кормят бюджет: 800 млрд из 1,2 трлн НДФЛ Поступления от налогообложения доходов граждан по банковским вкладам и инвестициям превысят 800 млрд рублей. Это более половины прогнозируемых сборов НДФЛ: глава Минфина Антон Силуанов оценивает их в 1,2 трлн рублей. Механика простая: процентный доход перестаёт быть только доходом вкладчика и становится фискальной базой. Банковская отчётность превращ"
     }
   ],
-  "lastRunAt": "2026-12-29T12:49:42.605303+00:00",
-  "lastPublishedAt": "2026-12-29T12:49:42.605303+00:00",
+  "lastRunAt": "2026-12-30T12:01:13.222556+00:00",
+  "lastPublishedAt": "2026-12-30T12:01:13.222556+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
       "slotKey": "manual:proposal-20261225-204929-5d2d",
@@ -273,24 +295,47 @@
           "reason": "Опубликовано автоматически по расписанию"
         }
       ]
+    },
+    "2026-12-30:wed_midday": {
+      "slotKey": "2026-12-30:wed_midday",
+      "label": "wed_midday",
+      "kind": "main",
+      "rubric": "deep_signal",
+      "scheduledFor": "2026-12-30T13:00:00+03:00",
+      "scheduledLabel": "2026-12-30 13:00 МСК",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "updatedAt": "2026-12-30T12:01:13.222556+00:00",
+      "origin": "auto",
+      "channel": "main",
+      "postId": "post-1798632073920",
+      "headline": "Вклады финансируют 800 млрд НДФЛ",
+      "visualFormat": "kpi_card",
+      "history": [
+        {
+          "at": "2026-12-30T12:01:13.222556+00:00",
+          "status": "published",
+          "reason": "Опубликовано автоматически по расписанию"
+        }
+      ]
     }
   },
   "diagnostics": {
     "last_publish": {
-      "at": "2026-12-29T12:49:42.605303+00:00",
+      "at": "2026-12-30T12:01:13.222556+00:00",
       "ok": true,
       "status": "published",
       "reason": "Опубликовано автоматически по расписанию",
       "origin": "auto",
       "channel": "main",
-      "slotKey": "2026-12-29:tue_midday",
-      "postId": "post-1798548583273"
+      "slotKey": "2026-12-30:wed_midday",
+      "postId": "post-1798632073920"
     },
     "counters": {
-      "published": 4,
+      "published": 5,
       "skipped": 1
     },
-    "updatedAt": "2026-12-29T12:49:42.605303+00:00",
+    "updatedAt": "2026-12-30T12:01:13.222556+00:00",
     "last_skip": {
       "at": "2026-12-27T19:18:18.654987+00:00",
       "ok": false,
