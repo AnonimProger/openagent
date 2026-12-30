@@ -42,12 +42,12 @@
 
 ## API (Cloudflare Pages Functions)
 
-`/api/agent`, `/api/status`, `/api/cancel`, `/api/models`, `/api/files`, `/api/commits` — защищены заголовком `Authorization: Bearer <ADMIN_SECRET>`. `/api/models` отдаёт каталог моделей и агентов (`GET`) и запускает его синхронизацию (`POST`, опционально `{ "forceUpgrade": true }`). Для работы нужны переменные окружения `GITHUB_PAT`, `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`, `ADMIN_SECRET`. Токену GitHub (`GITHUB_PAT`) нужны права на содержимое, issues и Actions (read/write), а встроенному токену workflow — `contents: write`, `issues: write`, `actions: read`.
+`/api/agent`, `/api/status`, `/api/cancel`, `/api/models`, `/api/files`, `/api/commits` — защищены заголовком `Authorization: Bearer <ADMIN_SECRET>` (сравнение выполняется за постоянное время). `/api/models` отдаёт каталог моделей и агентов (`GET`) и запускает его синхронизацию (`POST`, опционально `{ "forceUpgrade": true }`). Для FinAl Studio cookie `final_session` с повреждённым URL-кодированием не ломает проверку авторизации, а загрузка медиа принимает только белый список MIME-типов и отклоняет подмену типа по расширению. Для работы нужны переменные окружения `GITHUB_PAT`, `GITHUB_OWNER`, `GITHUB_REPO`, `GITHUB_BRANCH`, `ADMIN_SECRET`. Токену GitHub (`GITHUB_PAT`) нужны права на содержимое, issues и Actions (read/write), а встроенному токену workflow — `contents: write`, `issues: write`, `actions: read`.
 
 ## Проверка проекта
 
-- `node scripts/verify-project.mjs` запускает полный набор детерминированных проверок: `git diff --check` (при указании `--base`), `node --check`, разбор JSON/YAML, JS-юнит-тесты `scripts/*.test.mjs` через `node --test` и Python-тесты `fintech_bot`.
-- Отдельно JS-тесты можно запустить командой `node --test scripts/*.test.mjs`. Они покрывают ранжирование и выбор моделей, fallback-цепочку, разбор вердикта ревьюера и логику продолжения упавших задач.
+- `node scripts/verify-project.mjs` запускает полный набор детерминированных проверок: `git diff --check` (при указании `--base`), `node --check`, разбор JSON/YAML, JS-юнит-тесты `scripts/*.test.mjs` и `tests/*.test.mjs` через `node --test` и Python-тесты `fintech_bot`.
+- Отдельно JS-тесты можно запустить командой `node --test scripts/*.test.mjs tests/*.test.mjs`. Они покрывают ранжирование и выбор моделей, fallback-цепочку, разбор вердикта ревьюера, логику продолжения упавших задач, проверку bearer-секрета и cookie-сессий, а также MIME-валидацию медиа и защиту прокси `/api/final/media` от inline-отдачи небезопасных типов.
 
 ## Самоулучшение и ветки
 
