@@ -7,6 +7,7 @@ import {
   repo,
   encodeRepoPath,
   decodeBase64,
+  timingSafeEqual,
   snippet
 } from '../_shared.js';
 
@@ -19,7 +20,7 @@ export const MEDIA_ALLOWED_IMAGE = new Set(['image/jpeg', 'image/png', 'image/we
 export const MEDIA_ALLOWED_VIDEO = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
 export const MEDIA_ORPHAN_DAYS = 14;
 
-export { json, githubHeaders, repoApi, branch, owner, repo, encodeRepoPath, decodeBase64, snippet };
+export { json, githubHeaders, repoApi, branch, owner, repo, encodeRepoPath, decodeBase64, timingSafeEqual, snippet };
 
 export function bytesToBase64(bytes) {
   let binary = '';
@@ -65,17 +66,6 @@ export async function hmacHex(secret, message) {
     .join('');
 }
 
-export function timingSafeEqual(a, b) {
-  const left = String(a == null ? '' : a);
-  const right = String(b == null ? '' : b);
-  let diff = left.length ^ right.length;
-  const length = Math.max(left.length, right.length);
-  for (let i = 0; i < length; i += 1) {
-    diff |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
-  }
-  return diff === 0;
-}
-
 export function parseCookies(header) {
   const result = {};
   const raw = String(header || '');
@@ -84,7 +74,14 @@ export function parseCookies(header) {
     if (index < 0) continue;
     const key = part.slice(0, index).trim();
     const value = part.slice(index + 1).trim();
-    if (key) result[key] = decodeURIComponent(value);
+    if (!key) continue;
+    try {
+      result[key] = decodeURIComponent(value);
+    } catch (e) {
+      // A malformed percent escape must never crash auth; keep the raw value
+      // so signature verification rejects it instead of throwing.
+      result[key] = value;
+    }
   }
   return result;
 }
@@ -389,14 +386,41 @@ export function parseIsoSafe(value) {
   return Number.isFinite(dt.getTime()) ? dt : null;
 }
 
+const EXTENSION_MIME_MAP = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  webm: 'video/webm'
+};
+
+const MIME_ALIASES = {
+  'image/jpg': 'image/jpeg'
+};
+
+/**
+ * Accept a media upload only when its declared MIME type is in the allowed
+ * image/video whitelist. Extension inference is used only when the MIME type
+ * is missing or generic (application/octet-stream); a mismatched type such as
+ * text/html named "photo.png" is rejected instead of being stored and later
+ * served inline from the app origin.
+ */
 export function mediaLimitsForMime(mime, filename = '') {
-  const type = String(mime || '').toLowerCase();
-  const ext = String(filename || '').toLowerCase().split('.').pop();
-  if (MEDIA_ALLOWED_IMAGE.has(type) || ['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
-    return { kind: 'image', maxBytes: MEDIA_MAX_IMAGE_BYTES };
+  let type = String(mime || '').toLowerCase().split(';')[0].trim();
+  if (MIME_ALIASES[type]) type = MIME_ALIASES[type];
+  if (!type || type === 'application/octet-stream') {
+    const name = String(filename || '').toLowerCase();
+    const dot = name.lastIndexOf('.');
+    const ext = dot >= 0 ? name.slice(dot + 1) : '';
+    type = EXTENSION_MIME_MAP[ext] || '';
   }
-  if (MEDIA_ALLOWED_VIDEO.has(type) || ['mp4', 'mov', 'webm'].includes(ext)) {
-    return { kind: 'video', maxBytes: MEDIA_MAX_VIDEO_BYTES };
+  if (MEDIA_ALLOWED_IMAGE.has(type)) {
+    return { kind: 'image', maxBytes: MEDIA_MAX_IMAGE_BYTES, mime: type };
+  }
+  if (MEDIA_ALLOWED_VIDEO.has(type)) {
+    return { kind: 'video', maxBytes: MEDIA_MAX_VIDEO_BYTES, mime: type };
   }
   return null;
 }

@@ -38,9 +38,21 @@ export function repoApi(env) {
   return `https://api.github.com/repos/${owner(env)}/${repo(env)}`;
 }
 
+export function timingSafeEqual(a, b) {
+  const left = String(a == null ? '' : a);
+  const right = String(b == null ? '' : b);
+  let diff = left.length ^ right.length;
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i += 1) {
+    diff |= (left.charCodeAt(i) || 0) ^ (right.charCodeAt(i) || 0);
+  }
+  return diff === 0;
+}
+
 export function requireAuth(request, env) {
   const auth = request.headers.get('Authorization');
-  if (!env.ADMIN_SECRET || auth !== `Bearer ${env.ADMIN_SECRET}`) {
+  const expected = env.ADMIN_SECRET ? `Bearer ${env.ADMIN_SECRET}` : '';
+  if (!expected || !timingSafeEqual(auth || '', expected)) {
     return json({ error: 'Неверный пароль' }, 401);
   }
   return null;

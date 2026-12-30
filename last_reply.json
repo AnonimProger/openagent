@@ -1,65 +1,23 @@
 {
-  "id": "dab4ee48-5e02-471c-9350-88d6baf43a1e",
+  "id": "daily-self-improve-2026-12-30",
   "mode": "edit",
   "status": "ok",
-  "reply": "Сгенерирована иллюстрация-обложка проекта OpenAgent и сохранена в папку files/: files/openagent-project.png (1600×900). На изображении отражены ключевые элементы проекта: веб-интерфейс с чатом и задачами, ИИ-агент, ветка с проверками и merge в main, папка файлов, PWA на телефоне и график публикаций. Использована фирменная тёмная палитра с коралловым акцентом.",
+  "reply": "Укреплена безопасность API и загрузки медиа FinAl Studio:\n- Загрузка медиа теперь принимает только MIME-типы из белого списка; расширение файла учитывается только для пустого или generic-типа, поэтому подмена вроде text/html с именем photo.png отклоняется с 415, а в GitHub сохраняется канонический разрешённый Content-Type.\n- Прокси GET /api/final/media больше не отдаёт старые ассеты с неразрешённым Content-Type inline: такие файлы принудительно отдаются как application/octet-stream с Content-Disposition: attachment и X-Content-Type-Options: nosniff; имя файла очищается от управляющих символов.\n- Проверка Authorization: Bearer <ADMIN_SECRET> переведена на сравнение за постоянное время, общий timingSafeEqual вынесен в functions/api/_shared.js и переэкспортирован для FinAl.\n- parseCookies больше не падает на повреждённых percent-escape в cookie, поэтому некорректная cookie final_session не вызывает 500 на /api/final/auth.\n- Добавлены JS-тесты tests/api-shared.test.mjs (bearer-auth, cookie-сессии и их подделка/истечение, MIME-валидация, отказ загрузки до обращения к GitHub, безопасная отдача медиа) и обновлена документация README.md и fintech_bot/README.md.",
   "changed_files": [
-    "files/openagent-project.png"
+    "README.md",
+    "fintech_bot/README.md",
+    "functions/api/_shared.js",
+    "functions/api/final/_shared.js",
+    "functions/api/final/media.js",
+    "tests/api-shared.test.mjs"
   ],
-  "note": "Картинка автоматически появится в разделе «Файлы» на сайте.",
+  "note": "Проверено командой node scripts/verify-project.mjs: все 4 проверки (node --check, JSON/YAML, node --test по 3 файлам, python unittest по 110 тестам) пройдены. Вручную можно проверить загрузку изображения/видео и открытие уже загруженного медиа в FinAl Studio.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 52607334172,
-  "completedAt": "2026-12-29T20:31:21.975Z",
-  "source": "website-chat",
-  "branch": "openagent/task-dab4ee48-5e02-471c-9350-88d6baf43a1e-2607334172-a1",
-  "verification": {
-    "status": "passed",
-    "summary": "Все проверки пройдены (5)",
-    "rounds": 1,
-    "fixRoundsUsed": 0,
-    "iterations": [
-      {
-        "round": 1,
-        "stage": "testing",
-        "status": "passed",
-        "model": "opencode/deepseek-v4.1-flash-free",
-        "checks": "Все проверки пройдены (5)",
-        "review": "> plan · deepseek-v4.1-flash-free"
-      }
-    ],
-    "checks": [
-      {
-        "name": "git diff --check",
-        "ok": true,
-        "durationMs": 5
-      },
-      {
-        "name": "node --check (21 файлов)",
-        "ok": true,
-        "durationMs": 554
-      },
-      {
-        "name": "JSON/YAML конфигураций и workflows",
-        "ok": true,
-        "durationMs": 116
-      },
-      {
-        "name": "node --test (2 файлов)",
-        "ok": true,
-        "durationMs": 120
-      },
-      {
-        "name": "python unittest (fintech_bot)",
-        "ok": true,
-        "durationMs": 2197
-      }
-    ],
-    "reviewer": {
-      "verdict": "PASS",
-      "detail": "> plan · deepseek-v4.1-flash-free",
-      "model": "opencode/deepseek-v4.1-flash-free"
-    }
-  }
+  "runId": 52733955826,
+  "completedAt": "2026-12-30T10:49:44.213Z",
+  "selfImprove": true,
+  "source": "daily-schedule",
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-30-2733955826-a1"
 }

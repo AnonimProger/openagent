@@ -204,6 +204,8 @@ export async function onRequestUpload(context) {
       const maxMb = Math.round(limits.maxBytes / (1024 * 1024));
       return json({ ok: false, error: `Media is too large (max ${maxMb} MB for ${limits.kind})` }, 413);
     }
+    // Store only the canonical whitelisted MIME type, never the raw client value.
+    upload.mime = limits.mime;
 
     const release = await getOrCreateVaultRelease(env);
     const assetName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeFilename(upload.filename, upload.mime)}`;
@@ -211,7 +213,7 @@ export async function onRequestUpload(context) {
     const uploaded = await fetch(uploadUrl, {
       method: 'POST',
       headers: githubHeaders(env, {
-        'Content-Type': upload.mime || 'application/octet-stream',
+        'Content-Type': upload.mime,
         'Content-Length': String(upload.bytes.length)
       }),
       body: upload.bytes
@@ -266,8 +268,14 @@ export async function onRequestGet({ request, env }) {
       return json({ ok: false, error: `GitHub asset API ${metaRes.status}: ${detail.slice(0, 200)}` }, 502);
     }
     const meta = await metaRes.json();
-    const mime = String(meta.content_type || meta.mime_type || 'application/octet-stream');
     const filename = String(meta.name || `asset-${assetId}`);
+    const storedMime = String(meta.content_type || meta.mime_type || '');
+    const limits = mediaLimitsForMime(storedMime, filename);
+    // Existing vault assets might have been uploaded with a non-media MIME
+    // type. Never echo it back inline: fall back to a safe attachment download.
+    const mime = limits ? limits.mime : 'application/octet-stream';
+    const inline = Boolean(limits);
+    const safeFilenameValue = filename.replace(/[\u0000-\u001f\u007f"\\]/g, '_');
     const rangeHeader = request.headers.get('Range') || request.headers.get('range') || '';
     const baseHeaders = {
       Accept: 'application/octet-stream',
@@ -294,7 +302,7 @@ export async function onRequestGet({ request, env }) {
     headers.set('Accept-Ranges', 'bytes');
     headers.set('Cache-Control', 'private, max-age=3600');
     headers.set('X-Content-Type-Options', 'nosniff');
-    headers.set('Content-Disposition', `inline; filename="${filename.replace(/["\\]/g, '_')}"`);
+    headers.set('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${safeFilenameValue}"`);
 
     if (upstream.status === 206) {
       const contentRange = upstream.headers.get('Content-Range') || upstream.headers.get('content-range');
