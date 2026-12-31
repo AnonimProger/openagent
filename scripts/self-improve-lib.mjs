@@ -193,6 +193,65 @@ export function selectDefaultModel(models, options = {}) {
 }
 
 /**
+ * Build the catalog object written by `sync_models`.
+ *
+ * Freshly discovered models are ranked to pick the default model (keeping the
+ * current default unless a better one is clearly ahead) and an ordered failover
+ * list. When discovery fails and the existing catalog is non-empty, the
+ * previous models/agents are preserved while the selection metadata is still
+ * refreshed. The function is pure and dependency-free to keep catalog sync
+ * deterministic and testable without GitHub or OpenCode.
+ */
+export function buildSyncedCatalog(options = {}) {
+  const existing = options.existing && typeof options.existing === 'object' && !Array.isArray(options.existing)
+    ? options.existing
+    : null;
+  const freshModels = Array.isArray(options.models) ? options.models : [];
+  const existingModels = existing && Array.isArray(existing.models) ? existing.models : [];
+  const models = freshModels.length ? freshModels : existingModels;
+  const freshAgents = Array.isArray(options.agents) ? options.agents : [];
+  const existingAgents = existing && Array.isArray(existing.agents) ? existing.agents : [];
+  const agents = freshAgents.length ? freshAgents : existingAgents;
+  const selection = selectDefaultModel(models, {
+    currentDefault: existing && existing.defaultModel,
+    fallbackDefault: options.fallbackDefault,
+    upgradeThreshold: options.upgradeThreshold
+  });
+  const updatedAt = options.updatedAt || new Date().toISOString();
+  const cliVersion = options.cliVersion || (existing && existing.cliVersion) || '';
+  const configuredProviders = freshModels.length
+    ? (Array.isArray(options.configuredProviders) ? options.configuredProviders : [])
+    : (existing && Array.isArray(existing.configuredProviders)
+      ? existing.configuredProviders
+      : (Array.isArray(options.configuredProviders) ? options.configuredProviders : []));
+  const defaultAgent = String(options.defaultAgent || (existing && existing.defaultAgent) || 'build').trim() || 'build';
+  const base = !freshModels.length && existing ? { ...existing } : {};
+  return {
+    ...base,
+    version: Number((existing && existing.version) || 1),
+    syncId: options.syncId != null ? String(options.syncId) : (existing && existing.syncId) || '',
+    updatedAt,
+    cliVersion,
+    defaultModel: selection.defaultModel,
+    defaultAgent,
+    configuredProviders,
+    models,
+    agents,
+    fallbackModels: selection.fallbackModels,
+    lastSyncError: options.lastSyncError ? String(options.lastSyncError) : null,
+    modelSelection: {
+      action: selection.action,
+      reason: selection.reason,
+      previousDefaultModel: selection.previousDefaultModel || '',
+      threshold: Number.isFinite(Number(options.upgradeThreshold))
+        ? Number(options.upgradeThreshold)
+        : DEFAULT_MODEL_UPGRADE_THRESHOLD,
+      updatedAt
+    }
+  };
+}
+
+/**
  * Build an ordered model chain for one task. A requested model is used first
  * only if the catalog still lists it; otherwise the chain starts with the
  * catalog default / best ranked model, followed by fallbacks.
