@@ -1,13 +1,13 @@
 {
-  "id": "461908a7-1dd2-4068-b311-828adef80ccd",
+  "id": "8f39e3d9-361e-493d-9b2d-3bbd34f2d6f7",
   "mode": "chat",
   "status": "ok",
-  "reply": "Посты не хранятся «на сайте» как отдельные страницы. Cloudflare Pages — статический хостинг без базы данных. Посты и очередь публикаций хранятся в репозитории в файлах state.json и panel_store.json, а картинки/медиа — в приватном draft release final-media-vault, а не в Git.\n\nЛишние деплои Cloudflare действительно возможны: каждый push в основную ветку запускает деплой всего сайта. Если панель коммитит panel_store.json/state.json при каждом сохранении поста или очереди, каждый такой коммит тянет новый деплой. При этом Cloudflare не делает «мёрж при сохранении» — мёржи, ребазы и конфликты (как 26.12 с panel_store.json) происходят в GitHub Actions при сохранении состояния автопостинга.\n\nЧто стоит проверить в режиме «Задача»: объединять/откладывать сохранения состояния (debounce), чтобы не коммитить panel_store.json после каждого поста; хранить состояние автопоста в отдельной ветке, не триггерирующей деплой Pages; починить гонку коммитов при сохранении состояния, чтобы не было конфликтов и лишних пушей.\n\nЯ не вносил изменений в проект — в режиме чата только отвечаю на вопрос.",
-  "model": "opencode/nemotron-3.5-super-vl-free",
+  "reply": "Vault — это не папка в репозитории и не хранилище Cloudflare, а приватный draft release в GitHub-репозитории проекта AnonimProger/openagent с тегом `final-media-vault`.\n\n- Где искать вручную: GitHub → репозиторий AnonimProger/openagent → раздел Releases → Drafts (черновики видны только пользователям с доступом на запись в репозиторий; для остальных релиз приватный). Прямая ссылка на тег: https://github.com/AnonimProger/openagent/releases/tag/final-media-vault (у draft-релиза страница может открываться только после входа в GitHub с нужными правами).\n- Как создаётся: `functions/api/final/media.js` и `fintech_bot/control.py` ищут релиз по тегу `final-media-vault` через GitHub Releases API, а если его нет — создают его как draft (`draft: true`).\n- Что внутри: ассеты медиа (JPG/PNG/WebP до 10 МБ, MP4/MOV/WebM до 25 МБ), которые загружаются через `POST /api/final/media` или генерацию обложек. В Git и Cloudflare они не попадают.\n- Как отдаются: сайт отдаёт их только через авторизованный эндпоинт `GET /api/final/media?asset_id=...` (с поддержкой Range для видео), а в `panel_store.json`/`state.json` хранятся только ссылки `asset_id`, не сами файлы.\n- Обслуживание: осиротевшие ассеты старше 14 дней без ссылок из `panel_store.json` автоматически удаляются.\n\nНюанс: backend-функция создаёт релиз с `draft: true, prerelease: true`, а Python-контроллер — с `draft: true, prerelease: false`; тег один и тот же, поэтому оба кода находят уже существующий релиз по тегу.",
+  "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 52957548415,
-  "completedAt": "2026-12-31T11:39:27.528Z",
+  "runId": 52964658085,
+  "completedAt": "2026-12-31T12:29:11.829Z",
   "source": "website-chat",
   "changed_files": []
 }
