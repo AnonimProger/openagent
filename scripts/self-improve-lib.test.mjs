@@ -8,6 +8,7 @@ import {
   buildIterationFixPrompt,
   buildModelCandidates,
   buildReviewPrompt,
+  buildSyncedCatalog,
   formatIterationHistory,
   isModelUnavailableOutput,
   isRateLimitOutput,
@@ -133,6 +134,110 @@ test('selectDefaultModel falls back cleanly when catalog is empty', () => {
 
   const fallbackOnly = selectDefaultModel([], { currentDefault: '' });
   assert.equal(fallbackOnly.defaultModel, DEFAULT_FALLBACK_MODEL);
+});
+
+test('buildSyncedCatalog selects, ranks fallbacks and records selection metadata', () => {
+  const catalog = buildSyncedCatalog({
+    existing: {
+      version: 1,
+      defaultModel: 'opencode/deepseek-v4.1-flash-free',
+      defaultAgent: 'build',
+      configuredProviders: ['opencode'],
+      models: [{ id: 'opencode/deepseek-v4.1-flash-free', isFree: true }],
+      agents: [{ id: 'build', name: 'Build' }]
+    },
+    models: [
+      { id: 'opencode/deepseek-v4.1-flash-free', isFree: true },
+      { id: 'opencode/nemotron-3.5-super-vl-free', isFree: true },
+      { id: 'opencode/big-pickle', isFree: false }
+    ],
+    agents: [{ id: 'build', name: 'Build' }, { id: 'plan', name: 'Plan' }],
+    cliVersion: '2.7.0',
+    configuredProviders: ['opencode', 'openai'],
+    syncId: 'sync-1',
+    updatedAt: '2026-12-31T00:00:00.000Z',
+    defaultAgent: 'build',
+    fallbackDefault: 'opencode/fallback'
+  });
+  assert.equal(catalog.defaultModel, 'opencode/nemotron-3.5-super-vl-free');
+  assert.deepEqual(catalog.fallbackModels, ['opencode/deepseek-v4.1-flash-free', 'opencode/big-pickle']);
+  assert.deepEqual(catalog.configuredProviders, ['opencode', 'openai']);
+  assert.deepEqual(catalog.agents.map((item) => item.id), ['build', 'plan']);
+  assert.equal(catalog.syncId, 'sync-1');
+  assert.equal(catalog.cliVersion, '2.7.0');
+  assert.equal(catalog.lastSyncError, null);
+  assert.equal(catalog.modelSelection.action, 'upgraded');
+  assert.equal(catalog.modelSelection.previousDefaultModel, 'opencode/deepseek-v4.1-flash-free');
+  assert.equal(catalog.modelSelection.threshold, 8);
+});
+
+test('buildSyncedCatalog keeps a current default within threshold and fills fallbacks', () => {
+  const catalog = buildSyncedCatalog({
+    existing: { defaultModel: 'acme/coder-v1' },
+    models: [
+      { id: 'acme/coder-v1' },
+      { id: 'acme/coder-v1-free', isFree: true }
+    ],
+    syncId: 'sync-2',
+    updatedAt: '2026-12-31T00:00:00.000Z'
+  });
+  assert.equal(catalog.defaultModel, 'acme/coder-v1');
+  assert.deepEqual(catalog.fallbackModels, ['acme/coder-v1-free']);
+  assert.equal(catalog.modelSelection.action, 'kept');
+  assert.equal(catalog.modelSelection.reason, 'current_within_threshold');
+});
+
+test('buildSyncedCatalog replaces a missing default and preserves models on failed discovery', () => {
+  const replaced = buildSyncedCatalog({
+    existing: { defaultModel: 'opencode/removed-model' },
+    models: [{ id: 'opencode/deepseek-v4.1-flash-free', isFree: true }],
+    syncId: 'sync-3',
+    updatedAt: '2026-12-31T00:00:00.000Z'
+  });
+  assert.equal(replaced.defaultModel, 'opencode/deepseek-v4.1-flash-free');
+  assert.equal(replaced.modelSelection.action, 'replaced');
+  assert.equal(replaced.modelSelection.reason, 'current_unavailable');
+
+  const preserved = buildSyncedCatalog({
+    existing: {
+      version: 2,
+      syncId: 'old-sync',
+      cliVersion: '2.6.7',
+      defaultModel: 'opencode/deepseek-v4.1-flash-free',
+      defaultAgent: 'build',
+      configuredProviders: ['opencode'],
+      models: [{ id: 'opencode/deepseek-v4.1-flash-free', isFree: true }],
+      agents: [{ id: 'build', name: 'Build' }],
+      extraField: 'keep-me'
+    },
+    models: [],
+    agents: [],
+    cliVersion: '',
+    configuredProviders: ['openai'],
+    syncId: 'sync-4',
+    updatedAt: '2026-12-31T00:00:00.000Z',
+    lastSyncError: 'opencode models вернул 0 моделей'
+  });
+  assert.equal(preserved.syncId, 'sync-4');
+  assert.equal(preserved.version, 2);
+  assert.equal(preserved.cliVersion, '2.6.7');
+  assert.equal(preserved.extraField, 'keep-me');
+  assert.deepEqual(preserved.configuredProviders, ['opencode']);
+  assert.deepEqual(preserved.models.map((item) => item.id), ['opencode/deepseek-v4.1-flash-free']);
+  assert.deepEqual(preserved.fallbackModels, []);
+  assert.deepEqual(preserved.agents.map((item) => item.id), ['build']);
+  assert.equal(preserved.lastSyncError, 'opencode models вернул 0 моделей');
+
+  const empty = buildSyncedCatalog({
+    existing: null,
+    models: [],
+    fallbackDefault: 'opencode/custom-fallback',
+    updatedAt: '2026-12-31T00:00:00.000Z'
+  });
+  assert.equal(empty.defaultModel, 'opencode/custom-fallback');
+  assert.deepEqual(empty.fallbackModels, []);
+  assert.equal(empty.modelSelection.action, 'fallback');
+  assert.equal(empty.defaultAgent, 'build');
 });
 
 test('buildModelCandidates puts a requested available model first', () => {

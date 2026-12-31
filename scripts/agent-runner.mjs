@@ -9,11 +9,11 @@ import {
   buildIterationFixPrompt,
   buildModelCandidates,
   buildReviewPrompt,
+  buildSyncedCatalog,
   isModelUnavailableOutput,
   isRateLimitOutput,
   makeFeatureBranchName,
-  parseReviewVerdict,
-  selectDefaultModel
+  parseReviewVerdict
 } from './self-improve-lib.mjs';
 
 const TOKEN = process.env.GITHUB_TOKEN || '';
@@ -1815,38 +1815,26 @@ async function executeSyncModels(task) {
   }
 
   const resolvedDefaults = resolveTaskModelAgent({ model: '', agent: '' });
-  const defaultModelCheck = validateModelArg(existing && existing.defaultModel ? existing.defaultModel : (resolvedDefaults.ok ? resolvedDefaults.model : OPENCODE_MODEL));
   const defaultAgentCheck = validateAgentArg(existing && existing.defaultAgent ? existing.defaultAgent : (resolvedDefaults.ok ? resolvedDefaults.agent : OPENCODE_AGENT));
-  const defaultModel = defaultModelCheck.ok && defaultModelCheck.value ? defaultModelCheck.value : OPENCODE_MODEL;
   const defaultAgent = defaultAgentCheck.ok && defaultAgentCheck.value ? defaultAgentCheck.value : 'build';
   const lastSyncError = errors.length ? truncate(errors.join('; '), 500) : null;
+  const fallbackDefault = validateModelArg(OPENCODE_MODEL).value
+    || (resolvedDefaults.ok ? resolvedDefaults.model : DEFAULT_FALLBACK_MODEL);
 
-  let catalog;
-  if (!models.length && existing && Array.isArray(existing.models) && existing.models.length) {
-    catalog = {
-      ...existing,
-      version: existing.version || 1,
-      syncId,
-      updatedAt: new Date().toISOString(),
-      cliVersion: cliVersion || existing.cliVersion || '',
-      defaultModel,
-      defaultAgent,
-      lastSyncError
-    };
-  } else {
-    catalog = {
-      version: 1,
-      syncId,
-      updatedAt: new Date().toISOString(),
-      cliVersion,
-      defaultModel,
-      defaultAgent,
-      configuredProviders,
-      models,
-      agents,
-      lastSyncError
-    };
-  }
+  // Rank new models to pick the default and failover list while avoiding churn;
+  // on failed discovery the previous catalog models are preserved.
+  const catalog = buildSyncedCatalog({
+    existing,
+    models,
+    agents,
+    cliVersion,
+    configuredProviders,
+    syncId,
+    updatedAt: new Date().toISOString(),
+    defaultAgent,
+    fallbackDefault,
+    lastSyncError
+  });
 
   cleanupWorkspace();
   try {

@@ -1901,6 +1901,11 @@ console.log(JSON.stringify({
         self.assertIn("pushFeatureBranch", runner)
         self.assertIn("invokeWithModelFallback", runner)
         self.assertIn("buildModelCandidates", runner)
+        self.assertIn("buildSyncedCatalog", runner)
+        self.assertIn(
+            "fallbackModels: selection.fallbackModels",
+            (ROOT / "scripts" / "self-improve-lib.mjs").read_text(encoding="utf-8"),
+        )
         self.assertIn("isModelUnavailableOutput", runner)
         self.assertIn("Math.max(600, Number(process.env.OPENCODE_TIMEOUT_SEC", runner)
         self.assertIn("Math.max(240, Number(process.env.REVIEW_TIMEOUT_SEC", runner)
