@@ -8,11 +8,12 @@
     "https://t.me/markettwits/398650",
     "https://t.me/markettwits/398718",
     "https://t.me/banksta/108699",
-    "https://t.me/banksta/108727"
+    "https://t.me/banksta/108727",
+    "https://www.finextra.com/newsarticle/48925/uk-cyberattacks-hit-record-high-in-2026--ft"
   ],
   "telegramLastIds": {
-    "banksta": 108733,
-    "markettwits": 398858,
+    "banksta": 108771,
+    "markettwits": 398860,
     "smartlab": 26,
     "mmi": 0,
     "addmeto": 6250
@@ -177,10 +178,31 @@
       "visualFormat": "poll",
       "signalScore": null,
       "preview": "Ставка 16% против инфляции 7,6%: где держать деньги ЦБ допускал рост ключевой ставки до 15-16%: регулятора беспокоили ускорение инфляции, нехватка мощностей и индексация тарифов ЖКХ в 2027 году. Без более жёсткой политики вернуть инфляцию к 4% не получится, а по итогам 2026 года она может превысить 7,6%. Дилемма для банков и клиентов: вклад даёт доход, но инфляция съедает часть, а бизнес и фонды т"
+    },
+    {
+      "id": "post-1798722256549",
+      "date": "2026-12-31T13:04:15.544938+00:00",
+      "publishedAt": "2026-12-31T13:04:15.544938+00:00",
+      "slotKey": "2026-12-31:thu_midday",
+      "slotLabel": "thu_midday",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "origin": "auto",
+      "channel": "main",
+      "rubric": "deep_signal",
+      "topic_fingerprint": "Британия: 241 отчёт о киберинцидентах",
+      "headline": "Киберриск стал строкой отчётности",
+      "urls": [
+        "https://www.finextra.com/newsarticle/48925/uk-cyberattacks-hit-record-high-in-2026--ft"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "kpi_card",
+      "signalScore": null,
+      "preview": "Киберриск переехал в отчётность FT насчитала рекордные для Британии кибератаки в 2026 году. За первые 11 месяцев в FCA поступило 241 сообщение о существенных киберинцидентах. Это не оценка ущерба, а срез того, что банки и финтех обязаны раскрывать. Механика: инцидент запускает отчётность, расследование, восстановление сервисов и пересмотр контролей. Чем строже надзор, тем больше видимых точек отка"
     }
   ],
-  "lastRunAt": "2026-12-30T17:21:29.063911+00:00",
-  "lastPublishedAt": "2026-12-30T17:21:29.063911+00:00",
+  "lastRunAt": "2026-12-31T13:04:15.544938+00:00",
+  "lastPublishedAt": "2026-12-31T13:04:15.544938+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
       "slotKey": "manual:proposal-20261225-204929-5d2d",
@@ -363,24 +385,47 @@
           "reason": "Опубликовано автоматически по расписанию"
         }
       ]
+    },
+    "2026-12-31:thu_midday": {
+      "slotKey": "2026-12-31:thu_midday",
+      "label": "thu_midday",
+      "kind": "main",
+      "rubric": "deep_signal",
+      "scheduledFor": "2026-12-31T13:00:00+03:00",
+      "scheduledLabel": "2026-12-31 13:00 МСК",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "updatedAt": "2026-12-31T13:04:15.544938+00:00",
+      "origin": "auto",
+      "channel": "main",
+      "postId": "post-1798722256549",
+      "headline": "Киберриск стал строкой отчётности",
+      "visualFormat": "kpi_card",
+      "history": [
+        {
+          "at": "2026-12-31T13:04:15.544938+00:00",
+          "status": "published",
+          "reason": "Опубликовано автоматически по расписанию"
+        }
+      ]
     }
   },
   "diagnostics": {
     "last_publish": {
-      "at": "2026-12-30T17:21:29.063911+00:00",
+      "at": "2026-12-31T13:04:15.544938+00:00",
       "ok": true,
       "status": "published",
       "reason": "Опубликовано автоматически по расписанию",
       "origin": "auto",
       "channel": "main",
-      "slotKey": "2026-12-30:wed_poll",
-      "postId": "post-1798651289909"
+      "slotKey": "2026-12-31:thu_midday",
+      "postId": "post-1798722256549"
     },
     "counters": {
-      "published": 6,
+      "published": 7,
       "skipped": 1
     },
-    "updatedAt": "2026-12-30T17:21:29.063911+00:00",
+    "updatedAt": "2026-12-31T13:04:15.544938+00:00",
     "last_skip": {
       "at": "2026-12-27T19:18:18.654987+00:00",
       "ok": false,
