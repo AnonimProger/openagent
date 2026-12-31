@@ -16,8 +16,56 @@
   "agent": "build",
   "attemptsUsed": 1,
   "runId": 52952166056,
-  "completedAt": "2026-12-31T11:00:51.014Z",
+  "completedAt": "2026-12-31T11:01:43.635Z",
   "selfImprove": true,
   "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2026-12-31-2952166056-a1"
+  "branch": "openagent/self-improve-daily-self-improve-2026-12-31-2952166056-a1",
+  "verification": {
+    "status": "passed",
+    "summary": "Все проверки пройдены (5)",
+    "rounds": 1,
+    "fixRoundsUsed": 0,
+    "iterations": [
+      {
+        "round": 1,
+        "stage": "testing",
+        "status": "passed",
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "checks": "Все проверки пройдены (5)",
+        "review": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; тайм…"
+      }
+    ],
+    "checks": [
+      {
+        "name": "git diff --check",
+        "ok": true,
+        "durationMs": 7
+      },
+      {
+        "name": "node --check (21 файлов)",
+        "ok": true,
+        "durationMs": 502
+      },
+      {
+        "name": "JSON/YAML конфигураций и workflows",
+        "ok": true,
+        "durationMs": 113
+      },
+      {
+        "name": "node --test (3 файлов)",
+        "ok": true,
+        "durationMs": 173
+      },
+      {
+        "name": "python unittest (fintech_bot)",
+        "ok": true,
+        "durationMs": 2127
+      }
+    ],
+    "reviewer": {
+      "verdict": "PASS",
+      "detail": "`; красные изменения остаются на ветке, а в `main` публикуется отчёт об ошибке. Режим «Чат» всегда остаётся read-only и меняет только `last_reply.json` (без автопереключения в задачу по тексту сообщения). При недоступности или лимите модели раннер переключается на следующую модель из каталога; таймауты — не менее 600 с на реализацию и не менее 240 с на ревью.",
+      "model": "opencode/deepseek-v4.1-flash-free"
+    }
+  }
 }
