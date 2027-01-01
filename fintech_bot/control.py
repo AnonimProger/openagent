@@ -1357,6 +1357,7 @@ def action_edit_item(
         else:
             slot = assign_slot(state, store, item, slot_key, now=now_dt)
         apply_slot_to_item(item, slot)
+        _clear_queue_state(item)
         queue_reason = "В очереди на " + str(item.get("scheduledLabel") or item.get("slotKey") or "")
         if item.get("status") in ("proposal", "draft", "skipped", "failed"):
             _touch(item, "queued", queue_reason, now_dt)
