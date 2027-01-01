@@ -9,11 +9,12 @@
     "https://t.me/markettwits/398718",
     "https://t.me/banksta/108699",
     "https://t.me/banksta/108727",
-    "https://www.finextra.com/newsarticle/48925/uk-cyberattacks-hit-record-high-in-2026--ft"
+    "https://www.finextra.com/newsarticle/48925/uk-cyberattacks-hit-record-high-in-2026--ft",
+    "https://t.me/banksta/108818"
   ],
   "telegramLastIds": {
-    "banksta": 108771,
-    "markettwits": 398860,
+    "banksta": 108818,
+    "markettwits": 398869,
     "smartlab": 26,
     "mmi": 0,
     "addmeto": 6250
@@ -199,10 +200,31 @@
       "visualFormat": "kpi_card",
       "signalScore": null,
       "preview": "Киберриск переехал в отчётность FT насчитала рекордные для Британии кибератаки в 2026 году. За первые 11 месяцев в FCA поступило 241 сообщение о существенных киберинцидентах. Это не оценка ущерба, а срез того, что банки и финтех обязаны раскрывать. Механика: инцидент запускает отчётность, расследование, восстановление сервисов и пересмотр контролей. Чем строже надзор, тем больше видимых точек отка"
+    },
+    {
+      "id": "post-1798787789733",
+      "date": "2027-01-01T07:16:28.513632+00:00",
+      "publishedAt": "2027-01-01T07:16:28.513632+00:00",
+      "slotKey": "2027-01-01:fri_morning",
+      "slotLabel": "fri_morning",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "origin": "auto",
+      "channel": "main",
+      "rubric": "market_fintech",
+      "topic_fingerprint": "Капитал 500 богачей и IPO SpaceX",
+      "headline": "Капитал 500 богачей: +$617 млрд",
+      "urls": [
+        "https://t.me/banksta/108818"
+      ],
+      "modelUsed": "opencode/deepseek-v4.1-flash-free",
+      "visualFormat": "kpi_card",
+      "signalScore": null,
+      "preview": "500 богачей: +$617 млрд за год Совокупное состояние 500 богатейших людей мира выросло в 2026 году на $617 млрд. Это четвертый подряд год роста, но заметно слабее скачка более чем на $2 трлн годом ранее. Событие года: Илон Маск стал триллионером после IPO SpaceX. Акции в первый день прибавили 19%, капитал Маска поднялся до $1,1 трлн, а 16 июня достиг пика $1,33 трлн. Листинг превратил частную оценк"
     }
   ],
-  "lastRunAt": "2026-12-31T13:04:15.544938+00:00",
-  "lastPublishedAt": "2026-12-31T13:04:15.544938+00:00",
+  "lastRunAt": "2027-01-01T07:16:28.513632+00:00",
+  "lastPublishedAt": "2027-01-01T07:16:28.513632+00:00",
   "slots": {
     "manual:proposal-20261225-204929-5d2d": {
       "slotKey": "manual:proposal-20261225-204929-5d2d",
@@ -408,24 +430,47 @@
           "reason": "Опубликовано автоматически по расписанию"
         }
       ]
+    },
+    "2027-01-01:fri_morning": {
+      "slotKey": "2027-01-01:fri_morning",
+      "label": "fri_morning",
+      "kind": "main",
+      "rubric": "market_fintech",
+      "scheduledFor": "2027-01-01T08:45:00+03:00",
+      "scheduledLabel": "2027-01-01 08:45 МСК",
+      "status": "published",
+      "reason": "Опубликовано автоматически по расписанию",
+      "updatedAt": "2027-01-01T07:16:28.513632+00:00",
+      "origin": "auto",
+      "channel": "main",
+      "postId": "post-1798787789733",
+      "headline": "Капитал 500 богачей: +$617 млрд",
+      "visualFormat": "kpi_card",
+      "history": [
+        {
+          "at": "2027-01-01T07:16:28.513632+00:00",
+          "status": "published",
+          "reason": "Опубликовано автоматически по расписанию"
+        }
+      ]
     }
   },
   "diagnostics": {
     "last_publish": {
-      "at": "2026-12-31T13:04:15.544938+00:00",
+      "at": "2027-01-01T07:16:28.513632+00:00",
       "ok": true,
       "status": "published",
       "reason": "Опубликовано автоматически по расписанию",
       "origin": "auto",
       "channel": "main",
-      "slotKey": "2026-12-31:thu_midday",
-      "postId": "post-1798722256549"
+      "slotKey": "2027-01-01:fri_morning",
+      "postId": "post-1798787789733"
     },
     "counters": {
-      "published": 7,
+      "published": 8,
       "skipped": 1
     },
-    "updatedAt": "2026-12-31T13:04:15.544938+00:00",
+    "updatedAt": "2027-01-01T07:16:28.513632+00:00",
     "last_skip": {
       "at": "2026-12-27T19:18:18.654987+00:00",
       "ok": false,
