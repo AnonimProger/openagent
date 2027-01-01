@@ -53,8 +53,29 @@ const IMMEDIATE_ACTIONS = new Set([
   'update_settings'
 ]);
 
+const MAX_POST_TEXT_LENGTH = 4096;
+
 function fail(message, status = 400) {
   return json({ ok: false, error: message }, status);
+}
+
+function clearQueueState(item) {
+  for (const key of ['queueState', 'queueReason', 'queueDeltaMinutes']) delete item[key];
+}
+
+function resetPublishState(item) {
+  item.lastError = null;
+  delete item.lastErrorAt;
+  delete item.errorType;
+  delete item.qualityGate;
+  item.publishAttempts = 0;
+}
+
+function validatePostText(html) {
+  if (stripHtml(html).length > MAX_POST_TEXT_LENGTH) {
+    return `Текст поста длиннее ${MAX_POST_TEXT_LENGTH} символов`;
+  }
+  return '';
 }
 
 function extractData(body) {
@@ -180,6 +201,8 @@ async function actionCreateManual(env, ctx, data) {
   }
   media = media || {};
   const postHtml = rawHtml || plainTextToTelegramHtml(rawText);
+  const textError = validatePostText(postHtml);
+  if (textError) return fail(textError, 400);
   let rubric = String(data.rubric || 'market_fintech').trim() || 'market_fintech';
   if (data.visualFormat === 'poll' && !data.poll) rubric = rubric || 'poll_interactive';
   let visual = String(data.visualFormat || data.visual_format || '').trim();
@@ -290,6 +313,7 @@ async function actionEditItem(env, ctx, data) {
   const post = item.post;
   let changed = false;
   let verificationStale = false;
+  let textChanged = false;
   if (data.headline != null) {
     const headline = String(data.headline).trim().slice(0, 200);
     if (!headline) return fail('Заголовок не может быть пустым', 400);
@@ -303,10 +327,16 @@ async function actionEditItem(env, ctx, data) {
     post.post_html = String(data.text_html != null ? data.text_html : data.textHtml).trim();
     changed = true;
     verificationStale = true;
+    textChanged = true;
   } else if (data.text != null) {
     post.post_html = plainTextToTelegramHtml(String(data.text));
     changed = true;
     verificationStale = true;
+    textChanged = true;
+  }
+  if (textChanged) {
+    const textError = validatePostText(post.post_html);
+    if (textError) return fail(textError, 400);
   }
   if (data.rubric) {
     post.rubric = String(data.rubric).trim() || post.rubric;
@@ -369,6 +399,7 @@ async function actionEditItem(env, ctx, data) {
         const slot = assignSlot(store, state, item, slotKey, new Date(nowIso));
         applySlotToItem(item, slot);
       }
+      clearQueueState(item);
       const currentStatus = normalizeStatus(item.status);
       if (['proposal', 'draft', 'skipped', 'failed'].includes(currentStatus)) {
         item.status = 'queued';
@@ -439,7 +470,8 @@ async function actionQueueItem(env, ctx, data) {
   item.updatedAt = nowIso;
   item.statusReason = `В очереди на ${item.scheduledLabel || item.slotKey}`;
   item.decision_reason = item.statusReason;
-  item.lastError = null;
+  clearQueueState(item);
+  resetPublishState(item);
   recordHistory(item, 'queued', item.statusReason, nowIso);
   await savePanelStore(env, store, `chore(final): queue item ${item.id} ${item.slotKey}`);
   return json(flattenResult(store, state, config, item), 200);
@@ -455,6 +487,7 @@ async function actionUnqueueItem(env, ctx, data) {
   }
   const previous = item.slotLabel || item.slotKey || item.scheduledFor;
   clearSlotFromItem(item);
+  clearQueueState(item);
   item.queuedFrom = null;
   item.status = item.origin === 'manual' ? 'draft' : 'proposal';
   item.updatedAt = nowIso;
@@ -475,6 +508,7 @@ async function actionSkipItem(env, ctx, data) {
   item.statusReason = reason;
   item.decision_reason = reason;
   item.updatedAt = nowIso;
+  clearQueueState(item);
   recordHistory(item, 'skipped', reason, nowIso);
   const slotKey = item.slotKey || null;
   if (slotKey) {

@@ -311,6 +311,90 @@ class ControlActionTests(unittest.TestCase):
         self.assertTrue(removed["ok"])
         self.assertEqual(store["items"], [])
 
+    def test_queue_actions_clear_stale_diagnostics_and_edit_reschedule(self):
+        now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
+        config = load_config()
+        state, store = self._memory()
+        created = control.action_create_manual(
+            {
+                "headline": "Очередь",
+                "text": "Текст",
+                "target": "queue",
+                "slotKey": "2026-12-21:mon_morning",
+            },
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        created["queueState"] = "waiting"
+        created["queueReason"] = "Ожидает слот"
+        created["queueDeltaMinutes"] = -15
+        edited = control.action_edit_item(
+            {"itemId": created["id"], "scheduledFor": "2026-12-22T07:45:00+00:00"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(edited["status"], "queued")
+        self.assertEqual(edited["scheduledFor"], "2026-12-22T07:45:00+00:00")
+        for key in ("queueState", "queueReason", "queueDeltaMinutes"):
+            self.assertNotIn(key, edited, key)
+
+        edited["publishAttempts"] = 3
+        edited["lastError"] = "Проверка качества не пройдена"
+        edited["lastErrorAt"] = "2026-12-21T05:00:00+00:00"
+        edited["errorType"] = "quality_gate"
+        edited["qualityGate"] = {"ok": False, "reason": "verifier_passed=false"}
+        edited["queueState"] = "unknown_slot"
+        edited["queueReason"] = "Слот не найден"
+        edited["queueDeltaMinutes"] = 120
+        requeued = control.action_queue_item(
+            {"itemId": created["id"], "scheduledFor": "2026-12-22T09:00:00+00:00"},
+            config=config,
+            state=state,
+            store=store,
+            now=now,
+        )["item"]
+        self.assertEqual(requeued["status"], "queued")
+        self.assertEqual(requeued["publishAttempts"], 0)
+        self.assertIsNone(requeued["lastError"])
+        for key in (
+            "lastErrorAt",
+            "errorType",
+            "qualityGate",
+            "queueState",
+            "queueReason",
+            "queueDeltaMinutes",
+        ):
+            self.assertNotIn(key, requeued, key)
+
+        requeued["queueState"] = "waiting"
+        requeued["queueReason"] = "Ожидает слот"
+        requeued["queueDeltaMinutes"] = -5
+        unqueued = control.action_unqueue_item(
+            {"itemId": created["id"]}, config=config, store=store, now=now
+        )["item"]
+        for key in ("queueState", "queueReason", "queueDeltaMinutes"):
+            self.assertNotIn(key, unqueued, key)
+
+        for payload in (
+            {"headline": "Длинно", "text": "a" * 4097},
+        ):
+            with self.assertRaises(control.ControlError):
+                control.action_create_manual(
+                    payload, config=config, state=state, store=store, now=now
+                )
+        with self.assertRaises(control.ControlError):
+            control.action_edit_item(
+                {"itemId": created["id"], "text": "a" * 4097},
+                config=config,
+                state=state,
+                store=store,
+                now=now,
+            )
+
     def test_manual_queue_with_explicit_slot_and_conflict(self):
         now = datetime.fromisoformat("2026-12-21T04:50:00+00:00")
         config = load_config()
