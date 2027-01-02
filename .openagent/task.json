@@ -6,15 +6,18 @@
   "mode": "edit",
   "selfImprove": true,
   "prompt": "",
-  "status": "running",
+  "status": "failed",
   "attempts": 1,
   "continuations": 0,
   "maxContinuations": 3,
   "runId": 53284336447,
   "createdAt": "2027-01-02T10:25:19.577Z",
-  "updatedAt": "2027-01-02T10:25:19.577Z",
+  "updatedAt": "2027-01-02T10:35:48.737Z",
   "lastAttemptAt": "2027-01-02T10:25:19.577Z",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "source": "daily-schedule"
+  "source": "daily-schedule",
+  "lastFailedAt": "2027-01-02T10:35:48.737Z",
+  "lastErrorType": "verification_failed",
+  "lastError": "Независимая проверка не пройдена: `functions/api/status.js` возвращает `queued` для любой задачи с тем же `runId`, пока раннер в состоянии `warm`, даже если в `last_reply.json` уже есть её отчёт `ok`/`error`/`cancelled`. Нужно проверять готовый отчёт до ветки `queued`, ограничить `queued` только реально ожидающими задачами и добавить тесты для завершённой/отменённой задачи при живом `warm`-раннер…"
 }
