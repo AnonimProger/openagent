@@ -174,6 +174,17 @@ async function readWarmSession(env, knownRun) {
   }
 }
 
+function isQueuedBehindWarmRunner(run, warmSession, requestId) {
+  if (!run || !warmSession || !requestId) return false;
+  if (String(warmSession.state || '') !== 'busy') return false;
+  const activeRequestId = warmSession.activeRequestId != null
+    ? String(warmSession.activeRequestId).trim()
+    : '';
+  if (!activeRequestId || activeRequestId === requestId) return false;
+  if (warmSession.runId == null || run.id == null) return false;
+  return String(warmSession.runId) === String(run.id);
+}
+
 function extractSteps(job) {
   const steps = Array.isArray(job && job.steps) ? job.steps : [];
   return steps.map((step) => ({
@@ -248,6 +259,36 @@ async function handleStatus({ request, env }) {
 
   const warmSession = await readWarmSession(env, run);
   const serverTime = new Date().toISOString();
+
+  // Задача, переданная в занятый тёплый раннер, ждёт в очереди того же
+  // запуска: не показываем ей шаги и попытки активной чужой задачи.
+  if (isQueuedBehindWarmRunner(run, warmSession, requestId)) {
+    return json({
+      serverTime,
+      status: 'queued',
+      state: 'queued',
+      conclusion: null,
+      runId: run.id || null,
+      runUrl: run.html_url || null,
+      startedAt: null,
+      updatedAt: null,
+      durationMs: null,
+      timing: { createdAt: run.created_at || null, runStartedAt: null, updatedAt: null, durationSec: null },
+      requestId: requestId || null,
+      mode: requestedMode,
+      attempt: { current: 1, max: MAX_ATTEMPTS, jobName: '' },
+      currentStep: null,
+      steps: [],
+      warmSession,
+      syncStatus: warmSession.syncStatus || null,
+      rateLimitRemaining,
+      replyReady: false,
+      replyData: null,
+      reply: null,
+      content: null,
+      isFallback: false
+    });
+  }
 
   if (!run) {
     return json({

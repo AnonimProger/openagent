@@ -1,71 +1,21 @@
 {
-  "id": "daily-self-improve-2027-01-01",
+  "id": "daily-self-improve-2027-01-02",
   "mode": "edit",
   "status": "ok",
-  "reply": "Выровнял мгновенные действия FinAl Studio в `functions/api/final/action.js` с логикой `control.py` и закрыл устаревшие диагностические состояния:\n- `queue_item` теперь сбрасывает `publishAttempts`, `lastError`, `lastErrorAt`, `errorType`, `qualityGate`, а также `queueState`/`queueReason`/`queueDeltaMinutes` перед повторной постановкой в очередь.\n- `unqueue_item`, `skip_item` и перенос слота в `edit_item` очищают устаревшие поля оценки очереди; в `control.py` перенос слота в `edit_item` также очищает `queueState`/`queueReason`/`queueDeltaMinutes`.\n- В Pages Function добавлена проверка лимита текста ручного поста — не более 4096 видимых символов без HTML-разметки (как в `control.py`), с ответом `400` при превышении.\n- Добавлены регрессионные JS-тесты `tests/final-actions.test.mjs` и Python-тест в `fintech_bot/test_panel.py`.\n- Обновлена документация в `README.md` и `fintech_bot/README.md`.",
+  "reply": "Улучшил обработку задач, ожидающих в очереди занятого тёплого раннера:\n- `/api/status` теперь определяет задачу, которая ждёт своей очереди за другой задачей в том же запуске, и возвращает её как `queued` с пустыми шагами/попытками, не забирая у активной задачи её прогресс и не запрашивая лишний last_reply.\n- В `/api/cancel` убрана тавтологическая часть условия автовыбора режима отмены; маркер `OPENAGENT_ABORT` остаётся привязанным к `requestId`, поэтому отмена ожидающей задачи получает `pending` и не затрагивает активную задачу, а отмена активной — `soft`.\n- Добавлен JS-тест `tests/api-runtime-queue.test.mjs` на статус очереди, автоотмену (pending/soft) и явную жёсткую отмену.\n- Обновлена документация в `README.md`.",
   "changed_files": [
     "README.md",
-    "fintech_bot/README.md",
-    "fintech_bot/control.py",
-    "fintech_bot/test_panel.py",
-    "functions/api/final/action.js",
-    "tests/final-actions.test.mjs"
+    "functions/api/cancel.js",
+    "functions/api/status.js",
+    "tests/api-runtime-queue.test.mjs"
   ],
-  "note": "Проверка `node scripts/verify-project.mjs` прошла (4/4). Ручная проверка не требуется; при желании можно перепроверить постановку, перенос и снятие поста с очереди в FinAl Studio.",
+  "note": "Проверка `node scripts/verify-project.mjs` прошла (4/4, включая 5 JS-тест-файлов и Python unittest). Вручную можно проверить постановку двух задач подряд в занятый тёплый раннер: вторая должна отображаться в очереди, а её остановка не должна прерывать первую.",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
   "attemptsUsed": 1,
-  "runId": 53129783786,
-  "completedAt": "2027-01-01T11:13:51.072Z",
+  "runId": 53284336447,
+  "completedAt": "2027-01-02T10:29:37.239Z",
   "selfImprove": true,
   "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2027-01-01-3129783786-a1",
-  "verification": {
-    "status": "passed",
-    "summary": "Все проверки пройдены (5)",
-    "rounds": 1,
-    "fixRoundsUsed": 0,
-    "iterations": [
-      {
-        "round": 1,
-        "stage": "testing",
-        "status": "passed",
-        "model": "opencode/deepseek-v4.1-flash-free",
-        "checks": "Все проверки пройдены (5)",
-        "review": "> plan · deepseek-v4.1-flash-free"
-      }
-    ],
-    "checks": [
-      {
-        "name": "git diff --check",
-        "ok": true,
-        "durationMs": 4
-      },
-      {
-        "name": "node --check (21 файлов)",
-        "ok": true,
-        "durationMs": 402
-      },
-      {
-        "name": "JSON/YAML конфигураций и workflows",
-        "ok": true,
-        "durationMs": 74
-      },
-      {
-        "name": "node --test (4 файлов)",
-        "ok": true,
-        "durationMs": 192
-      },
-      {
-        "name": "python unittest (fintech_bot)",
-        "ok": true,
-        "durationMs": 1526
-      }
-    ],
-    "reviewer": {
-      "verdict": "PASS",
-      "detail": "> plan · deepseek-v4.1-flash-free",
-      "model": "opencode/deepseek-v4.1-flash-free"
-    }
-  }
+  "branch": "openagent/self-improve-daily-self-improve-2027-01-02-3284336447-a1"
 }

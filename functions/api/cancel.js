@@ -161,8 +161,9 @@ export async function onRequestPost({ request, env }) {
     }
 
     // Автовыбор: если задача уже выполняется в тёплом раннере — мягкая отмена,
-    // если только ждёт своей очереди — pending, иначе принудительная отмена запуска.
-    if (issue && (stateName === 'busy' || stateName === 'warm') && (!activeRequestId || activeRequestId === requestId || stateName === 'busy' || stateName === 'warm')) {
+    // если только ждёт своей очереди — pending. Маркер привязан к requestId,
+    // поэтому активная чужая задача не будет затронута.
+    if (issue && (stateName === 'busy' || stateName === 'warm')) {
       const sent = await postAbortMarker(env, issue.number, requestId);
       if (!sent.ok) return json({ error: sent.error }, 502);
       const isActive = stateName === 'busy' && activeRequestId === requestId;
