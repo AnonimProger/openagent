@@ -38,6 +38,7 @@ test('status reports a task queued behind a busy warm runner without foreign ste
   const originalFetch = globalThis.fetch;
   let jobsCalls = 0;
   let replyCalls = 0;
+  let commentCalls = 0;
   const run = {
     id: 777,
     status: 'in_progress',
@@ -62,6 +63,21 @@ test('status reports a task queued behind a busy warm runner without foreign ste
     }
     if (url.pathname === '/repos/org/repo/issues') {
       return jsonResponse([{ ...QUEUE_ISSUE, body: queueBody(runnerState) }]);
+    }
+    if (url.pathname === '/repos/org/repo/issues/55/comments') {
+      commentCalls += 1;
+      return jsonResponse([
+        {
+          id: 1,
+          body: '<!-- OPENAGENT_TASK:{"requestId":"req-waiting","mode":"edit","prompt":"wait"} -->',
+          reactions: { total_count: 0 }
+        },
+        {
+          id: 2,
+          body: '<!-- OPENAGENT_TASK:{"requestId":"req-active","mode":"edit","prompt":"run"} -->',
+          reactions: { total_count: 1, eyes: 1 }
+        }
+      ]);
     }
     if (/^\/repos\/org\/repo\/actions\/runs\/\d+\/jobs$/.test(url.pathname)) {
       jobsCalls += 1;
@@ -99,7 +115,8 @@ test('status reports a task queued behind a busy warm runner without foreign ste
     assert.equal(queued.warmSession.activeRequestId, 'req-active');
     assert.equal(queued.warmSession.runId, 777);
     assert.equal(jobsCalls, 0);
-    assert.equal(replyCalls, 0);
+    assert.equal(replyCalls, 1);
+    assert.equal(commentCalls, 1);
 
     const activeRes = await statusApi.onRequestGet({
       request: statusRequest('requestId=req-active&mode=edit&runId=777'),
@@ -218,7 +235,7 @@ test('status does not keep completed or inactive runs queued behind stale warm s
     assert.equal(inactive.status, 'in_progress');
     assert.equal(inactive.replyReady, false);
     assert.equal(inactive.warmSession.state, 'busy');
-    assert.ok(jobsCalls >= 2);
+    assert.ok(jobsCalls >= 1);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -228,6 +245,7 @@ test('status marks a task queued while a live warm runner is idle before pickup'
   const originalFetch = globalThis.fetch;
   let jobsCalls = 0;
   let replyCalls = 0;
+  let commentCalls = 0;
   const run = {
     id: 703,
     status: 'in_progress',
@@ -248,6 +266,16 @@ test('status marks a task queued while a live warm runner is idle before pickup'
     if (url.pathname === '/repos/org/repo/actions/runs/703') return jsonResponse(run);
     if (url.pathname === '/repos/org/repo/issues') {
       return jsonResponse([{ ...QUEUE_ISSUE, body: queueBody(runnerState) }]);
+    }
+    if (url.pathname === '/repos/org/repo/issues/55/comments') {
+      commentCalls += 1;
+      return jsonResponse([
+        {
+          id: 10,
+          body: '<!-- OPENAGENT_TASK:{"requestId":"req-waiting","mode":"edit","prompt":"wait"} -->',
+          reactions: { total_count: 0 }
+        }
+      ]);
     }
     if (/^\/repos\/org\/repo\/actions\/runs\/\d+\/jobs$/.test(url.pathname)) {
       jobsCalls += 1;
@@ -270,7 +298,191 @@ test('status marks a task queued while a live warm runner is idle before pickup'
     assert.equal(body.status, 'queued');
     assert.equal(body.replyReady, false);
     assert.equal(jobsCalls, 0);
-    assert.equal(replyCalls, 0);
+    assert.equal(replyCalls, 1);
+    assert.equal(commentCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('status returns a matching terminal report even while a warm runner is still alive', async () => {
+  const originalFetch = globalThis.fetch;
+  const run = {
+    id: 704,
+    status: 'in_progress',
+    conclusion: null,
+    html_url: 'https://example.test/runs/704',
+    created_at: '2027-01-02T10:00:00.000Z',
+    run_started_at: '2027-01-02T10:00:05.000Z',
+    updated_at: '2027-01-02T10:01:00.000Z'
+  };
+  const warmState = {
+    state: 'warm',
+    runId: 704,
+    activeRequestId: null,
+    warmUntil: '2099-01-01T00:00:00.000Z'
+  };
+  let jobsCalls = 0;
+  let commentCalls = 0;
+  let replyBody = {
+    id: 'req-done',
+    mode: 'edit',
+    status: 'ok',
+    reply: 'Готово'
+  };
+
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.pathname === '/repos/org/repo/actions/runs/704') return jsonResponse(run);
+    if (url.pathname === '/repos/org/repo/issues') {
+      return jsonResponse([{ ...QUEUE_ISSUE, body: queueBody(warmState) }]);
+    }
+    if (url.pathname === '/repos/org/repo/issues/55/comments') {
+      commentCalls += 1;
+      return jsonResponse([
+        { id: 20, body: '<!-- OPENAGENT_TASK:{"requestId":"req-done"} -->', reactions: { total_count: 0 } }
+      ]);
+    }
+    if (/^\/repos\/org\/repo\/actions\/runs\/\d+\/jobs$/.test(url.pathname)) {
+      jobsCalls += 1;
+      return jsonResponse({ jobs: [] });
+    }
+    if (url.pathname === '/repos/org/repo/contents/last_reply.json') {
+      return jsonResponse({
+        content: Buffer.from(JSON.stringify(replyBody), 'utf8').toString('base64'),
+        encoding: 'base64'
+      });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  try {
+    const doneRes = await statusApi.onRequestGet({
+      request: statusRequest('requestId=req-done&mode=edit&runId=704'),
+      env: ENV
+    });
+    assert.equal(doneRes.status, 200);
+    const done = await doneRes.json();
+    assert.equal(done.state, 'completed');
+    assert.equal(done.status, 'completed');
+    assert.equal(done.replyReady, true);
+    assert.equal(done.replyData.id, 'req-done');
+
+    replyBody = {
+      id: 'req-cancelled',
+      mode: 'edit',
+      status: 'cancelled',
+      reply: 'Задача отменена пользователем.'
+    };
+    const cancelledRes = await statusApi.onRequestGet({
+      request: statusRequest('requestId=req-cancelled&mode=edit&runId=704'),
+      env: ENV
+    });
+    assert.equal(cancelledRes.status, 200);
+    const cancelled = await cancelledRes.json();
+    assert.equal(cancelled.state, 'cancelled');
+    assert.equal(cancelled.status, 'cancelled');
+    assert.equal(cancelled.conclusion, 'cancelled');
+    assert.equal(cancelled.replyReady, true);
+    assert.equal(cancelled.replyData.id, 'req-cancelled');
+    assert.equal(jobsCalls, 0);
+    assert.equal(commentCalls, 0);
+
+    replyBody = {
+      id: 'req-failed',
+      mode: 'edit',
+      status: 'error',
+      errorType: 'runtime_error',
+      reply: 'Не удалось выполнить задачу.'
+    };
+    const failedRes = await statusApi.onRequestGet({
+      request: statusRequest('requestId=req-failed&mode=edit&runId=704'),
+      env: ENV
+    });
+    assert.equal(failedRes.status, 200);
+    const failed = await failedRes.json();
+    assert.equal(failed.state, 'failed');
+    assert.equal(failed.conclusion, 'failure');
+    assert.equal(failed.replyReady, true);
+    assert.equal(failed.replyData.id, 'req-failed');
+    assert.equal(jobsCalls, 0);
+    assert.equal(commentCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('status does not report queued for stale or already claimed warm tasks', async () => {
+  const originalFetch = globalThis.fetch;
+  const run = {
+    id: 705,
+    status: 'in_progress',
+    conclusion: null,
+    html_url: 'https://example.test/runs/705',
+    created_at: '2027-01-02T10:00:00.000Z',
+    run_started_at: '2027-01-02T10:00:05.000Z',
+    updated_at: '2027-01-02T10:01:00.000Z'
+  };
+  const warmState = {
+    state: 'warm',
+    runId: 705,
+    activeRequestId: null,
+    warmUntil: '2099-01-01T00:00:00.000Z'
+  };
+  let jobsCalls = 0;
+
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.pathname === '/repos/org/repo/actions/runs/705') return jsonResponse(run);
+    if (url.pathname === '/repos/org/repo/issues') {
+      return jsonResponse([{ ...QUEUE_ISSUE, body: queueBody(warmState) }]);
+    }
+    if (url.pathname === '/repos/org/repo/issues/55/comments') {
+      return jsonResponse([
+        {
+          id: 30,
+          body: '<!-- OPENAGENT_TASK:{"requestId":"req-claimed"} -->',
+          reactions: { total_count: 2, eyes: 1, '+1': 1 }
+        },
+        {
+          id: 31,
+          body: '<!-- OPENAGENT_TASK:{"requestId":"req-other"} -->',
+          reactions: { total_count: 0 }
+        }
+      ]);
+    }
+    if (/^\/repos\/org\/repo\/actions\/runs\/\d+\/jobs$/.test(url.pathname)) {
+      jobsCalls += 1;
+      return jsonResponse({
+        jobs: [{
+          name: 'attempt_1',
+          status: 'in_progress',
+          steps: [{ number: 1, name: 'Run agent', status: 'in_progress' }]
+        }]
+      });
+    }
+    if (url.pathname === '/repos/org/repo/contents/last_reply.json') {
+      return jsonResponse({
+        content: Buffer.from(JSON.stringify({ id: 'req-done', mode: 'edit', status: 'ok', reply: 'Готово' }), 'utf8').toString('base64'),
+        encoding: 'base64'
+      });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  try {
+    for (const requestId of ['req-claimed', 'req-stale']) {
+      const res = await statusApi.onRequestGet({
+        request: statusRequest(`requestId=${requestId}&mode=edit&runId=705`),
+        env: ENV
+      });
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.equal(body.state, 'in_progress');
+      assert.notEqual(body.state, 'queued');
+      assert.equal(body.replyReady, false);
+    }
+    assert.equal(jobsCalls, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }
