@@ -1,33 +1,40 @@
 {
-  "id": "daily-self-improve-2027-01-01",
+  "id": "daily-self-improve-2027-01-02",
   "mode": "edit",
   "status": "ok",
-  "reply": "Выровнял мгновенные действия FinAl Studio в `functions/api/final/action.js` с логикой `control.py` и закрыл устаревшие диагностические состояния:\n- `queue_item` теперь сбрасывает `publishAttempts`, `lastError`, `lastErrorAt`, `errorType`, `qualityGate`, а также `queueState`/`queueReason`/`queueDeltaMinutes` перед повторной постановкой в очередь.\n- `unqueue_item`, `skip_item` и перенос слота в `edit_item` очищают устаревшие поля оценки очереди; в `control.py` перенос слота в `edit_item` также очищает `queueState`/`queueReason`/`queueDeltaMinutes`.\n- В Pages Function добавлена проверка лимита текста ручного поста — не более 4096 видимых символов без HTML-разметки (как в `control.py`), с ответом `400` при превышении.\n- Добавлены регрессионные JS-тесты `tests/final-actions.test.mjs` и Python-тест в `fintech_bot/test_panel.py`.\n- Обновлена документация в `README.md` и `fintech_bot/README.md`.",
+  "reply": "Исправлено замечание независимого ревью к раннему возврату готового отчёта в `/api/status`:\n- `attempt.current` больше не сбрасывается в `1`: добавлен расчёт `reportAttemptCurrent(parsed)` по фактическому `attemptsUsed` из `last_reply.json` (с безопасным значением `1` при отсутствии/некорректном поле и ограничением `MAX_ATTEMPTS`). Теперь финальный отчёт об ошибке на последней попытке не вызывает лишних авто-повторов в панели, а отчёт `ok`/`cancelled` корректно отражает номер попытки.\n- Тест в `tests/api-runtime-queue.test.mjs` дополнен проверкой: для раннего ответа с отчётом `status: error` и `attemptsUsed: 3` возвращается `attempt.current: 3` и `attempt.max: 3`.\n- Локально `node scripts/verify-project.mjs`: все проверки пройдены (4/4).",
   "changed_files": [
     "README.md",
-    "fintech_bot/README.md",
-    "fintech_bot/control.py",
-    "fintech_bot/test_panel.py",
-    "functions/api/final/action.js",
-    "tests/final-actions.test.mjs"
+    "assets/panel.js",
+    "functions/api/cancel.js",
+    "functions/api/status.js",
+    "tests/api-runtime-queue.test.mjs"
   ],
-  "note": "Проверка `node scripts/verify-project.mjs` прошла (4/4). Ручная проверка не требуется; при желании можно перепроверить постановку, перенос и снятие поста с очереди в FinAl Studio.",
+  "note": "Проверено локально: node scripts/verify-project.mjs — все проверки пройдены (4).",
+  "selfImprove": true,
+  "branch": "openagent/self-improve-daily-self-improve-2027-01-02-3284336447-a1",
   "model": "opencode/deepseek-v4.1-flash-free",
   "agent": "build",
-  "attemptsUsed": 1,
-  "runId": 53129783786,
-  "completedAt": "2027-01-01T11:13:51.072Z",
-  "selfImprove": true,
+  "attemptsUsed": 2,
+  "runId": 53284336447,
+  "completedAt": "2027-01-02T10:43:53.934Z",
   "source": "daily-schedule",
-  "branch": "openagent/self-improve-daily-self-improve-2027-01-01-3129783786-a1",
   "verification": {
     "status": "passed",
     "summary": "Все проверки пройдены (5)",
-    "rounds": 1,
-    "fixRoundsUsed": 0,
+    "rounds": 2,
+    "fixRoundsUsed": 1,
     "iterations": [
       {
         "round": 1,
+        "stage": "review",
+        "status": "review_failed",
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "checks": "Все проверки пройдены (5)",
+        "review": "ранний возврат готового отчёта в `/api/status` всегда отдаёт `attempt.current: 1`, из-за чего при финальном отчёте об ошибке панель запускает лишние авто-повторы вместо показа ошибки; нужно сохранять фактический номер попытки (`attemptsUsed`) и покрыть это тестом."
+      },
+      {
+        "round": 2,
         "stage": "testing",
         "status": "passed",
         "model": "opencode/deepseek-v4.1-flash-free",
@@ -39,27 +46,27 @@
       {
         "name": "git diff --check",
         "ok": true,
-        "durationMs": 4
+        "durationMs": 6
       },
       {
         "name": "node --check (21 файлов)",
         "ok": true,
-        "durationMs": 402
+        "durationMs": 413
       },
       {
         "name": "JSON/YAML конфигураций и workflows",
         "ok": true,
-        "durationMs": 74
+        "durationMs": 68
       },
       {
-        "name": "node --test (4 файлов)",
+        "name": "node --test (5 файлов)",
         "ok": true,
-        "durationMs": 192
+        "durationMs": 216
       },
       {
         "name": "python unittest (fintech_bot)",
         "ok": true,
-        "durationMs": 1526
+        "durationMs": 1433
       }
     ],
     "reviewer": {

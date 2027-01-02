@@ -139,10 +139,22 @@ async function handleLatest(env) {
 }
 
 async function readWarmSession(env, knownRun) {
+  const empty = {
+    active: false,
+    warmUntil: null,
+    runId: null,
+    state: '',
+    activeRequestId: null,
+    syncStatus: null,
+    issueNumber: null
+  };
   try {
     const runner = await getRunnerState(env);
     const state = runner && runner.state ? runner.state : null;
-    if (!state) return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null, syncStatus: null };
+    if (!state) return empty;
+    const issueNumber = runner && runner.issue && Number.isFinite(Number(runner.issue.number))
+      ? Number(runner.issue.number)
+      : null;
     const warmUntilMs = state.warmUntil ? Date.parse(state.warmUntil) : NaN;
     let active = state.state === 'warm' && Number.isFinite(warmUntilMs) && warmUntilMs > Date.now();
     if (active && state.runId != null) {
@@ -167,11 +179,110 @@ async function readWarmSession(env, knownRun) {
       runId: state.runId != null ? state.runId : null,
       state: state.state || '',
       activeRequestId: state.activeRequestId != null ? state.activeRequestId : null,
-      syncStatus: state.syncStatus && typeof state.syncStatus === 'object' ? state.syncStatus : null
+      syncStatus: state.syncStatus && typeof state.syncStatus === 'object' ? state.syncStatus : null,
+      issueNumber
     };
   } catch (e) {
-    return { active: false, warmUntil: null, runId: null, state: '', activeRequestId: null, syncStatus: null };
+    return empty;
   }
+}
+
+function hasTerminalReply(parsed) {
+  if (!parsed) return false;
+  const status = String(parsed.status || '').toLowerCase();
+  return status === 'ok' || status === 'error' || status === 'cancelled' || status === '';
+}
+
+function reportAttemptCurrent(parsed) {
+  const raw = parsed && parsed.attemptsUsed != null ? Number(parsed.attemptsUsed) : NaN;
+  if (!Number.isFinite(raw) || raw < 1) return 1;
+  return Math.min(Math.floor(raw), MAX_ATTEMPTS);
+}
+
+function reportResponseState(parsed, run) {
+  const reportStatus = String(parsed && parsed.status || '').toLowerCase();
+  const runCancelled = Boolean(run && String(run.conclusion || '').toLowerCase() === 'cancelled');
+  const responseState = reportStatus === 'error'
+    ? 'failed'
+    : (reportStatus === 'cancelled' || runCancelled)
+      ? 'cancelled'
+      : 'completed';
+  const runConcluded = run && run.conclusion;
+  return {
+    state: responseState,
+    status: responseState === 'completed'
+      ? 'completed'
+      : responseState === 'cancelled'
+        ? 'cancelled'
+        : (run && run.status ? run.status : 'failed'),
+    conclusion: responseState === 'failed'
+      ? (runConcluded || 'failure')
+      : responseState === 'cancelled'
+        ? 'cancelled'
+        : (runConcluded && runConcluded !== 'cancelled' ? runConcluded : 'success')
+  };
+}
+
+function pendingTaskMarker(body, requestId) {
+  const match = String(body || '').match(/<!--\s*OPENAGENT_TASK:([\s\S]*?)-->/);
+  if (!match) return false;
+  try {
+    const parsed = JSON.parse(match[1]);
+    if (!parsed || typeof parsed !== 'object') return false;
+    return String(parsed.requestId || '') === String(requestId);
+  } catch (e) {
+    return false;
+  }
+}
+
+async function hasPendingWarmTask(env, issueNumber, requestId) {
+  if (!issueNumber || !requestId) return false;
+  try {
+    const res = await fetch(
+      `${repoApi(env)}/issues/${encodeURIComponent(issueNumber)}/comments?per_page=100&sort=created&direction=desc`,
+      { headers: githubHeaders(env) }
+    );
+    if (!res.ok) return false;
+    const data = await res.json();
+    const comments = Array.isArray(data) ? data : [];
+    for (const comment of comments) {
+      if (!comment || !pendingTaskMarker(comment.body, requestId)) continue;
+      // Раннер ставит reactions при взятии задачи (eyes) и завершении (+1/-1).
+      // Комментарий без реакций — задача ещё действительно ждёт очереди.
+      const reactions = comment.reactions && typeof comment.reactions === 'object'
+        ? comment.reactions
+        : null;
+      const total = reactions ? Number(reactions.total_count) : 0;
+      if (reactions && Number.isFinite(total) && total > 0) continue;
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+async function isQueuedBehindWarmRunner(env, run, warmSession, requestId) {
+  if (!run || !warmSession || !requestId) return false;
+  // Очередь существует только внутри живого запуска тёплого раннера:
+  // завершённый запуск или истёкшее окно раннера уже не должны держать
+  // задачу в статусе queued.
+  if (String(run.status || '') !== 'in_progress') return false;
+  const warmState = String(warmSession.state || '');
+  if (warmState !== 'busy' && warmState !== 'warm') return false;
+  const warmUntilMs = warmSession.warmUntil ? Date.parse(warmSession.warmUntil) : NaN;
+  if (!Number.isFinite(warmUntilMs) || warmUntilMs <= Date.now()) return false;
+  if (warmSession.runId == null || run.id == null) return false;
+  if (String(warmSession.runId) !== String(run.id)) return false;
+  const activeRequestId = warmSession.activeRequestId != null
+    ? String(warmSession.activeRequestId).trim()
+    : '';
+  if (warmState === 'busy') {
+    if (!activeRequestId || activeRequestId === requestId) return false;
+  } else if (activeRequestId && activeRequestId === requestId) {
+    return false;
+  }
+  // queued показываем только задаче, которая действительно лежит в очереди
+  // комментариев тёплого раннера и ещё не взята в работу.
+  return hasPendingWarmTask(env, warmSession.issueNumber, requestId);
 }
 
 function extractSteps(job) {
@@ -248,6 +359,95 @@ async function handleStatus({ request, env }) {
 
   const warmSession = await readWarmSession(env, run);
   const serverTime = new Date().toISOString();
+
+  // Готовый отчёт важнее очереди: тёплый раннер может оставаться живым и
+  // обслуживать следующие задачи, пока в last_reply.json уже лежит результат
+  // завершённой/отменённой/упавшей задачи. Не маскируем его статусом queued.
+  let replySnapshot = null;
+  if (requestId) {
+    try {
+      const content = await fetchLastReply(env);
+      const parsed = normalizeReplyData(parseReplyContent(content));
+      replySnapshot = { content, parsed, error: null };
+    } catch (err) {
+      replySnapshot = { content: null, parsed: null, error: err };
+    }
+    if (replySnapshot.parsed && replySnapshot.parsed.id === requestId && hasTerminalReply(replySnapshot.parsed)) {
+      const parsed = replySnapshot.parsed;
+      const content = replySnapshot.content;
+      const reportState = reportResponseState(parsed, run);
+      const createdAt = run ? (run.created_at || null) : null;
+      const startedAt = run ? (run.run_started_at || run.started_at || run.created_at || null) : null;
+      const updatedAt = run ? (run.updated_at || null) : null;
+      const durationMs =
+        startedAt && updatedAt
+          ? Math.max(0, Date.parse(updatedAt) - Date.parse(startedAt))
+          : null;
+      return json({
+        serverTime: new Date().toISOString(),
+        status: reportState.status,
+        state: reportState.state,
+        conclusion: reportState.conclusion,
+        runId: run ? (run.id || null) : null,
+        runUrl: run ? (run.html_url || null) : null,
+        startedAt,
+        updatedAt,
+        durationMs,
+        timing: {
+          createdAt,
+          runStartedAt: startedAt,
+          updatedAt,
+          durationSec: durationMs != null ? Math.round(durationMs / 1000) : null
+        },
+        requestId: requestId || null,
+        mode: requestedMode,
+        model: parsed.model != null ? String(parsed.model) : null,
+        agent: parsed.agent != null ? String(parsed.agent) : null,
+        attempt: { current: reportAttemptCurrent(parsed), max: MAX_ATTEMPTS, jobName: '' },
+        currentStep: null,
+        steps: [],
+        warmSession,
+        syncStatus: warmSession.syncStatus || null,
+        rateLimitRemaining,
+        replyReady: true,
+        replyData: parsed,
+        reply: content,
+        content,
+        ...pipelineFields(parsed),
+        isFallback: false
+      });
+    }
+  }
+
+  // Задача, переданная в занятый тёплый раннер, ждёт в очереди того же
+  // запуска: не показываем ей шаги и попытки активной чужой задачи.
+  if (await isQueuedBehindWarmRunner(env, run, warmSession, requestId)) {
+    return json({
+      serverTime,
+      status: 'queued',
+      state: 'queued',
+      conclusion: null,
+      runId: run.id || null,
+      runUrl: run.html_url || null,
+      startedAt: null,
+      updatedAt: null,
+      durationMs: null,
+      timing: { createdAt: run.created_at || null, runStartedAt: null, updatedAt: null, durationSec: null },
+      requestId: requestId || null,
+      mode: requestedMode,
+      attempt: { current: 1, max: MAX_ATTEMPTS, jobName: '' },
+      currentStep: null,
+      steps: [],
+      warmSession,
+      syncStatus: warmSession.syncStatus || null,
+      rateLimitRemaining,
+      replyReady: false,
+      replyData: null,
+      reply: null,
+      content: null,
+      isFallback: false
+    });
+  }
 
   if (!run) {
     return json({
@@ -436,11 +636,17 @@ async function handleStatus({ request, env }) {
   let content = null;
   let parsed = null;
   let fetchError = null;
-  try {
-    content = await fetchLastReply(env);
-    parsed = normalizeReplyData(parseReplyContent(content));
-  } catch (err) {
-    fetchError = err;
+  if (replySnapshot) {
+    content = replySnapshot.content;
+    parsed = replySnapshot.parsed;
+    fetchError = replySnapshot.error;
+  } else {
+    try {
+      content = await fetchLastReply(env);
+      parsed = normalizeReplyData(parseReplyContent(content));
+    } catch (err) {
+      fetchError = err;
+    }
   }
 
   const matchesRequest = requestId
@@ -448,27 +654,18 @@ async function handleStatus({ request, env }) {
     : Boolean(parsed && state === 'completed');
 
   if (parsed && matchesRequest) {
-    const isErrorReport = parsed.status === 'error';
-    const isCancelledReport = parsed.status === 'cancelled';
-    const responseState = isErrorReport
-      ? 'failed'
-      : (isCancelledReport || state === 'cancelled')
-        ? 'cancelled'
-        : 'completed';
+    const reportState = reportResponseState(
+      parsed,
+      state === 'cancelled' && String(parsed.status || '').toLowerCase() !== 'error'
+        ? { ...run, conclusion: 'cancelled' }
+        : run
+    );
     return json({
       ...base,
       serverTime: new Date().toISOString(),
-      state: responseState,
-      status: responseState === 'completed'
-        ? 'completed'
-        : responseState === 'cancelled'
-          ? 'cancelled'
-          : (run.status || responseState),
-      conclusion: isErrorReport
-        ? (run.conclusion || 'failure')
-        : isCancelledReport
-          ? 'cancelled'
-          : base.conclusion,
+      state: reportState.state,
+      status: reportState.status,
+      conclusion: reportState.conclusion,
       model: parsed.model != null ? String(parsed.model) : null,
       agent: parsed.agent != null ? String(parsed.agent) : null,
       reply: content,
