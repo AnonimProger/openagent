@@ -393,6 +393,7 @@ test('status returns a matching terminal report even while a warm runner is stil
       mode: 'edit',
       status: 'error',
       errorType: 'runtime_error',
+      attemptsUsed: 3,
       reply: 'Не удалось выполнить задачу.'
     };
     const failedRes = await statusApi.onRequestGet({
@@ -405,6 +406,8 @@ test('status returns a matching terminal report even while a warm runner is stil
     assert.equal(failed.conclusion, 'failure');
     assert.equal(failed.replyReady, true);
     assert.equal(failed.replyData.id, 'req-failed');
+    assert.equal(failed.attempt.current, 3);
+    assert.equal(failed.attempt.max, 3);
     assert.equal(jobsCalls, 0);
     assert.equal(commentCalls, 0);
   } finally {

@@ -193,6 +193,12 @@ function hasTerminalReply(parsed) {
   return status === 'ok' || status === 'error' || status === 'cancelled' || status === '';
 }
 
+function reportAttemptCurrent(parsed) {
+  const raw = parsed && parsed.attemptsUsed != null ? Number(parsed.attemptsUsed) : NaN;
+  if (!Number.isFinite(raw) || raw < 1) return 1;
+  return Math.min(Math.floor(raw), MAX_ATTEMPTS);
+}
+
 function reportResponseState(parsed, run) {
   const reportStatus = String(parsed && parsed.status || '').toLowerCase();
   const runCancelled = Boolean(run && String(run.conclusion || '').toLowerCase() === 'cancelled');
@@ -397,7 +403,7 @@ async function handleStatus({ request, env }) {
         mode: requestedMode,
         model: parsed.model != null ? String(parsed.model) : null,
         agent: parsed.agent != null ? String(parsed.agent) : null,
-        attempt: { current: 1, max: MAX_ATTEMPTS, jobName: '' },
+        attempt: { current: reportAttemptCurrent(parsed), max: MAX_ATTEMPTS, jobName: '' },
         currentStep: null,
         steps: [],
         warmSession,
