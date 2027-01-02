@@ -17,6 +17,62 @@
   "agent": "build",
   "attemptsUsed": 2,
   "runId": 53284336447,
-  "completedAt": "2027-01-02T10:41:27.889Z",
-  "source": "daily-schedule"
+  "completedAt": "2027-01-02T10:43:53.934Z",
+  "source": "daily-schedule",
+  "verification": {
+    "status": "passed",
+    "summary": "Все проверки пройдены (5)",
+    "rounds": 2,
+    "fixRoundsUsed": 1,
+    "iterations": [
+      {
+        "round": 1,
+        "stage": "review",
+        "status": "review_failed",
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "checks": "Все проверки пройдены (5)",
+        "review": "ранний возврат готового отчёта в `/api/status` всегда отдаёт `attempt.current: 1`, из-за чего при финальном отчёте об ошибке панель запускает лишние авто-повторы вместо показа ошибки; нужно сохранять фактический номер попытки (`attemptsUsed`) и покрыть это тестом."
+      },
+      {
+        "round": 2,
+        "stage": "testing",
+        "status": "passed",
+        "model": "opencode/deepseek-v4.1-flash-free",
+        "checks": "Все проверки пройдены (5)",
+        "review": "> plan · deepseek-v4.1-flash-free"
+      }
+    ],
+    "checks": [
+      {
+        "name": "git diff --check",
+        "ok": true,
+        "durationMs": 6
+      },
+      {
+        "name": "node --check (21 файлов)",
+        "ok": true,
+        "durationMs": 413
+      },
+      {
+        "name": "JSON/YAML конфигураций и workflows",
+        "ok": true,
+        "durationMs": 68
+      },
+      {
+        "name": "node --test (5 файлов)",
+        "ok": true,
+        "durationMs": 216
+      },
+      {
+        "name": "python unittest (fintech_bot)",
+        "ok": true,
+        "durationMs": 1433
+      }
+    ],
+    "reviewer": {
+      "verdict": "PASS",
+      "detail": "> plan · deepseek-v4.1-flash-free",
+      "model": "opencode/deepseek-v4.1-flash-free"
+    }
+  }
 }
