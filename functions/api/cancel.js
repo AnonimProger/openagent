@@ -110,13 +110,42 @@ export async function onRequestPost({ request, env }) {
     }
 
     if (requestedMode === 'hard') {
-      let hardRunId = runId;
-      if (!hardRunId) {
+      let runnerInfo = null;
+      if (requestId) {
         try {
-          const runner = await getRunnerState(env);
-          if (runner && runner.state && runner.state.runId != null) hardRunId = String(runner.state.runId);
-        } catch (e) {}
+          runnerInfo = await getRunnerStateDetailed(env);
+        } catch (e) {
+          runnerInfo = null;
+        }
       }
+      const hardIssue = runnerInfo && runnerInfo.issue ? runnerInfo.issue : null;
+      const hardState = runnerInfo && runnerInfo.state ? runnerInfo.state : null;
+      const hardStateName = String(hardState && hardState.state ? hardState.state : '');
+      const hardActiveRequestId = hardState && hardState.activeRequestId != null
+        ? String(hardState.activeRequestId).trim()
+        : '';
+      const hardWarmRunId = hardState && hardState.runId != null ? String(hardState.runId) : '';
+      let hardRunId = runId || hardWarmRunId;
+
+      // Принудительная остановка не должна убивать общий тёплый раннер,
+      // если отменяется задача, которая ещё ждёт своей очереди.
+      if (hardIssue && (hardStateName === 'busy' || hardStateName === 'warm')) {
+        const targetsWarmRun = !runId || !hardWarmRunId || String(runId) === hardWarmRunId;
+        const isActiveTask = hardStateName === 'busy' && hardActiveRequestId === requestId;
+        if (targetsWarmRun && !isActiveTask) {
+          const sent = await postAbortMarker(env, hardIssue.number, requestId);
+          if (!sent.ok) return json({ error: sent.error }, 502);
+          return json({
+            ok: true,
+            action,
+            mode: 'pending',
+            via: 'comment',
+            requestId,
+            runId: hardWarmRunId ? Number(hardWarmRunId) : (runId ? Number(runId) : null)
+          });
+        }
+      }
+
       if (!hardRunId) return json({ error: 'Не указан runId запуска' }, 400);
       const hard = await tryHardCancel(env, hardRunId);
       if (!hard.ok) return json({ error: hard.error }, 502);
@@ -148,12 +177,16 @@ export async function onRequestPost({ request, env }) {
         }
         return json({ error: 'Очередь раннера недоступна. Не удалось отправить мягкую отмену.' }, 502);
       }
+      const isActiveTask = stateName === 'busy' && activeRequestId === requestId;
+      const effectiveMode = requestedMode === 'pending'
+        ? 'pending'
+        : (isActiveTask ? 'soft' : 'pending');
       const sent = await postAbortMarker(env, issue.number, requestId);
       if (!sent.ok) return json({ error: sent.error }, 502);
       return json({
         ok: true,
         action,
-        mode: requestedMode,
+        mode: effectiveMode,
         via: 'comment',
         requestId,
         runId: state && state.runId != null ? state.runId : (runId ? Number(runId) : null)

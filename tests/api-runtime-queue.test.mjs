@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 import * as statusApi from '../functions/api/status.js';
 import * as cancelApi from '../functions/api/cancel.js';
@@ -125,6 +126,156 @@ test('status reports a task queued behind a busy warm runner without foreign ste
   }
 });
 
+test('status does not keep completed or inactive runs queued behind stale warm state', async () => {
+  const originalFetch = globalThis.fetch;
+  let jobsCalls = 0;
+  const completedRun = {
+    id: 701,
+    status: 'completed',
+    conclusion: 'success',
+    html_url: 'https://example.test/runs/701',
+    created_at: '2027-01-02T10:00:00.000Z',
+    run_started_at: '2027-01-02T10:00:05.000Z',
+    updated_at: '2027-01-02T10:02:00.000Z'
+  };
+  const activeRun = {
+    ...completedRun,
+    id: 702,
+    status: 'in_progress',
+    conclusion: null,
+    updated_at: '2027-01-02T10:01:00.000Z'
+  };
+  const staleBusy = {
+    state: 'busy',
+    runId: 701,
+    activeRequestId: 'req-active',
+    warmUntil: '2099-01-01T00:00:00.000Z'
+  };
+  const expiredBusy = {
+    state: 'busy',
+    runId: 702,
+    activeRequestId: 'req-active',
+    warmUntil: '2000-01-01T00:00:00.000Z'
+  };
+  let currentRun = completedRun;
+  let currentRunnerState = staleBusy;
+  let replyBody = {
+    id: 'req-waiting',
+    mode: 'edit',
+    status: 'ok',
+    reply: 'Готово'
+  };
+
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.pathname === `/repos/org/repo/actions/runs/${currentRun.id}`) {
+      return jsonResponse(currentRun);
+    }
+    if (url.pathname === '/repos/org/repo/issues') {
+      return jsonResponse([{ ...QUEUE_ISSUE, body: queueBody(currentRunnerState) }]);
+    }
+    if (/^\/repos\/org\/repo\/actions\/runs\/\d+\/jobs$/.test(url.pathname)) {
+      jobsCalls += 1;
+      return jsonResponse({
+        jobs: [{
+          name: 'attempt_1',
+          status: currentRun.status === 'completed' ? 'completed' : 'in_progress',
+          steps: [{ number: 1, name: 'Run agent', status: currentRun.status === 'completed' ? 'completed' : 'in_progress' }]
+        }]
+      });
+    }
+    if (url.pathname === '/repos/org/repo/contents/last_reply.json') {
+      return jsonResponse({
+        content: Buffer.from(JSON.stringify(replyBody), 'utf8').toString('base64'),
+        encoding: 'base64'
+      });
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  try {
+    const completedRes = await statusApi.onRequestGet({
+      request: statusRequest('requestId=req-waiting&mode=edit&runId=701'),
+      env: ENV
+    });
+    assert.equal(completedRes.status, 200);
+    const completed = await completedRes.json();
+    assert.equal(completed.state, 'completed');
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.replyReady, true);
+    assert.equal(completed.replyData.id, 'req-waiting');
+    assert.equal(completed.warmSession.state, 'busy');
+
+    currentRun = activeRun;
+    currentRunnerState = expiredBusy;
+    const inactiveRes = await statusApi.onRequestGet({
+      request: statusRequest('requestId=req-inactive&mode=edit&runId=702'),
+      env: ENV
+    });
+    assert.equal(inactiveRes.status, 200);
+    const inactive = await inactiveRes.json();
+    assert.equal(inactive.state, 'in_progress');
+    assert.equal(inactive.status, 'in_progress');
+    assert.equal(inactive.replyReady, false);
+    assert.equal(inactive.warmSession.state, 'busy');
+    assert.ok(jobsCalls >= 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('status marks a task queued while a live warm runner is idle before pickup', async () => {
+  const originalFetch = globalThis.fetch;
+  let jobsCalls = 0;
+  let replyCalls = 0;
+  const run = {
+    id: 703,
+    status: 'in_progress',
+    conclusion: null,
+    html_url: 'https://example.test/runs/703',
+    created_at: '2027-01-02T10:00:00.000Z',
+    run_started_at: '2027-01-02T10:00:05.000Z',
+    updated_at: '2027-01-02T10:01:00.000Z'
+  };
+  const runnerState = {
+    state: 'warm',
+    runId: 703,
+    activeRequestId: null,
+    warmUntil: '2099-01-01T00:00:00.000Z'
+  };
+  globalThis.fetch = async (input) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.pathname === '/repos/org/repo/actions/runs/703') return jsonResponse(run);
+    if (url.pathname === '/repos/org/repo/issues') {
+      return jsonResponse([{ ...QUEUE_ISSUE, body: queueBody(runnerState) }]);
+    }
+    if (/^\/repos\/org\/repo\/actions\/runs\/\d+\/jobs$/.test(url.pathname)) {
+      jobsCalls += 1;
+      return jsonResponse({ jobs: [] });
+    }
+    if (url.pathname === '/repos/org/repo/contents/last_reply.json') {
+      replyCalls += 1;
+      return new Response('{}', { status: 404 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    const res = await statusApi.onRequestGet({
+      request: statusRequest('requestId=req-waiting&mode=edit&runId=703'),
+      env: ENV
+    });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.state, 'queued');
+    assert.equal(body.status, 'queued');
+    assert.equal(body.replyReady, false);
+    assert.equal(jobsCalls, 0);
+    assert.equal(replyCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 async function postCancel(payload, options = {}) {
   const originalFetch = globalThis.fetch;
   const comments = [];
@@ -209,4 +360,55 @@ test('explicit hard cancel still cancels the workflow run directly', async () =>
   assert.equal(hard.body.runId, 999);
   assert.deepEqual(hard.cancelledRuns, [999]);
   assert.equal(hard.comments.length, 0);
+});
+
+test('cancelling a waiting task never hard-cancels the active warm runner', async () => {
+  const busy = { state: 'busy', runId: 777, activeRequestId: 'req-active' };
+
+  const softWaiting = await postCancel(
+    { requestId: 'req-waiting', cancelMode: 'soft', runId: 777 },
+    { state: busy }
+  );
+  assert.equal(softWaiting.status, 200);
+  assert.equal(softWaiting.body.ok, true);
+  assert.equal(softWaiting.body.mode, 'pending');
+  assert.equal(softWaiting.body.via, 'comment');
+  assert.equal(softWaiting.comments.length, 1);
+  assert.match(softWaiting.comments[0], /"requestId":"req-waiting"/);
+  assert.deepEqual(softWaiting.cancelledRuns, []);
+
+  const hardWaiting = await postCancel(
+    { requestId: 'req-waiting', cancelMode: 'hard', runId: 777 },
+    { state: busy }
+  );
+  assert.equal(hardWaiting.status, 200);
+  assert.equal(hardWaiting.body.ok, true);
+  assert.equal(hardWaiting.body.mode, 'pending');
+  assert.equal(hardWaiting.body.via, 'comment');
+  assert.equal(hardWaiting.comments.length, 1);
+  assert.match(hardWaiting.comments[0], /"requestId":"req-waiting"/);
+  assert.deepEqual(hardWaiting.cancelledRuns, []);
+
+  const hardActive = await postCancel(
+    { requestId: 'req-active', cancelMode: 'hard', runId: 777 },
+    { state: busy }
+  );
+  assert.equal(hardActive.status, 200);
+  assert.equal(hardActive.body.ok, true);
+  assert.equal(hardActive.body.mode, 'hard');
+  assert.equal(hardActive.body.via, 'cancel_run');
+  assert.deepEqual(hardActive.cancelledRuns, [777]);
+  assert.equal(hardActive.comments.length, 0);
+});
+
+test('panel pending cancel polling does not escalate to hard run cancellation', () => {
+  const source = fs.readFileSync(new URL('../assets/panel.js', import.meta.url), 'utf8');
+  const start = source.indexOf('function startCancelPendingPolling');
+  const end = source.indexOf('async function cancelActiveTask', start);
+  assert.ok(start > 0 && end > start);
+  const body = source.slice(start, end);
+  const guard = body.indexOf("if (initialMode === 'pending') return;");
+  const hard = body.indexOf("sendCancelRequest(task, 'hard')");
+  assert.ok(guard > 0 && hard > guard);
+  assert.match(source, /if \(cancelMode === 'soft' && task\.state !== 'in_progress'\) cancelMode = 'pending';/);
 });

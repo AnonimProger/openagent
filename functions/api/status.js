@@ -176,13 +176,22 @@ async function readWarmSession(env, knownRun) {
 
 function isQueuedBehindWarmRunner(run, warmSession, requestId) {
   if (!run || !warmSession || !requestId) return false;
-  if (String(warmSession.state || '') !== 'busy') return false;
+  // Очередь существует только внутри живого запуска тёплого раннера:
+  // завершённый запуск или истёкшее окно раннера уже не должны держать
+  // задачу в статусе queued.
+  if (String(run.status || '') !== 'in_progress') return false;
+  const warmState = String(warmSession.state || '');
+  if (warmState !== 'busy' && warmState !== 'warm') return false;
+  const warmUntilMs = warmSession.warmUntil ? Date.parse(warmSession.warmUntil) : NaN;
+  if (!Number.isFinite(warmUntilMs) || warmUntilMs <= Date.now()) return false;
+  if (warmSession.runId == null || run.id == null) return false;
+  if (String(warmSession.runId) !== String(run.id)) return false;
+  if (warmState === 'warm') return true;
   const activeRequestId = warmSession.activeRequestId != null
     ? String(warmSession.activeRequestId).trim()
     : '';
   if (!activeRequestId || activeRequestId === requestId) return false;
-  if (warmSession.runId == null || run.id == null) return false;
-  return String(warmSession.runId) === String(run.id);
+  return true;
 }
 
 function extractSteps(job) {

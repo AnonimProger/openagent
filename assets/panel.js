@@ -3627,6 +3627,9 @@ if ('serviceWorker' in navigator) {
 
         cancelFallbackTimer = setTimeout(async () => {
           if (token !== activePollGen || activeTask !== task) return;
+          // Отмена ожидающей задачи привязана к её requestId и не должна
+          // превращаться в жёсткую остановку общего тёплого раннера.
+          if (initialMode === 'pending') return;
           if (task.runId) {
             hardFallbackSent = true;
             try {
@@ -3732,6 +3735,7 @@ if ('serviceWorker' in navigator) {
 
         let cancelMode = explicitMode;
         if (!cancelMode) cancelMode = task.state === 'in_progress' ? 'soft' : 'pending';
+        if (cancelMode === 'soft' && task.state !== 'in_progress') cancelMode = 'pending';
         task.cancelMode = cancelMode;
 
         try {
